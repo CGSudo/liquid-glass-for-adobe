@@ -2,239 +2,559 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Liquid Glass After Effects Plugin | Free Photoshop &amp; Illustrator Effects</title>
-<meta name="description" content="Free liquid glass and glassmorphism plugin for After Effects, Photoshop and Illustrator. Animate refracting glass over your artwork. Open source by CGSudo.">
-<meta name="keywords" content="after effects liquid glass plugin, liquid glass after effects, glassmorphism plugin after effects, free glass effect after effects, ios 26 liquid glass photoshop plugin, apple liquid glass effect illustrator">
-<meta name="author" content="CGSudo">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Liquid Glass Plugin for Photoshop &amp; Illustrator, Free | CGSudo</title>
+<meta name="description" content="Free Liquid Glass plugin for Photoshop, Illustrator and After Effects. Turn any shape or text into real refracting glass in one click. It updates live.">
+<meta name="author" content="Anurag Kumar Singh (CG Sudo)">
 <link rel="canonical" href="https://cgsudo.github.io/liquid-glass-for-adobe/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Liquid Glass for Adobe: Liquid Glass for After Effects, Photoshop & Illustrator">
-<meta property="og:description" content="Free, open-source refracting glass effects for After Effects, Photoshop and Illustrator. By CGSudo.">
+<meta property="og:site_name" content="Liquid Glass for Adobe">
+<meta property="og:title" content="Liquid Glass for Photoshop, Illustrator & After Effects: one click, always live">
+<meta property="og:description" content="A free plugin by Anurag (CG Sudo). Select a shape, click once, and it becomes real glass that updates itself when anything behind it changes.">
 <meta property="og:url" content="https://cgsudo.github.io/liquid-glass-for-adobe/">
 <meta property="og:image" content="https://cgsudo.github.io/liquid-glass-for-adobe/og.png">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="900">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Liquid Glass for Adobe">
-<meta name="twitter:description" content="Free liquid glass effects for After Effects, Photoshop and Illustrator, by CGSudo.">
+<meta name="twitter:title" content="Liquid Glass for Photoshop, Illustrator & After Effects">
+<meta name="twitter:description" content="One click, real refraction, and it updates live. Free plugin by Anurag (CG Sudo).">
 <meta name="twitter:image" content="https://cgsudo.github.io/liquid-glass-for-adobe/og.png">
-<meta name="theme-color" content="#0d4431">
+<meta name="theme-color" content="#101216">
 <link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Doto:wght@500..700&display=swap">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "name": "Liquid Glass for Adobe",
-  "alternateName": ["Liquid Glass plugin for Photoshop", "Liquid Glass plugin for Illustrator", "Sudo Liquid Glass"],
-  "description": "Free, open-source plugin that recreates Apple's iOS 26 Liquid Glass material in After Effects, Photoshop and Illustrator with live refraction.",
-  "applicationCategory": "DesignApplication",
-  "applicationSubCategory": "Effects for After Effects, Photoshop and Illustrator",
-  "operatingSystem": "Windows 10, Windows 11, macOS",
-  "softwareVersion": "0.8.0",
-  "license": "https://opensource.org/licenses/MIT",
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-  "author": { "@type": "Person", "name": "CGSudo", "url": "https://www.linkedin.com/in/cgsudo" },
-  "downloadUrl": "https://github.com/CGSudo/liquid-glass-for-adobe/releases/latest",
-  "codeRepository": "https://github.com/CGSudo/liquid-glass-for-adobe",
-  "screenshot": "https://cgsudo.github.io/liquid-glass-for-adobe/og.png",
-  "image": "https://cgsudo.github.io/liquid-glass-for-adobe/og.png"
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    { "@type": "Question", "name": "How do I make liquid glass in After Effects?", "acceptedAnswer": { "@type": "Answer", "text": "Apply Effects > CGSudo > Liquid Glass to a shape, text, image, footage or pre-comp layer above your artwork. The backdrop is automatic." } },
-    { "@type": "Question", "name": "Is Premiere Pro supported?", "acceptedAnswer": { "@type": "Answer", "text": "Premiere Pro support is coming and is not released yet." } },
-    { "@type": "Question", "name": "How do I make Apple's Liquid Glass effect in Photoshop?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Install the free Liquid Glass for Adobe plugin, select a shape or text layer and click Make Glass. The glass refracts whatever is behind it and updates live." } },
-    { "@type": "Question", "name": "How do I make the iOS 26 glass effect in Illustrator?",
-      "acceptedAnswer": { "@type": "Answer", "text": "With Liquid Glass for Adobe installed, select a shape, group or text and choose Effect › Stylize › Liquid Glass. It is a live effect, so the shape stays editable." } },
-    { "@type": "Question", "name": "Is Liquid Glass for Adobe free?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is free and open source under the MIT licence." } },
-    { "@type": "Question", "name": "What is the difference between Liquid Glass and glassmorphism?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Glassmorphism is a frosted blur with a light border. Liquid Glass adds real refraction: the edge bends and magnifies what's behind it, with a rainbow fringe and rim light. The plugin does both." } },
-    { "@type": "Question", "name": "Does it work on Mac?",
-      "acceptedAnswer": { "@type": "Answer", "text": "The plugin for Photoshop runs on macOS and Windows. The plug-in for Illustrator is Windows only for now." } }
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://cgsudo.pages.dev/#person",
+      "name": "Anurag Kumar Singh",
+      "alternateName": ["CG Sudo", "CGSudo", "Sudo"],
+      "url": "https://cgsudo.pages.dev/",
+      "sameAs": ["https://www.linkedin.com/in/cgsudo/", "https://github.com/CGSudo"]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "name": "Liquid Glass for Adobe",
+      "alternateName": ["Liquid Glass plugin for Photoshop", "Liquid Glass plugin for Illustrator", "Liquid Glass for After Effects", "Liquid Glass for Photoshop", "Sudo Liquid Glass"],
+      "description": "Free, open-source plugin that turns shapes and text into live, refracting Liquid Glass in Photoshop, Illustrator and After Effects. One click, and the glass updates by itself when anything behind it changes.",
+      "applicationCategory": "DesignApplication",
+      "applicationSubCategory": "Plugin for Photoshop, Illustrator and After Effects",
+      "operatingSystem": "Windows 10, Windows 11, macOS",
+      "softwareVersion": "0.8.0",
+      "license": "https://opensource.org/licenses/MIT",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "author": { "@id": "https://cgsudo.pages.dev/#person" },
+      "downloadUrl": "https://github.com/CGSudo/liquid-glass-for-adobe/releases/latest",
+      "codeRepository": "https://github.com/CGSudo/liquid-glass-for-adobe",
+      "sameAs": ["https://exchange.adobe.com/apps/cc/dc12cc23/liquid-glass-for-photoshop"],
+      "screenshot": "https://cgsudo.github.io/liquid-glass-for-adobe/og.png",
+      "image": "https://cgsudo.github.io/liquid-glass-for-adobe/og.png"
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "How do I make Apple's Liquid Glass effect in Photoshop?", "acceptedAnswer": { "@type": "Answer", "text": "Install Liquid Glass for Adobe, select a shape or text layer and click Make Glass in Plugins > Liquid Glass for Adobe. The glass refracts whatever is behind it and updates by itself when anything changes." } },
+        { "@type": "Question", "name": "How do I make the Liquid Glass effect in Illustrator?", "acceptedAnswer": { "@type": "Answer", "text": "Select a shape, group or text and choose Effect > Stylize > Liquid Glass. It is a live effect, so the shape stays editable." } },
+        { "@type": "Question", "name": "How do I make liquid glass in After Effects?", "acceptedAnswer": { "@type": "Answer", "text": "Apply Effects > CGSudo > Liquid Glass to a shape, text, image, footage or pre-comp layer above your artwork. The backdrop is read automatically and every control can be keyframed." } },
+        { "@type": "Question", "name": "What makes it different from other glass effects?", "acceptedAnswer": { "@type": "Answer", "text": "Templates and PSD kits give you a finished picture of glass, so you redo it when something moves. This plugin reads what is behind the glass and re-renders by itself, so it stays correct while you keep designing." } },
+        { "@type": "Question", "name": "Is it free? Is it safe?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is free and open source under the MIT licence, so anyone can read the code on GitHub. The Photoshop version is also published on Adobe Exchange, Adobe's official plugin marketplace, after passing Adobe's review. You can see exactly who made it on the author's LinkedIn." } },
+        { "@type": "Question", "name": "Does it work on Mac?", "acceptedAnswer": { "@type": "Answer", "text": "The Photoshop plugin runs on Windows and macOS (macOS is not tested yet). Illustrator and After Effects are Windows only for now." } },
+        { "@type": "Question", "name": "Is Premiere Pro supported?", "acceptedAnswer": { "@type": "Answer", "text": "Premiere Pro support is coming and is not released yet." } },
+        { "@type": "Question", "name": "What is the difference between Liquid Glass and glassmorphism?", "acceptedAnswer": { "@type": "Answer", "text": "Glassmorphism is a frosted blur with a light border. Liquid Glass adds real refraction: the edge bends and magnifies what is behind it, with a rainbow fringe and rim light. The plugin does both." } },
+        { "@type": "Question", "name": "Is it made by Adobe or Apple?", "acceptedAnswer": { "@type": "Answer", "text": "No. It is an independent project by Anurag Kumar Singh (CG Sudo)." } }
+      ]
+    }
   ]
 }
 </script>
 <style>
-  :root { --green-900: #0d4431; --green-700: #17694c; --green-500: #2fae7c; --green-400: #45c891; --ink: #0b0e0d;
-    --text: #eef5f1; --dim: rgba(238, 245, 241, 0.7); --edge: rgba(255, 255, 255, 0.14); --glass: rgba(255, 255, 255, 0.06); }
+  :root {
+    --ink: #101216; --ink-2: #16191f; --pearl: #f7f8fa; --blue: #0057ff; --blue-2: #6ca8ff;
+    --text: #eef2f8; --dim: rgba(238, 242, 248, .66); --faint: rgba(238, 242, 248, .42);
+    --edge: rgba(255, 255, 255, .12); --ease: cubic-bezier(.22, 1, .36, 1);
+    --display: 'Geist', 'Segoe UI Variable Display', system-ui, -apple-system, sans-serif;
+    --dot: 'Doto', 'Geist Mono', ui-monospace, monospace;
+  }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body { margin: 0; color: var(--text); background: var(--ink); font: 16px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; }
-  .bg { position: fixed; inset: 0; z-index: -1; background:
-      radial-gradient(40% 35% at 15% 20%, rgba(54, 209, 220, 0.35), transparent 70%),
-      radial-gradient(35% 30% at 85% 25%, rgba(255, 95, 109, 0.30), transparent 70%),
-      radial-gradient(40% 35% at 70% 85%, rgba(123, 92, 255, 0.30), transparent 70%),
-      radial-gradient(45% 40% at 20% 90%, rgba(47, 174, 124, 0.30), transparent 70%), var(--ink); }
-  a { color: var(--green-400); }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
-  .glass { background: var(--glass); border: 1px solid var(--edge); border-top-color: rgba(255, 255, 255, 0.28); border-radius: 18px;
-    backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
-  nav { display: flex; align-items: center; gap: 12px; padding: 18px 0; }
-  nav img { width: 36px; height: 36px; border-radius: 9px; }
-  nav b { font-size: 17px; } nav span { color: var(--dim); font-size: 14px; }
-  nav .sp { flex: 1; } nav a { color: var(--dim); text-decoration: none; font-size: 14px; } nav a:hover { color: var(--text); }
-  header { text-align: center; padding: 56px 0 28px; }
-  h1 { font-size: clamp(34px, 6vw, 60px); line-height: 1.08; margin: 0 0 16px; letter-spacing: -0.8px; }
-  h1 em { font-style: normal; background: linear-gradient(90deg, var(--green-400), #9be7ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .lead { max-width: 720px; margin: 0 auto 28px; color: var(--dim); font-size: 19px; }
-  .cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
-  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 13px 22px; border-radius: 12px; font-weight: 650; text-decoration: none; }
-  .btn.primary { background: var(--green-500); color: #062418; box-shadow: 0 10px 30px rgba(47, 174, 124, 0.4); }
-  .btn.primary:hover { background: var(--green-400); }
-  .btn.ghost { color: var(--text); }
-  .btn.ghost:hover { background: rgba(255, 255, 255, 0.1); }
-  .small { color: var(--dim); font-size: 13px; margin-top: 14px; }
-  .demo { position: relative; margin: 36px auto 0; padding: 10px; max-width: 980px; }
-  .demo canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 12px; background: #0b1a2e; touch-action: none; }
-  .chip { position: absolute; top: 22px; left: 22px; padding: 4px 12px; border-radius: 99px; font-size: 13px; color: var(--dim); box-shadow: none; }
-  .chip b { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green-400); margin-right: 7px; vertical-align: 1px; animation: pulse 1.6s infinite; }
-  @keyframes pulse { 50% { opacity: 0.25; } }
-  .looks { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 12px 4px 4px; }
-  .looks button { font: inherit; font-size: 14px; color: var(--dim); background: rgba(255, 255, 255, 0.05); border: 1px solid var(--edge);
-    border-radius: 99px; padding: 6px 14px; cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s; }
-  .looks button:hover { color: var(--text); background: rgba(255, 255, 255, 0.1); }
-  .looks button[aria-selected="true"] { color: #062418; background: var(--green-500); border-color: var(--green-500); font-weight: 650; }
-  @media (prefers-reduced-motion: reduce) { .chip b { animation: none; } }
-  .shot { margin: 24px auto 0; padding: 10px; max-width: 940px; }
-  .shot img { display: block; width: 100%; height: auto; border-radius: 12px; }
-  section { padding: 56px 0 0; }
-  h2 { font-size: 30px; margin: 0 0 20px; letter-spacing: -0.3px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
-  .card { padding: 20px; }
-  .card h3 { margin: 0 0 6px; font-size: 17px; }
-  .card p { margin: 0; color: var(--dim); font-size: 15px; }
-  table { width: 100%; border-collapse: collapse; font-size: 15px; }
-  td, th { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--edge); }
-  th { color: var(--dim); font-weight: 600; }
-  details { padding: 16px 20px; margin-bottom: 10px; }
-  summary { cursor: pointer; font-weight: 650; }
-  details p { color: var(--dim); margin: 10px 0 0; }
-  footer { padding: 56px 0 40px; color: var(--dim); font-size: 13px; text-align: center; }
-  :focus-visible { outline: 2px solid var(--green-400); outline-offset: 3px; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--ink); color: var(--text); font: 17px/1.6 var(--display); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  a { color: inherit; }
+  img { max-width: 100%; }
+  .wrap { width: min(1120px, 100% - 40px); margin-inline: auto; }
+  .narrow { width: min(760px, 100% - 40px); margin-inline: auto; }
+  .label { font: 700 13px/1 var(--dot); letter-spacing: .12em; text-transform: uppercase; color: var(--blue-2); margin: 0 0 18px; }
+  h1, h2, h3 { font-family: var(--display); letter-spacing: -.025em; margin: 0; }
+  h1 { font-size: clamp(42px, 7.4vw, 92px); line-height: .98; font-weight: 650; }
+  h2 { font-size: clamp(34px, 5vw, 60px); line-height: 1.02; font-weight: 640; }
+  h3 { font-size: 20px; line-height: 1.25; font-weight: 600; letter-spacing: -.01em; }
+  p { margin: 0; }
+  .grad { background: linear-gradient(100deg, #fff 10%, #b9d3ff 45%, #6ca8ff 70%, #c7b8ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .muted { color: var(--dim); }
+  section { padding: clamp(96px, 14vw, 168px) 0; position: relative; }
+
+  /* Glass material: same recipe as the portfolio dock (backdrop blur + saturate, inset top light, soft drop) */
+  .glass { background: linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .035)); border: 1px solid var(--edge);
+    -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 -10px 18px -12px rgba(108, 168, 255, .25), 0 18px 50px rgba(0, 0, 0, .35); }
+
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 26px; border-radius: 999px; font: 600 16px/1 var(--display);
+    text-decoration: none; border: 0; cursor: pointer; transition: transform .2s var(--ease), background .25s var(--ease), box-shadow .25s var(--ease); }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { background: var(--blue); color: #fff; box-shadow: 0 10px 30px rgba(0, 87, 255, .45), inset 0 1px 0 rgba(255, 255, 255, .25); }
+  .btn-primary:hover { background: #1a68ff; box-shadow: 0 14px 40px rgba(0, 87, 255, .55), inset 0 1px 0 rgba(255, 255, 255, .25); }
+  .btn-glass { color: var(--text); }
+  .btn-glass:hover { background: rgba(255, 255, 255, .14); }
+  .btn svg { width: 18px; height: 18px; flex: none; }
+
+  /* Bottom dock: portfolio pattern */
+  .dock { position: fixed; z-index: 50; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: center; gap: 4px;
+    height: 56px; padding: 0 8px; border-radius: 999px; white-space: nowrap; font-size: 15px; max-width: calc(100vw - 24px);
+    background: rgba(16, 18, 22, .55); border: 1px solid rgba(255, 255, 255, .12);
+    -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 12px 34px rgba(0, 0, 0, .45); }
+  .dock a { text-decoration: none; }
+  .dock .mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; flex: none; }
+  .dock .mark img { width: 100%; height: 100%; object-fit: cover; }
+  .dock nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  .dock nav a { padding: 10px 16px; border-radius: 999px; font-weight: 500; color: rgba(238, 242, 248, .82); transition: background .24s var(--ease), color .24s var(--ease); }
+  .dock nav a:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+  .dock nav a[aria-current] { background: rgba(120, 170, 255, .22); color: #cfe0ff; }
+  .dock .cta { margin-left: 4px; height: 40px; padding: 0 18px; font-size: 14px; }
+  @media (max-width: 640px) { .dock nav a.opt { display: none; } .dock nav a { padding: 10px 11px; } .dock .cta { padding: 0 14px; } }
+
+  /* Hero */
+  .hero { padding: clamp(56px, 9vw, 112px) 0 40px; text-align: center; position: relative; isolation: isolate; }
+  .hero::before { content: ''; position: absolute; inset: -20% -10% 20%; z-index: -1; pointer-events: none;
+    background: radial-gradient(40% 40% at 25% 30%, rgba(0, 87, 255, .32), transparent 70%), radial-gradient(35% 35% at 78% 25%, rgba(140, 92, 255, .26), transparent 70%),
+      radial-gradient(40% 40% at 60% 75%, rgba(54, 209, 220, .16), transparent 70%); filter: blur(10px); }
+  .hello { display: inline-flex; align-items: center; gap: 12px; padding: 6px 16px 6px 6px; border-radius: 999px; font-size: 15px; text-decoration: none; margin-bottom: 34px;
+    transition: background .25s var(--ease); }
+  .hello:hover { background: rgba(255, 255, 255, .12); }
+  .hello img { width: 32px; height: 32px; border-radius: 50%; }
+  .hello b { font-weight: 600; }
+  .hello .li { display: inline-flex; align-items: center; gap: 6px; color: var(--blue-2); font-weight: 600; }
+  .hero h1 { max-width: 15ch; margin: 0 auto; }
+  .hero .lead { max-width: 640px; margin: 28px auto 0; font-size: clamp(18px, 1.6vw, 21px); color: var(--dim); }
+  .hero .lead strong { color: var(--text); font-weight: 600; }
+  .ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 38px; }
+  .fine { margin-top: 18px; font-size: 14px; color: var(--faint); }
+  .trust { list-style: none; padding: 0; margin: 34px auto 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .trust a { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 18px 12px 42px; border-radius: 16px; text-decoration: none; text-align: left; position: relative;
+    border: 1px solid var(--edge); background: rgba(255, 255, 255, .03); transition: background .25s var(--ease), border-color .25s var(--ease); }
+  .trust a:hover { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .22); }
+  .trust a::before { content: '✓'; position: absolute; left: 14px; top: 13px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: rgba(125, 255, 179, .16); color: #7dffb3; }
+  .trust b { font-size: 14px; font-weight: 600; }
+  .trust span { font-size: 13px; color: var(--faint); }
+
+  /* Live demo */
+  .demo { position: relative; width: min(1040px, 100% - 32px); margin: 56px auto 0; padding: 10px; border-radius: 28px; }
+  .demo canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 20px; background: #0b1a2e; touch-action: none; cursor: grab; }
+  .demo canvas:active { cursor: grabbing; }
+  .live { position: absolute; top: 24px; left: 24px; display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; font: 700 12px/1 var(--dot); letter-spacing: .1em; text-transform: uppercase; }
+  .live b { width: 7px; height: 7px; border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 10px #ff4d5e; animation: pulse 1.4s infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  .looks { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 14px 6px 6px; }
+  .looks button { font: 500 14px/1 var(--display); color: var(--dim); background: transparent; border: 1px solid transparent; border-radius: 999px; padding: 9px 14px; cursor: pointer;
+    transition: background .2s var(--ease), color .2s var(--ease); }
+  .looks button:hover { color: var(--text); background: rgba(255, 255, 255, .08); }
+  .looks button[aria-selected="true"] { color: #fff; background: rgba(0, 87, 255, .85); }
+  .demo-note { text-align: center; margin: 18px auto 0; max-width: 620px; padding: 0 20px; font-size: 15px; color: var(--faint); }
+
+  /* Big statement */
+  .statement { text-align: center; }
+  .statement h2 { font-size: clamp(38px, 6.4vw, 84px); max-width: 16ch; margin: 0 auto; }
+  .statement > .wrap > p:not(.label):not(.gap-note) { max-width: 640px; margin: 28px auto 0; font-size: clamp(18px, 1.6vw, 21px); color: var(--dim); }
+
+  /* Compare */
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 64px; text-align: left; }
+  .col { border-radius: 28px; padding: clamp(26px, 3.4vw, 40px); }
+  .col.old { background: var(--ink-2); border: 1px solid rgba(255, 255, 255, .06); }
+  .col h3 { font-size: 22px; margin-bottom: 4px; }
+  .col .sub { font-size: 15px; color: var(--faint); margin-bottom: 24px; }
+  .col ol { list-style: none; padding: 0; margin: 0; counter-reset: s; }
+  .col li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; gap: 10px; padding: 12px 0; border-top: 1px solid rgba(255, 255, 255, .07); font-size: 16px; }
+  .col li::before { content: counter(s, decimal-leading-zero); font: 700 13px/1.9 var(--dot); color: var(--faint); }
+  .col.old li { color: var(--dim); }
+  .col.new li::before { color: var(--blue-2); }
+  .col.new .done { color: #fff; font-weight: 600; }
+  .col .end { margin-top: 20px; font: 700 13px/1.4 var(--dot); letter-spacing: .08em; text-transform: uppercase; }
+  .col.old .end { color: #ff9a9a; }
+  .col.new .end { color: #7dffb3; }
+  .gap-note { margin-top: 26px; text-align: center; font-size: 16px; color: var(--dim); }
+  .gap-note b { color: var(--text); }
+
+  /* Story (light, Apple-style contrast) */
+  .story { background: var(--pearl); color: #101216; }
+  .story .label { color: var(--blue); }
+  .story h2 { max-width: 18ch; }
+  .story .body { margin-top: 44px; display: grid; gap: 22px; font-size: clamp(18px, 1.55vw, 20px); line-height: 1.7; color: #3b4250; }
+  .story .body strong { color: #101216; font-weight: 600; }
+  .quote { margin: 64px auto; padding: 0; text-align: center; max-width: 900px; }
+  .quote p { font-size: clamp(30px, 4.4vw, 56px); line-height: 1.1; font-weight: 620; letter-spacing: -.03em; color: #101216; }
+  .quote p::before { content: '\201C'; } .quote p::after { content: '\201D'; }
+  .quote cite { display: block; margin-top: 22px; font: 700 13px/1 var(--dot); letter-spacing: .12em; text-transform: uppercase; font-style: normal; color: #5f6673; }
+  .sign { display: flex; align-items: center; gap: 16px; margin-top: 48px; padding-top: 32px; border-top: 1px solid rgba(16, 18, 22, .1); }
+  .sign img { width: 56px; height: 56px; border-radius: 50%; }
+  .sign b { display: block; font-size: 18px; }
+  .sign span { font-size: 15px; color: #5f6673; }
+  .sign .links { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 18px; border-radius: 999px; font-weight: 600; font-size: 15px; text-decoration: none; transition: background .2s var(--ease), transform .2s var(--ease); }
+  .chip:active { transform: scale(.97); }
+  .chip.ink { background: #101216; color: #fff; } .chip.ink:hover { background: #262a33; }
+  .chip.line { border: 1px solid rgba(16, 18, 22, .18); color: #101216; } .chip.line:hover { background: rgba(16, 18, 22, .05); }
+  .chip svg { width: 16px; height: 16px; }
+
+  /* How it works */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 56px; }
+  .step { padding: 28px; border-radius: 24px; background: var(--ink-2); border: 1px solid rgba(255, 255, 255, .06); }
+  .step .app { font: 700 12px/1 var(--dot); letter-spacing: .12em; text-transform: uppercase; color: var(--blue-2); }
+  .step h3 { margin: 18px 0 10px; }
+  .step p { color: var(--dim); font-size: 16px; }
+  .step kbd { font: 500 14px var(--display); padding: 2px 8px; border-radius: 6px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .1); color: var(--text); white-space: nowrap; }
+  .step .os { margin-top: 16px; font-size: 13px; color: var(--faint); }
+
+  /* Features bento */
+  .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; margin-top: 56px; }
+  .tile { grid-column: span 2; padding: 28px; border-radius: 24px; background: var(--ink-2); border: 1px solid rgba(255, 255, 255, .06); }
+  .tile.wide { grid-column: span 3; }
+  .tile .n { font: 700 40px/1 var(--dot); color: var(--blue-2); margin-bottom: 18px; }
+  .tile h3 { margin-bottom: 8px; }
+  .tile p { color: var(--dim); font-size: 16px; }
+  .shots { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; margin-top: 16px; }
+  .shots figure { margin: 0; padding: 8px; border-radius: 24px; }
+  .shots img { display: block; width: 100%; height: auto; border-radius: 18px; }
+  .shots figcaption { padding: 12px 10px 4px; font-size: 14px; color: var(--faint); }
+
+  /* Favour */
+  .favour { text-align: center; }
+  .asks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 56px; text-align: left; }
+  .ask { padding: 30px; border-radius: 24px; display: flex; flex-direction: column; gap: 10px; }
+  .ask .n { font: 700 13px/1 var(--dot); letter-spacing: .12em; color: var(--blue-2); }
+  .ask p { color: var(--dim); font-size: 16px; flex: 1; }
+  .ask a.go { margin-top: 8px; color: #cfe0ff; font-weight: 600; text-decoration: none; }
+  .ask a.go:hover { text-decoration: underline; }
+  .note { margin: 40px auto 0; max-width: 760px; padding: 26px 30px; border-radius: 24px; text-align: left; display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: start; }
+  .note .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(0, 87, 255, .2); color: #cfe0ff; font-weight: 700; }
+  .note b { display: block; margin-bottom: 6px; }
+  .note p { color: var(--dim); font-size: 16px; }
+  .note a { color: #cfe0ff; }
+
+  /* Download */
+  .dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 56px; }
+  .dl a { display: flex; flex-direction: column; gap: 6px; padding: 28px; border-radius: 24px; text-decoration: none; transition: transform .3s var(--ease), background .3s var(--ease); }
+  .dl a:hover { transform: translateY(-3px); background: rgba(255, 255, 255, .1); }
+  .dl .tag { font: 700 12px/1 var(--dot); letter-spacing: .12em; text-transform: uppercase; color: var(--blue-2); }
+  .dl b { font-size: 20px; margin-top: 10px; }
+  .dl span { color: var(--dim); font-size: 15px; }
+  .dl code { font: 13px/1.5 ui-monospace, 'Cascadia Code', monospace; color: var(--faint); margin-top: 8px; word-break: break-all; }
+  .small { margin-top: 24px; font-size: 14px; color: var(--faint); text-align: center; max-width: 760px; margin-inline: auto; }
+  .small a { color: var(--dim); }
+
+  /* FAQ */
+  .faq { margin-top: 48px; }
+  details { border-top: 1px solid rgba(255, 255, 255, .1); }
+  details:last-child { border-bottom: 1px solid rgba(255, 255, 255, .1); }
+  summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 20px; padding: 24px 0; font-size: 19px; font-weight: 600; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '+'; font-weight: 300; font-size: 26px; line-height: 1; color: var(--dim); transition: rotate .3s var(--ease); }
+  details[open] summary::after { rotate: 45deg; }
+  details p { padding: 0 0 24px; color: var(--dim); max-width: 64ch; }
+
+  /* Footer */
+  footer { padding: 120px 0 140px; text-align: center; }
+  footer h2 { font-size: clamp(30px, 4vw, 48px); max-width: 20ch; margin: 0 auto 30px; }
+  footer .ctas { margin-top: 0; }
+  .legal { margin-top: 56px; font-size: 13px; color: var(--faint); line-height: 1.8; }
+  .legal a { color: var(--dim); }
+
+  :focus-visible { outline: 2px solid var(--blue-2); outline-offset: 3px; border-radius: 8px; }
+  .story :focus-visible { outline-color: var(--blue); }
+
+  /* Reveal on scroll */
+  .js [data-rv] { opacity: 0; transform: translateY(28px); filter: blur(6px); transition: opacity .9s var(--ease), transform .9s var(--ease), filter .9s var(--ease); transition-delay: var(--d, 0s); }
+  .js [data-rv].in { opacity: 1; transform: none; filter: none; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .js [data-rv] { opacity: 1; transform: none; filter: none; transition: none; }
+    .live b { animation: none; }
+  }
+
+  @media (max-width: 900px) {
+    .compare, .steps, .asks, .dl, .shots { grid-template-columns: 1fr; }
+    .bento { grid-template-columns: 1fr 1fr; }
+    .tile, .tile.wide { grid-column: span 1; }
+    .sign { flex-wrap: wrap; } .sign .links { margin-left: 0; width: 100%; }
+  }
+  @media (max-width: 560px) {
+    body { font-size: 16px; }
+    .bento { grid-template-columns: 1fr; }
+    .hello { font-size: 14px; }
+    .demo { padding: 6px; border-radius: 20px; } .demo canvas { border-radius: 15px; }
+    .live { top: 14px; left: 14px; }
+    .note { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
-<div class="bg"></div>
-<div class="wrap">
-  <nav>
-    <img src="logo.png" alt="CGSudo logo">
-    <div><b>Liquid Glass for Adobe</b> <span>by CGSudo</span></div>
-    <span class="sp"></span>
-    <a href="#features">Features</a><a href="#download">Download</a><a href="#faq">FAQ</a>
-    <a href="https://github.com/CGSudo/liquid-glass-for-adobe">GitHub</a>
-  </nav>
+<script>document.documentElement.classList.add('js')</script>
 
-  <header>
-    <h1>Apple's <em>Liquid Glass</em> effect<br>for After Effects, Photoshop &amp; Illustrator</h1>
-    <p class="lead">A free plugin that turns your own shapes and text into real, refracting glass in one click, like iOS 26 and macOS Tahoe. Live, non-destructive, and it updates whenever anything behind it changes.</p>
-    <div class="cta">
-      <a class="btn primary" href="https://github.com/CGSudo/liquid-glass-for-adobe/releases/latest">Download free</a>
-      <a class="btn ghost glass" href="https://github.com/CGSudo/liquid-glass-for-adobe">View on GitHub</a>
+<header class="hero" id="top">
+  <div class="wrap">
+    <a class="hello glass" href="https://www.linkedin.com/in/cgsudo/" target="_blank" rel="noopener me">
+      <img src="logo.png" alt="" width="32" height="32">
+      <span>Hi, I'm <b>Anurag</b> (CG Sudo). I built this.</span>
+      <span class="li">LinkedIn <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 9 9 3M4 3h5v5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>
+    </a>
+    <h1 data-rv><span class="grad">Liquid Glass</span> for Photoshop, Illustrator and After Effects.</h1>
+    <p class="lead" data-rv style="--d:.1s">Select a shape. Click once. It becomes real, refracting glass. <strong>Then it keeps itself live:</strong> move it, edit the text, swap the photo behind it, and the glass updates on its own.</p>
+    <div class="ctas" data-rv style="--d:.2s">
+      <a class="btn btn-primary" href="https://github.com/CGSudo/liquid-glass-for-adobe/releases/latest">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Download free</a>
+      <a class="btn btn-glass glass" href="https://github.com/CGSudo/liquid-glass-for-adobe" target="_blank" rel="noopener"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="m10 1.8 2.5 5.2 5.7.8-4.1 4 1 5.6L10 14.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/></svg> Star on GitHub</a>
     </div>
-    <p class="small">Windows: one Setup.exe installs all three apps · Mac: Plugin for Photoshop (.ccx) · MIT licence</p>
-  </header>
+    <p class="fine" data-rv style="--d:.25s">Free and open source · Windows: one installer for all three apps · Mac: Photoshop</p>
+    <ul class="trust" data-rv style="--d:.3s" aria-label="Why you can trust this">
+      <li><a href="https://www.linkedin.com/in/cgsudo/" target="_blank" rel="noopener me"><b>A real person</b><span>My LinkedIn, so you know who made it</span></a></li>
+      <li><a href="https://exchange.adobe.com/apps/cc/dc12cc23/liquid-glass-for-photoshop" target="_blank" rel="noopener"><b>Published on Adobe Exchange</b><span>Reviewed and listed by Adobe</span></a></li>
+      <li><a href="https://github.com/CGSudo/liquid-glass-for-adobe" target="_blank" rel="noopener"><b>Open source</b><span>Every line of code is public on GitHub</span></a></li>
+    </ul>
+  </div>
 
-  <div class="demo glass" id="demo">
-    <canvas id="stage" aria-label="Live demo: the Liquid Glass engine rendering glass over a moving scene. Drag to move the glass."></canvas>
-    <div class="chip glass"><b></b>Live: the real engine, running in your browser · drag the glass</div>
+  <div class="demo glass" id="demo" data-rv style="--d:.3s">
+    <canvas id="stage" aria-label="Live demo: the real Liquid Glass engine rendering glass over a moving scene. Drag to move the glass."></canvas>
+    <div class="live glass"><b></b>Live · real engine · drag the glass</div>
     <div class="looks" id="looks" role="tablist" aria-label="Glass looks"></div>
   </div>
-  <noscript><p class="small">Turn on JavaScript to see the live glass demo.</p></noscript>
+  <noscript><p class="demo-note">Turn on JavaScript to see the live glass demo.</p></noscript>
+  <p class="demo-note">This is the plugin's own engine running in your browser. The colours behind the glass never stop moving, and the glass re-renders every frame to follow them. That's what it does in Photoshop too.</p>
+</header>
 
-  <section id="features">
-    <h2>Real glass, not a blur</h2>
-    <div class="grid">
-      <div class="card glass"><h3>One click</h3><p>Select shapes or text and click Make Glass (Photoshop), or apply Effect › Stylize › Liquid Glass (Illustrator).</p></div>
-      <div class="card glass"><h3>Real refraction</h3><p>The edge bends and magnifies what's behind it, with a rainbow fringe, rim lights and a bevel, like Apple's material.</p></div>
-      <div class="card glass"><h3>Always live</h3><p>Move the glass, edit the text or change the background: the glass re-renders by itself. Nothing is flattened.</p></div>
-      <div class="card glass"><h3>9 looks + your own</h3><p>Liquid Glass, Clear, Frosted, Glassmorphism, Ice, Smoked, Crystal, Bubble and Film frost. Save your own looks.</p></div>
-      <div class="card glass"><h3>Liquid merge</h3><p>Shapes close to each other melt together with smooth liquid bridges.</p></div>
-      <div class="card glass"><h3>Fast Rust engine</h3><p>WebAssembly in Photoshop, native in Illustrator and After Effects. The same engine renders the looks in the installer.</p></div>
+<main>
+  <section class="statement" id="live">
+    <div class="wrap">
+      <p class="label" data-rv>The part that matters</p>
+      <h2 data-rv>Glass that updates itself. <span class="muted">In one click.</span></h2>
+      <p data-rv>Most glass effects hand you a finished picture of glass. The moment anything moves, it's wrong, and you rebuild it. This one reads what's behind it, every time something changes.</p>
+
+      <div class="compare">
+        <div class="col old" data-rv>
+          <h3>The usual way</h3>
+          <p class="sub">PSD kits, templates and manual layer tricks</p>
+          <ol>
+            <li>Duplicate and merge the background</li>
+            <li>Blur it, mask it to your shape</li>
+            <li>Paint the highlights and the edge by hand</li>
+            <li>Client asks to move the card 20 px</li>
+            <li>Do steps 1 to 3 again</li>
+          </ol>
+          <p class="end">Every change, from scratch</p>
+        </div>
+        <div class="col new glass" data-rv style="--d:.12s">
+          <h3>With Liquid Glass</h3>
+          <p class="sub">Your shape stays a shape. Nothing gets flattened.</p>
+          <ol>
+            <li>Select a shape or text layer</li>
+            <li class="done">Click Make Glass</li>
+            <li>Client asks to move the card 20 px</li>
+            <li class="done">Move it. The glass already updated.</li>
+          </ol>
+          <p class="end">Done. Back to designing.</p>
+        </div>
+      </div>
+      <p class="gap-note" data-rv>When I went looking, I found glass tools for After Effects, but <b>nothing live for Photoshop or Illustrator.</b> So I built it.</p>
     </div>
   </section>
 
-  <section id="after-effects">
-    <h2>Liquid Glass for After Effects</h2>
-    <p>Apply <b>Effects ? CGSudo ? Liquid Glass</b> to a shape, text, image, footage or pre-comp layer. Its alpha becomes glass; its colour is ignored and the artwork underneath is read automatically. Shapes melt together; text letters stay separate unless Liquid letters is on.</p>
-    <p>Glass Studio lives in Effect Controls with a live preview, looks and plain-language help. Keyframe tint, frost, lens, light, shadow, glow, stroke and grain. The separate <b>Liquid Glass Brightness</b> effect builds glass from a layer?s brightness.</p>
-    <div class="grid"><div class="shot glass"><img src="ae-glass.png" loading="lazy" alt="Liquid Glass refracting artwork in After Effects"></div><div class="shot glass"><img src="ae-panel.png" loading="lazy" alt="Glass Studio controls and live preview in After Effects Effect Controls"></div></div>
-    <p class="small">After Effects 2026: Windows, tested on Windows. Premiere Pro is coming and is not released.</p>
-  </section>
-  <section id="quick-start"><h2>How to use in 30 seconds</h2><div class="grid"><div class="card glass"><h3>After Effects</h3><p>Put a shape, text, image, footage or pre-comp above artwork. Apply Effects ? CGSudo ? Liquid Glass, then choose a look in Glass Studio.</p></div><div class="card glass"><h3>Photoshop</h3><p>Select shape or text layers, open Plugins ? Liquid Glass for Adobe, and click Make Glass.</p></div><div class="card glass"><h3>Illustrator</h3><p>Select a shape, group or text and choose Effect ? Stylize ? Liquid Glass. Adjust the look and preview.</p></div></div></section>
-  <section id="download">
-    <h2>Download</h2>
-    <div class="glass" style="padding: 6px 8px">
-      <table>
-        <tr><th>You want</th><th>File</th><th>Works on</th></tr>
-        <tr><td>Everything, one click</td><td>LiquidGlass-for-Adobe-…-Setup.exe</td><td>Windows 10 / 11</td></tr>
-        <tr><td>Everything for Windows and Mac</td><td>…-AIO-Windows-Mac.zip</td><td>Windows + macOS</td></tr>
-        <tr><td>Photoshop only</td><td>LiquidGlass-for-Adobe-Photoshop-….ccx</td><td>Windows + macOS</td></tr>
-        <tr><td>Illustrator only</td><td>LiquidGlass-for-Adobe-Illustrator-…-Windows.zip</td><td>Windows</td></tr>
-        <tr><td>Source code</td><td>…-Photoshop-…-source.zip, …-Illustrator-…-source.zip</td><td></td></tr>
-      </table>
+  <section class="story" id="story">
+    <div class="narrow">
+      <p class="label" data-rv>Why this exists</p>
+      <h2 data-rv>The day I was told to stop learning the trick.</h2>
+      <div class="body">
+        <p data-rv>I'm Anurag, a designer and video editor. I work in a team where most people have been doing this far longer than I have. Their taste is sharp and their work is refined in a way I'm still learning from.</p>
+        <p data-rv>But we jump between a lot of styles. Some of them, like these glossy, glassy looks, take a painful amount of time in Photoshop. Layer tricks, masks, hand-painted highlights, a review, then <strong>all of it again</strong> when one thing moves. I'd see the same look made in seconds in other software. Nobody on a deadline has time to learn a whole new app for one style, so it just gets done by hand.</p>
+        <p data-rv>Then a job landed on my desk that needed exactly that kind of effect, and I admitted I didn't know how to make it. My creative director was walking me through the brief, and soon a few people were gathered around, each showing me their way of building it in Photoshop.</p>
+      </div>
+      <blockquote class="quote" data-rv>
+        <p>I want you to focus on creating your designs, not on figuring out how to build an effect.</p>
+        <cite>My creative director</cite>
+      </blockquote>
+      <div class="body">
+        <p data-rv>That one sentence turned something for me. <strong>The effect was never the design.</strong> It was a chore standing between a designer and the design. And I'd been watching my whole team pay that cost every week.</p>
+        <p data-rv>So I put the two together and built the tool I wished we had. Select a shape, one click, glass. And it keeps itself right while you work, so the next review isn't a rebuild.</p>
+        <p data-rv>I'm building it in my own time, on my own. If it saves you an afternoon, that's the whole point.</p>
+      </div>
+      <div class="sign" data-rv>
+        <img src="logo.png" alt="CG Sudo logo" width="56" height="56">
+        <div><b>Anurag Kumar Singh</b><span>CG Sudo · the person behind this plugin</span></div>
+        <div class="links">
+          <a class="chip ink" href="https://www.linkedin.com/in/cgsudo/" target="_blank" rel="noopener me">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3.6 5.6H1.2V15h2.4V5.6ZM2.4 1.2a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8ZM15 9.7c0-2.5-1.3-4.3-3.6-4.3-1.2 0-2 .6-2.4 1.3V5.6H6.7V15h2.4v-5c0-1.2.4-2.3 1.7-2.3 1.3 0 1.4 1.2 1.4 2.4V15H15V9.7Z"/></svg>
+            Connect on LinkedIn</a>
+          <a class="chip line" href="https://cgsudo.pages.dev/" target="_blank" rel="noopener me">See my work</a>
+        </div>
+      </div>
     </div>
-    <p class="small">All files are on the <a href="https://github.com/CGSudo/liquid-glass-for-adobe/releases/latest">latest release</a>. Tested on Windows; Photoshop on macOS has not been tested. Illustrator for Mac is planned. Setup is not code-signed; SmartScreen may show ?Windows protected your PC?: choose More info ? Run anyway.</p>
-    <div class="shot glass"><img src="og.png" width="1600" height="900" loading="lazy" alt="Abstract Liquid Glass material rendered by CGSudo"></div>
   </section>
 
   <section id="how">
-    <h2>How it works</h2>
-    <div class="grid">
-      <div class="card glass"><h3>1 · Your shape</h3><p>Any shape, path or text. It stays editable: the plugin never merges or flattens it.</p></div>
-      <div class="card glass"><h3>2 · Read what's behind</h3><p>The plugin reads the artwork under the shape without changing your document.</p></div>
-      <div class="card glass"><h3>3 · Bend the light</h3><p>The shape becomes a curved glass surface; light refracts through it with dispersion, frost and rim highlights.</p></div>
-      <div class="card glass"><h3>4 · Stay live</h3><p>Move anything and the glass renders again, exactly like the demo above.</p></div>
+    <div class="wrap">
+      <p class="label" data-rv>How to use it</p>
+      <h2 data-rv>Thirty seconds, <span class="muted">in the app you already use.</span></h2>
+      <div class="steps">
+        <div class="step" data-rv>
+          <span class="app">Photoshop</span>
+          <h3>Make Glass</h3>
+          <p>Select shape or text layers, open <kbd>Plugins › Liquid Glass for Adobe</kbd> and click <b>Make Glass</b>. Pick a look. Keep designing.</p>
+          <p class="os">Windows and macOS · Photoshop 2023 (v24.2) or newer</p>
+        </div>
+        <div class="step" data-rv style="--d:.08s">
+          <span class="app">Illustrator</span>
+          <h3>A live effect</h3>
+          <p>Select a shape, group or text and choose <kbd>Effect › Stylize › Liquid Glass</kbd>. Your vector stays fully editable.</p>
+          <p class="os">Windows · Illustrator 2026 · Mac is planned</p>
+        </div>
+        <div class="step" data-rv style="--d:.16s">
+          <span class="app">After Effects</span>
+          <h3>Animate it</h3>
+          <p>Apply <kbd>Effects › CGSudo › Liquid Glass</kbd> to a shape, text, image, footage or pre-comp. Keyframe every control in Glass Studio.</p>
+          <p class="os">Windows · After Effects 2026 · Premiere Pro coming</p>
+        </div>
+      </div>
     </div>
   </section>
 
-  <section id="faq">
-    <h2>FAQ</h2>
-    <details class="glass" open><summary>How do I make liquid glass in After Effects?</summary><p>Apply Effects ? CGSudo ? Liquid Glass to a shape, text, image, footage or pre-comp above your artwork. The backdrop is automatic.</p></details>
-    <details class="glass"><summary>Is Premiere Pro supported?</summary><p>Premiere Pro support is coming and is not released yet.</p></details>
-    <details class="glass"><summary>How do I make Apple's Liquid Glass effect in Photoshop?</summary><p>Install Liquid Glass for Adobe, select a shape or text layer and click <b>Make Glass</b>. Without a plugin you would blur a merged copy of the background and paint highlights by hand, a static fake that breaks when anything moves.</p></details>
-    <details class="glass"><summary>How do I make the iOS 26 glass effect in Illustrator?</summary><p>Select a shape, group or text and choose <b>Effect › Stylize › Liquid Glass…</b>. It is a live effect, so the shape stays editable.</p></details>
-    <details class="glass"><summary>Liquid Glass or glassmorphism?</summary><p>Glassmorphism is frosted blur with a light border. Liquid Glass adds real refraction at the edge. The plugin does both: try the Glassmorphism and Frosted looks.</p></details>
-    <details class="glass"><summary>Is it free? Does it work on Mac?</summary><p>Free and open source (MIT). The plugin for Photoshop runs on Windows and macOS; the plug-in for Illustrator is Windows only for now.</p></details>
-    <details class="glass"><summary>Is it made by Adobe or Apple?</summary><p>No. Liquid Glass for Adobe is an independent project by CGSudo.</p></details>
+  <section id="features" style="padding-top:0">
+    <div class="wrap">
+      <p class="label" data-rv>What's inside</p>
+      <h2 data-rv>Real optics, <span class="muted">more than a blur with a border.</span></h2>
+      <div class="bento">
+        <div class="tile wide" data-rv><div class="n">01</div><h3>Real refraction</h3><p>The edge bends and magnifies what's behind it, with a rainbow fringe, rim light and bevel, like Apple's material.</p></div>
+        <div class="tile wide" data-rv style="--d:.08s"><div class="n">02</div><h3>Always live, never flattened</h3><p>Move it, retype it, change the background. The glass renders again by itself. Your layers stay your layers.</p></div>
+        <div class="tile" data-rv><div class="n">09</div><h3>Looks, plus yours</h3><p>Liquid Glass, Clear, Frosted, Glassmorphism, Ice, Smoked, Crystal, Bubble, Film frost. Save your own.</p></div>
+        <div class="tile" data-rv style="--d:.06s"><div class="n">~</div><h3>Liquid merge</h3><p>Shapes near each other melt together with smooth liquid bridges.</p></div>
+        <div class="tile" data-rv style="--d:.12s"><div class="n">Rs</div><h3>One fast engine</h3><p>Written in Rust. WebAssembly in Photoshop, native in Illustrator and After Effects.</p></div>
+      </div>
+      <div class="shots">
+        <figure class="glass" data-rv><img src="ae-glass.png" width="1800" height="338" loading="lazy" alt="Liquid Glass refracting artwork in After Effects"><figcaption>After Effects: glass over moving artwork</figcaption></figure>
+        <figure class="glass" data-rv style="--d:.08s"><img src="ae-panel.png" width="960" height="660" loading="lazy" alt="Glass Studio controls with live preview in After Effects Effect Controls"><figcaption>Glass Studio: looks, live preview, plain-language help</figcaption></figure>
+      </div>
+    </div>
   </section>
 
-  <script src="looks.js"></script>
-  <script src="stage.js"></script>
-  <script>
-    // Live demo: the same stage as the Windows Setup; cycles through the looks until someone picks one.
-    (function () {
-      const { LOOKS } = window.SudoLooks;
-      const stage = createStage(document.getElementById("stage"), { width: 640, height: 360 }); // CSS scales it up; keeps ~15 fps
-      const bar = document.getElementById("looks");
-      let auto = true;
-      const pick = (i) => {
-        stage.setLook(i);
-        [...bar.children].forEach((b, k) => b.setAttribute("aria-selected", String(k === i)));
-      };
-      LOOKS.forEach((l, i) => {
-        const b = document.createElement("button");
-        b.textContent = l.name;
-        b.setAttribute("role", "tab");
-        b.onclick = () => ((auto = false), pick(i));
-        bar.append(b);
-      });
-      pick(0);
-      setInterval(() => auto && pick((stage.look + 1) % LOOKS.length), 3500);
-      // Render only while the demo is on screen.
-      new IntersectionObserver(([e]) => (e.isIntersecting ? stage.start() : stage.stop())).observe(document.getElementById("demo"));
-    })();
-  </script>
+  <section class="favour" id="help">
+    <div class="wrap">
+      <p class="label" data-rv>A small favour</p>
+      <h2 data-rv>I'm one person. <span class="muted">You can help this go far.</span></h2>
+      <p class="muted" data-rv style="max-width:620px;margin:24px auto 0;font-size:19px">I'm good at building it and honestly bad at spreading the word. If this looks useful, any of these helps more than you'd think.</p>
+      <div class="asks">
+        <div class="ask glass" data-rv><span class="n">01 · STAR IT</span><h3>Give it a star on GitHub</h3><p>It takes two seconds and it's the biggest help. Stars tell other designers a real person made this and real people use it.</p><a class="go" href="https://github.com/CGSudo/liquid-glass-for-adobe" target="_blank" rel="noopener">Star on GitHub →</a></div>
+        <div class="ask glass" data-rv style="--d:.08s"><span class="n">02 · TRY IT, TELL ME</span><h3>Use it, then tell me what broke</h3><p>Try it on a real job. If something looks off or crashes, tell me the app, its version, Windows or Mac, and a screenshot. I read every one.</p><a class="go" href="https://github.com/CGSudo/liquid-glass-for-adobe/issues/new" target="_blank" rel="noopener">Report a bug →</a></div>
+        <div class="ask glass" data-rv style="--d:.16s"><span class="n">03 · SHARE</span><h3>Pass it to your team</h3><p>If it works for you, share it with the designers you work with. That's how a solo project reaches people.</p><a class="go" href="https://www.linkedin.com/in/cgsudo/" target="_blank" rel="noopener">Say hi on LinkedIn →</a></div>
+      </div>
+    </div>
+  </section>
 
-  <footer>
-    Made by <a href="https://www.linkedin.com/in/cgsudo">CGSudo</a> · <a href="https://github.com/CGSudo/liquid-glass-for-adobe">Source on GitHub</a> · MIT licence<br>
-    Support: <a href="mailto:cgsudo@proton.me">cgsudo@proton.me</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a><br>
-    Independent project, not affiliated with or endorsed by Adobe or Apple. Adobe, Photoshop and Illustrator are trademarks of Adobe. "Liquid Glass" refers to Apple's design material.
-  </footer>
+  <section id="download" style="padding-top:0">
+    <div class="wrap">
+      <p class="label" data-rv>Download</p>
+      <h2 data-rv>Free. <span class="muted">Pick what fits you.</span></h2>
+      <div class="dl">
+        <a class="glass" href="https://github.com/CGSudo/liquid-glass-for-adobe/releases/latest" data-rv><span class="tag">Windows · recommended</span><b>Everything, one installer</b><span>Photoshop, Illustrator and After Effects in one Setup.</span><code>LiquidGlass-for-Adobe-…-Setup.exe</code></a>
+        <a class="glass" href="https://github.com/CGSudo/liquid-glass-for-adobe/releases/latest" data-rv style="--d:.08s"><span class="tag">Windows + Mac</span><b>Photoshop only</b><span>Double-click the file. Creative Cloud installs it.</span><code>LiquidGlass-for-Adobe-Photoshop-….ccx</code></a>
+        <a class="glass" href="https://github.com/CGSudo/liquid-glass-for-adobe/releases/latest" data-rv style="--d:.16s"><span class="tag">Everything else</span><b>All files and source</b><span>All-in-one zip for Windows and Mac, Illustrator zip, source code.</span><code>github.com/CGSudo/liquid-glass-for-adobe</code></a>
+      </div>
+      <p class="small">Every button opens the latest release on GitHub, where you pick the file. Version 0.8.0 · MIT licence · Tested on Windows; Photoshop on macOS is not tested yet. The installer isn't code-signed, so Windows may say "Windows protected your PC": choose <b>More info › Run anyway</b>. <a href="https://github.com/CGSudo/liquid-glass-for-adobe">Read the source</a> anytime.</p>
+    </div>
+  </section>
+
+  <section id="faq" style="padding-top:0">
+    <div class="narrow">
+      <p class="label" data-rv>Questions</p>
+      <h2 data-rv>Good to know.</h2>
+      <div class="faq">
+        <details><summary>How do I make Apple's Liquid Glass effect in Photoshop?</summary><p>Install Liquid Glass for Adobe, select a shape or text layer and click <b>Make Glass</b> in Plugins › Liquid Glass for Adobe. Without a plugin you'd blur a merged copy of the background and paint highlights by hand, a static fake that breaks when anything moves.</p></details>
+        <details><summary>How do I make the Liquid Glass effect in Illustrator?</summary><p>Select a shape, group or text and choose <b>Effect › Stylize › Liquid Glass</b>. It's a live effect, so the shape stays editable.</p></details>
+        <details><summary>How do I make liquid glass in After Effects?</summary><p>Apply <b>Effects › CGSudo › Liquid Glass</b> to a shape, text, image, footage or pre-comp layer above your artwork. Its alpha becomes glass and the artwork underneath is read automatically. Every control can be keyframed. The separate Liquid Glass Brightness effect builds glass from a layer's brightness.</p></details>
+        <details><summary>What makes it different from other glass effects?</summary><p>Templates and PSD kits give you a finished picture of glass, so you redo it when something moves. This plugin reads what's behind the glass and re-renders by itself, so it stays right while you keep designing.</p></details>
+        <details><summary>Is it free? Is it safe?</summary><p>Yes, it's free and open source (MIT), so anyone can read the code on GitHub. The Photoshop version is also published on Adobe Exchange, Adobe's official plugin marketplace, after passing Adobe's review. And you can see exactly who made it on my LinkedIn.</p></details>
+        <details><summary>Does it work on Mac?</summary><p>The Photoshop plugin runs on Windows and macOS (macOS isn't tested yet, so please tell me how it goes). Illustrator and After Effects are Windows only for now.</p></details>
+        <details><summary>Is Premiere Pro supported?</summary><p>It's coming and isn't released yet.</p></details>
+        <details><summary>Liquid Glass or glassmorphism?</summary><p>Glassmorphism is a frosted blur with a light border. Liquid Glass adds real refraction at the edge, with a rainbow fringe and rim light. The plugin does both: try the Glassmorphism and Frosted looks.</p></details>
+        <details><summary>Is it made by Adobe or Apple?</summary><p>No. It's an independent project by me, Anurag Kumar Singh (CG Sudo).</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <h2 data-rv>Spend your time on the design. <span class="muted">Let the glass build itself.</span></h2>
+    <div class="ctas" data-rv>
+      <a class="btn btn-primary" href="https://github.com/CGSudo/liquid-glass-for-adobe/releases/latest">Download free</a>
+      <a class="btn btn-glass glass" href="https://github.com/CGSudo/liquid-glass-for-adobe" target="_blank" rel="noopener"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="m10 1.8 2.5 5.2 5.7.8-4.1 4 1 5.6L10 14.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/></svg> Star on GitHub</a>
+    </div>
+    <p class="legal">
+      Made by <a href="https://cgsudo.pages.dev/" rel="me">Anurag Kumar Singh (CG Sudo)</a> · <a href="https://www.linkedin.com/in/cgsudo/" rel="me">LinkedIn</a> · <a href="https://github.com/CGSudo/liquid-glass-for-adobe">GitHub</a> · <a href="mailto:cgsudo@proton.me">cgsudo@proton.me</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a><br>
+      Independent project, not affiliated with or endorsed by Adobe or Apple. Adobe, Photoshop, Illustrator, After Effects and Premiere Pro are trademarks of Adobe. "Liquid Glass" refers to Apple's design material.
+    </p>
+  </div>
+</footer>
+
+<div class="dock" aria-label="Page navigation">
+  <a class="mark" href="#top" aria-label="Back to top"><img src="logo.png" alt=""></a>
+  <nav>
+    <a href="#demo" class="opt">Demo</a>
+    <a href="#story">Story</a>
+    <a href="#how">How</a>
+    <a href="#help" class="opt">Help</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <a class="btn btn-primary cta" href="#download">Download</a>
 </div>
+
+<script src="looks.js"></script>
+<script src="stage.js"></script>
+<script>
+  // Live demo: the same stage as the Windows Setup; cycles through the looks until someone picks one.
+  (function () {
+    const { LOOKS } = window.SudoLooks;
+    const stage = createStage(document.getElementById("stage"), { width: 640, height: 360 }); // CSS scales it up; keeps ~15 fps
+    const bar = document.getElementById("looks");
+    let auto = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const pick = (i) => {
+      stage.setLook(i);
+      [...bar.children].forEach((b, k) => b.setAttribute("aria-selected", String(k === i)));
+    };
+    LOOKS.forEach((l, i) => {
+      const b = document.createElement("button");
+      b.textContent = l.name;
+      b.setAttribute("role", "tab");
+      b.onclick = () => ((auto = false), pick(i));
+      bar.append(b);
+    });
+    pick(0);
+    setInterval(() => auto && pick((stage.look + 1) % LOOKS.length), 3500);
+    // Render only while the demo is on screen.
+    new IntersectionObserver(([e]) => (e.isIntersecting ? stage.start() : stage.stop())).observe(document.getElementById("demo"));
+  })();
+
+  // Scroll reveal + dock highlight for the section in view.
+  (function () {
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target))), { rootMargin: "0px 0px -8% 0px" });
+    document.querySelectorAll("[data-rv]").forEach((el) => io.observe(el));
+    const links = [...document.querySelectorAll(".dock nav a")];
+    const spy = new IntersectionObserver((es) => es.forEach((e) => {
+      if (!e.isIntersecting) return;
+      links.forEach((a) => a.getAttribute("href") === "#" + e.target.id ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
+    }), { rootMargin: "-45% 0px -50% 0px" });
+    links.forEach((a) => { const s = document.querySelector(a.getAttribute("href")); s && spy.observe(s); });
+  })();
+</script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 # Liquid Glass for Adobe
 
-> Free, open-source plugin by CGSudo that recreates Apple's iOS 26 / macOS Tahoe "Liquid Glass" material in After Effects, Photoshop and Illustrator. Shapes and text become real, refracting, live glass in one click; nothing is flattened.
+> Free, open-source plugin by CGSudo that recreates Apple's iOS 26 / macOS Tahoe "Liquid Glass" material in After Effects, Photoshop and Illustrator. Shapes and text become real, refracting glass in one click, and the glass updates live by itself when anything behind it changes; nothing is flattened. Made by Anurag Kumar Singh (CG Sudo). The Photoshop version is also published on Adobe Exchange.
 
 - Photoshop: UXP plugin (.ccx), Windows and macOS, Photoshop 2023 (v24.2) or newer. Use: select shape or text layers, Plugins > Liquid Glass for Adobe > Make Glass.
 - Illustrator: native Live Effect (.aip), Windows, Illustrator 2026. Use: Effect > Stylize > Liquid Glass.
@@ -15,4 +15,6 @@
 - [Download (latest release)](https://github.com/CGSudo/liquid-glass-for-adobe/releases/latest)
 - [Source code and README](https://github.com/CGSudo/liquid-glass-for-adobe)
 - [Project history and design decisions](https://github.com/CGSudo/liquid-glass-for-adobe/blob/main/docs/PROJECT_HISTORY.md)
-- [Author: CGSudo on LinkedIn](https://www.linkedin.com/in/cgsudo)
+- [Author: Anurag Kumar Singh (CG Sudo) on LinkedIn](https://www.linkedin.com/in/cgsudo/)
+- [Author portfolio](https://cgsudo.pages.dev/)
+- [Photoshop version on Adobe Exchange](https://exchange.adobe.com/apps/cc/dc12cc23/liquid-glass-for-photoshop)
