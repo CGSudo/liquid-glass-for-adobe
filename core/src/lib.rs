@@ -356,12 +356,14 @@ impl Ctx<'_> {
 
             // Red bends least, blue most.
             let (mut fx, mut fy) = (x as f32, y as f32);
+            let mut flute_phase = None;
             if p.flutes > 0.0 {
                 // Each cylindrical lens pulls the sample toward its own centre, then the next lens starts over.
                 let (ax, ay) = self.flute_axis;
                 let width = p.flute_width.max(1.0);
                 let across = (fx - cx) * ax + (fy - cy) * ay;
                 let phase = 2.0 * (across / width + 0.5).rem_euclid(1.0) - 1.0;
+                flute_phase = Some(phase);
                 let shift = -0.28 * width * p.flutes.min(1.0) * phase / (1.0 - 0.5 * phase * phase).sqrt();
                 // Leave room for the existing rim refraction at the silhouette.
                 let shift = shift.clamp(-d, d);
@@ -456,6 +458,18 @@ impl Ctx<'_> {
                     let vivid = l + (*v - l) * (1.0 + 0.6 * g);
                     let colour = if coloured && a > 0.0 { (front * p.light_color[j] + rear * p.light2_color[j]) / a } else { 1.0 };
                     *v = vivid + (1.0 - vivid) * g * 0.85 * colour;
+                }
+            }
+            // Reeds read as glass only with their light: a soft highlight on each reed's lit flank and a dark seam where
+            // two reeds meet (without them, flutes look like a blocky shift of the picture).
+            if let Some(ph) = flute_phase {
+                let k = p.flutes.min(1.0) * p.light_intensity.clamp(0.0, 1.5); // reed light follows Shine
+                let toward = self.flute_axis.0 * self.light.0 + self.flute_axis.1 * self.light.1; // which flank faces the light
+                let flank = if toward >= 0.0 { -0.45 } else { 0.45 };
+                let hi = 0.22 * k * (-((ph - flank) / 0.16).powi(2)).exp();
+                let seam = 0.3 * k * ph.abs().powi(10);
+                for v in c.iter_mut() {
+                    *v = (*v + (1.0 - *v) * hi) * (1.0 - seam);
                 }
             }
             // Fresnel: a thin white lift right at the edge.
