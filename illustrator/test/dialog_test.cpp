@@ -9,7 +9,8 @@
 
 const float kDefaults[kParamCount] = { -45, 0.75f, 80, 16, 20, 3, 30, 0.06f, 1.2f, 1, 1, 1, 0, 0, 24, 8, 0, 1.5f, 0, 40, 24,
 	0.32f, 1.2f, 1.5f, 1, 0, 12, 1, 1, 1,
-	0, 0, 1, 0.2f, 0, -45, 1, 1, 1, 1, 1, 1 };
+	0, 0, 1, 0.2f, 0, -45, 1, 1, 1, 1, 1, 1,
+	0, 0.5f, 18, 0, 0, 0 };
 static int previews = 0;
 
 // Screenshot of the window once the page has drawn, to `out` (BMP).

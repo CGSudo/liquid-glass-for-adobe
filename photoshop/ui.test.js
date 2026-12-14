@@ -81,7 +81,7 @@ assert.strictEqual($("n23").value, "1.5");
 
 // Looks: nine built-in cards plus "Save look", four to a page; the quick sliders sit above the tabs.
 const cards = () => [...$("strip").children];
-assert.strictEqual(cards().length, 10);
+assert.strictEqual(cards().length, 13);
 assert.strictEqual(cards().filter((c) => c.style.display !== "none").length, 4, "one page of four");
 assert($("quick").querySelector("#p5") && $("quick").querySelector("#p3"), "quick sliders above the tabs");
 win.T("params[3] = 77");
@@ -93,11 +93,11 @@ click($("next"));
 assert.strictEqual(cards()[4].style.display, "flex", "next page shows the fifth card");
 $("saveName").value = "Mine";
 click($("saveOk"));
-assert.strictEqual(cards().length, 11, "saved look added");
-assert.strictEqual(cards()[9].getAttribute("data-name"), "Mine");
+assert.strictEqual(cards().length, 14, "saved look added");
+assert.strictEqual(cards()[12].getAttribute("data-name"), "Mine");
 // A glass saved by 0.5.x (21 values) loads with the new settings at their defaults.
 const old21 = win.T("decodeName(\"◆glass[-45,0.6,80,16,20,4,30,0.06,1.2,1,1,1,0,0.25,24,8,0,1.5,0,40,24]\")");
-assert.strictEqual(JSON.stringify(old21.slice(21)), "[0.32,1.2,1.5,1,0,12,1,1,1,0,0,1,0.2,0,-45,1,1,1,1,1,1]");
+assert.strictEqual(JSON.stringify(old21.slice(21)), "[0.32,1.2,1.5,1,0,12,1,1,1,0,0,1,0.2,0,-45,1,1,1,1,1,1,0,0.5,18,0,0,0]");
 // Photoshop layer collections throw on symbol keys other than the iterator (that broke concat in 0.5.3).
 const PSList = (arr) => new Proxy(arr, { get(o, k) { if (typeof k === "symbol" && k !== Symbol.iterator) throw new TypeError("Cannot convert a Symbol value to a string"); return o[k]; } });
 assert.throws(() => [].concat(PSList([1])), /Symbol/, "fake reproduces the Photoshop failure");

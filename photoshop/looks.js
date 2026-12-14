@@ -3,7 +3,8 @@
 (function (root) {
   // Order = glass_core::Params (42 values). Lengths are px in Photoshop and pt in Illustrator.
   const DEFAULTS = [-45, 0.75, 80, 16, 20, 3, 30, 0.06, 1.2, 1, 1, 1, 0, 0, 24, 8, 0, 1.5, 0, 40, 24, 0.32, 1.2, 1.5, 1, 0, 12, 1, 1, 1,
-    0, 0, 1, 0.2, 0, -45, 1, 1, 1, 1, 1, 1];
+    0, 0, 1, 0.2, 0, -45, 1, 1, 1, 1, 1, 1,
+    0, 0.5, 18, 0, 0, 0];
   // Looks restyle the glass but keep its size-dependent settings: edge width (3) and merge (20).
   const KEEP = [3, 20];
   // The looks designers reach for most. Each lists only what differs from the default Liquid Glass.
@@ -18,6 +19,9 @@
     ["Crystal", { 1: 0.8, 2: 140, 4: 60, 5: 0, 6: 15, 21: 0.45, 22: 0.8, 23: 1.9, 24: 1.4 }],
     ["Bubble", { 1: 0.7, 2: 110, 4: 80, 5: 0, 6: 100, 7: 0.02, 21: 0.15, 24: 1.8, 25: 0.25, 26: 20, 27: 0.85, 28: 0.9, 29: 1, 30: 1 }],
     ["Film frost", { 2: 40, 5: 20, 7: 0.1, 16: 0.3, 17: 1.2 }],
+    ["Apple Clear", { 1: 1, 2: 60, 4: 25, 5: 0, 7: 0, 8: 1.15, 21: 0, 42: 0.9, 43: 0.35, 44: 30, 45: 0.4 }],
+    ["Apple Frost", { 1: 1, 2: 50, 4: 20, 5: 18, 7: 0.08, 8: 1.2, 21: 0, 42: 0.8, 43: 0.3, 44: 24, 45: 0.35, 46: 0.85 }],
+    ["Apple Dome", { 1: 0.6, 2: 120, 4: 40, 5: 0, 7: 0.02, 8: 1.1, 21: 0, 24: 0.3, 42: 1, 43: 0.6, 44: 20, 45: 0.6, 47: 0.35 }],
   ].map(([name, o]) => ({ name, values: DEFAULTS.map((v, i) => (i in o ? o[i] : v)) }));
 
   // Older saves have fewer values (16, 21, 25, 30): the new ones get defaults. Anything else is rejected (null).

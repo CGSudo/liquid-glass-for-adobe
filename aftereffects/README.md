@@ -3,11 +3,24 @@
 Liquid Glass for Adobe 0.8.0 ships **Liquid Glass** and **Liquid Glass Brightness** for After Effects 2026 on Windows. The owner tested the main effect in After Effects on Windows. Premiere Pro support is coming and is not released. Both effects share the Rust engine and Glass Studio controls.
 
 ## Using it
-**After Effects, directly on a layer:** apply Liquid Glass to a shape, text, footage, image, solid or pre-comp layer. The effect uses its input alpha as the outline and ignores its colour. Everything below becomes the backdrop through an automatically created empty adjustment shape layer named **Liquid Glass backdrop**, directly below the glass layer. Creation happens on the next AE idle callback; until ready, the input passes through. Keep the helper directly below its glass layer. Cameras, lights, nulls and sources without video pass through without creating a helper.
+**After Effects, directly on a layer:** apply Liquid Glass to a shape, text, footage, image, solid or pre-comp layer. On the next idle moment the plug-in moves the glass to a full-frame adjustment layer named **<layer> glass** right above it, and sets your layer to 0% opacity: it stays in place as the outline ("Shape from layer"), and you still select, move and edit it as before. Its colour is ignored. Opacity animation moves to the glass layer, so fades still work. This replaced the 0.8.0 hidden backdrop layer, whose extra render of everything below cost about 8 times the render time in stacked scenes (keynote template: 554 → 95 CPU-seconds, +4.5 GB → +40 MB). Projects that already have a **Liquid Glass backdrop** layer keep rendering through it. Liquid Glass Brightness still uses the backdrop layer. Cameras, lights, nulls and sources without video pass through.
 
 **Text:** **Lens > Liquid letters** defaults off, so letters retain their separate outlines. Enable it to let **Merge** fuse nearby letters. The checkbox has no effect on other layer types: shapes and raster layers retain merging. It is hidden in the native parameter list for non-text glass layers; Glass Studio may still show it.
 
 **Liquid Glass Brightness (After Effects only):** apply it directly to a raster layer or pre-comp. Its mask is Rec.709 luma (`0.2126 R + 0.7152 G + 0.0722 B`) multiplied by input alpha. **Brightness shape > Threshold**, **Softness** and **Invert** control the luma coverage before alpha multiplication. Threshold 0.5 and Softness 1 preserve luma directly; Softness 0 makes a hard threshold. Invert reverses the coverage but keeps transparent pixels transparent. Channels are normalized for 8-, 16- and 32-bit input, and HDR luma is clamped to 0–1. Backdrop, looks, tint and Glass Studio are shared with the main effect.
+
+**Liquid layers (one glass for many shapes):** the glass layer has **Shape from layer** plus **Layer 2…8** (Liquid layers group). Every layer set there becomes part of one liquid body: shapes closer than **Merge** px fuse with smooth bridges and split apart again like drops, in one render. Drop Liquid Glass on a layer and it joins the Liquid Glass group already in the comp (next free slot); only the first drop creates the group layer. For glass that should overlap rather than merge (layered discs), use a second group layer. Each member layer sits at 0% opacity and keeps its own Liquid motion.
+
+**Apple glass:** Edge glare, Glare focus, Glare size, Fresnel, Sharp rim and Dome (shared with Photoshop and Illustrator, all off by default). Looks **Apple Clear**, **Apple Frost** (frosted middle, crystal rim) and **Apple Dome** (lens/bubble) set them.
+
+**Liquid motion:** tick **Liquid motion › Liquid** and the glass moves like water when its shape moves: it stretches along the motion, sloshes toward where the liquid lags behind, and ripples while it settles. It is faked, not simulated: each frame looks back one second at where the shape was (16 samples) and runs a damped spring over that window, so frames still render in any order and in parallel (checked: identical with Multi-Frame Rendering on and off).
+- **Liquid amount** (0–200%): overall size of the effect.
+- **Viscosity:** thick (high) settles slowly without bouncing; thin (low) wobbles.
+- **Surface tension:** how fast it springs back (about 0.8–5 Hz).
+- **Stretch:** how much it lengthens with speed, thinning across the motion.
+- **Tail:** how much only the trailing side drags, rather than the whole shape.
+- **Ripples:** edge waves while it settles.
+It follows a **Shape from layer** source (the default route) or the built-in shape; on the old backdrop-layer route it is off. Glass Studio doesn't show these controls yet: use the effect's own controls.
 
 **Tint:** choose **Colour > Tint colour** and increase **Tint amount** (default 0). AE colour parameters are read through its floating-point colour suite, including in 16- and 32-bit projects; the renderer remains 8-bit inside the glass.
 

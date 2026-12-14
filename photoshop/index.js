@@ -34,6 +34,14 @@ const SECTIONS = [
     [6, "Edge softness", 0, 100, 1, "Low = a crisp, sharp rim. High = a soft, bubble-like rim.", "soft"],
     [4, "Dispersion", 0, 100, 1, "Light dispersion: splits light into a thin rainbow where the edge bends it, like a prism.", "prism"],
   ] },
+  { tab: 0, title: "Apple glass", icon: "sparkle", items: [
+    [42, "Edge glare", 0, 1, 0.01, "Apple's edge glare: a highlight that runs round the rim, brightest facing the light and opposite it. It lifts the colour behind it instead of greying it. 0 = off.", "sparkle"],
+    [43, "Glare focus", 0, 1, 0.01, "Low = the glare washes all round the edge. High = two tight, bright peaks.", "lens"],
+    [44, "Glare size", 1, 100, 1, "How far the glare reaches in from the edge, in pixels.", "inward"],
+    [45, "Fresnel", 0, 1, 0.01, "Turns the very edge toward white, as real glass reflects more at grazing angles. 0 = off.", "rim"],
+    [46, "Sharp rim", 0, 1, 0.01, "Keeps the rim crystal clear while the middle stays frosted, like Apple's frosted controls. Needs some Frost.", "soft"],
+    [47, "Dome", 0, 1, 0.01, "1 = the whole shape curves like a lens or bubble and bends the picture everywhere. 0 = only the edge curves.", "lens"],
+  ] },
   { tab: 0, title: "Liquid merge", icon: "merge", items: [
     [20, "Merge", 0, 200, 1, "Shapes closer than this many pixels melt together like drops of liquid.", "merge"],
   ] },

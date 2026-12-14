@@ -75,6 +75,19 @@ pub struct Params {
     pub stroke_color: [f32; 3],
     /// Stroke gradient end colour, RGB 0..1.
     pub stroke_color2: [f32; 3],
+    /// Edge glare, 0 = off: Apple's highlight that runs round the rim, brightest facing the light and opposite it.
+    /// It lifts the colour behind it (lighter and more vivid) instead of greying it.
+    pub glare: f32,
+    /// Glare focus 0..1: low = a wash all round the edge, high = two tight peaks.
+    pub glare_focus: f32,
+    /// How far the glare reaches in from the edge, px.
+    pub glare_size: f32,
+    /// Fresnel, 0 = off: the edge turns toward white, as glass reflects more at grazing angles.
+    pub fresnel: f32,
+    /// Sharp rim 0..1: the rim bends the sharp backdrop and only the middle is frosted (Apple's clear-edged frost).
+    pub sharp_rim: f32,
+    /// Dome 0..1: 1 = the whole shape curves like a lens or bubble (Edge width becomes the rim only).
+    pub dome: f32,
 }
 
 pub const PARAM_COUNT: usize = std::mem::size_of::<Params>() / 4;
@@ -115,6 +128,12 @@ impl Default for Params {
             stroke_angle: -45.0,
             stroke_color: [1.0, 1.0, 1.0],
             stroke_color2: [1.0, 1.0, 1.0],
+            glare: 0.0,
+            glare_focus: 0.5,
+            glare_size: 18.0,
+            fresnel: 0.0,
+            sharp_rim: 0.0,
+            dome: 0.0,
         }
     }
 }
@@ -135,16 +154,21 @@ pub fn render(p: &Params, backdrop: &[u8], masks: &[u8], w: usize, h: usize, out
         union = smooth_union(masks, w, h, p.merge.max(0.0));
         &union[..]
     };
-    let depth = p.depth.max(1.0);
+    let rim = p.depth.max(1.0); // Edge width as set: the band that stays sharp with Sharp rim
+    let dome = p.dome.clamp(0.0, 1.0);
 
     // Distance from each inside pixel to the shape edge (half-pixel bias removed).
     let mut dist = inside_distance(mask, w, h);
+    let mut deepest = 0.0f32;
     for d in dist.iter_mut() {
         *d = (*d - 0.5).max(0.0);
+        deepest = deepest.max(*d);
     }
+    // Dome: the curve spans the whole shape, like a lens or a bubble.
+    let depth = rim + (deepest - rim).max(0.0) * dome;
     // Surface height in px: squircle bevel h(t) = (1 - (1-t)^k)^(1/k) over the edge distance, then blurred.
     // Normals come from this field, so corners round off instead of creasing along the distance field's diagonals.
-    let k = 3.0 - 1.8 * (p.splay / 100.0).clamp(0.0, 1.0); // higher = bend hugs the edge
+    let k = (3.0 - 1.8 * (p.splay / 100.0).clamp(0.0, 1.0)) * (1.0 - dome) + 2.0 * dome; // higher = bend hugs the edge; dome = circular
     let mut height: Vec<f32> = dist
         .iter()
         .map(|&d| if d <= 0.0 { 0.0 } else { depth * (1.0 - (1.0 - (d / depth).min(1.0)).powf(k)).powf(1.0 / k) })
@@ -158,6 +182,8 @@ pub fn render(p: &Params, backdrop: &[u8], masks: &[u8], w: usize, h: usize, out
             planes[c][i] = backdrop[i * 4 + c] as f32 / 255.0;
         }
     }
+    // Sharp rim keeps an unfrosted copy for the edge band.
+    let sharp = if p.sharp_rim > 0.0 && p.frost >= 1.0 { Some(planes.clone()) } else { None };
     // Blur radius = half of `frost`, so low values frost gently: three box passes approximate a Gaussian behind the glass.
     if p.frost >= 1.0 {
         let r = (p.frost * 0.5).round().max(1.0) as usize;
@@ -188,7 +214,9 @@ pub fn render(p: &Params, backdrop: &[u8], masks: &[u8], w: usize, h: usize, out
 
     let th = std::f32::consts::PI / 180.0 * p.light_angle;
     let light = (th.sin(), -th.cos()); // screen space, y down
-    let strength = lens_reach(depth) * (p.refraction / 100.0).max(0.0) * 4.0;
+    // Domes bend across their whole radius, so the edge-lens cap doesn't apply to them.
+    let reach = lens_reach(rim) * (1.0 - dome) + depth * 0.5 * dome;
+    let strength = reach * (p.refraction / 100.0).max(0.0) * 4.0;
     let disp_c = (p.dispersion / 100.0).clamp(0.0, 1.0) * 0.25;
     let separate = under.is_some();
     // Shape bounds, so a gradient stroke spans the shape rather than the whole canvas.
@@ -198,7 +226,7 @@ pub fn render(p: &Params, backdrop: &[u8], masks: &[u8], w: usize, h: usize, out
         (bx0, by0, bx1, by1) = (bx0.min(x), by0.min(y), bx1.max(x), by1.max(y));
     }
     let bounds = [bx0 as f32, by0 as f32, bx1 as f32, by1 as f32];
-    let ctx = Ctx { p, w, h, depth, strength, disp_c, light, planes: &planes, dist: &dist, height: &height, shadow: &shadow, halo: &halo, mask, separate, bounds };
+    let ctx = Ctx { p, w, h, depth, rim, strength, disp_c, light, planes: &planes, sharp: sharp.as_ref(), dist: &dist, height: &height, shadow: &shadow, halo: &halo, mask, separate, bounds };
 
     par_rows(out, w * 4, h, |y, row| ctx.shade_row(y, row));
     if let Some(u) = under {
@@ -215,10 +243,12 @@ struct Ctx<'a> {
     w: usize,
     h: usize,
     depth: f32,
+    rim: f32,
     strength: f32,
     disp_c: f32,
     light: (f32, f32),
     planes: &'a [Vec<f32>; 3],
+    sharp: Option<&'a [Vec<f32>; 3]>,
     dist: &'a [f32],
     height: &'a [f32],
     shadow: &'a [f32],
@@ -290,6 +320,16 @@ impl Ctx<'_> {
             let cr = sample(&self.planes[0], w, h, fx + dx * (1.0 - self.disp_c), fy + dy * (1.0 - self.disp_c));
             let cg = sample(&self.planes[1], w, h, fx + dx, fy + dy);
             let cb = sample(&self.planes[2], w, h, fx + dx * (1.0 + self.disp_c), fy + dy * (1.0 + self.disp_c));
+            let (mut cr, mut cg, mut cb) = (cr, cg, cb);
+            if let Some(s) = self.sharp {
+                // Clear at the edge, frosted inside: the rim band is the Edge width.
+                let m = p.sharp_rim.clamp(0.0, 1.0) * (1.0 - (d / self.rim).min(1.0)).powi(2);
+                if m > 0.0 {
+                    cr += (sample(&s[0], w, h, fx + dx * (1.0 - self.disp_c), fy + dy * (1.0 - self.disp_c)) - cr) * m;
+                    cg += (sample(&s[1], w, h, fx + dx, fy + dy) - cg) * m;
+                    cb += (sample(&s[2], w, h, fx + dx * (1.0 + self.disp_c), fy + dy * (1.0 + self.disp_c)) - cb) * m;
+                }
+            }
             let dim = 1.0 - p.dim.clamp(0.0, 1.0);
             let mut c = [cr * dim, cg * dim, cb * dim];
 
@@ -325,6 +365,26 @@ impl Ctx<'_> {
             let bevel = p.light_intensity * face * (slope / 1.5).min(1.0) * p.bevel;
             for v in c.iter_mut() {
                 *v += bevel;
+            }
+
+            // Edge glare: two peaks round the rim, facing the light and opposite it (the far one a little weaker),
+            // brightening and saturating the colour behind rather than painting white over it.
+            if p.glare > 0.0 && (gx != 0.0 || gy != 0.0) {
+                let pw = 1.0 + p.glare_focus.clamp(0.0, 1.0) * 12.0;
+                let a = face.max(0.0).powf(pw) + 0.8 * (-face).max(0.0).powf(pw);
+                let g = (p.glare * a * (-d / p.glare_size.max(0.5)).exp()).clamp(0.0, 1.0);
+                let l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+                for v in c.iter_mut() {
+                    let vivid = l + (*v - l) * (1.0 + 0.6 * g);
+                    *v = vivid + (1.0 - vivid) * g * 0.85;
+                }
+            }
+            // Fresnel: a thin white lift right at the edge.
+            if p.fresnel > 0.0 {
+                let f = (p.fresnel * (-d / (p.rim_width * 3.0 + 2.0)).exp()).clamp(0.0, 1.0) * 0.7;
+                for v in c.iter_mut() {
+                    *v += (1.0 - *v) * f;
+                }
             }
 
             // Inner glow: the edge colour fades inward, like light caught inside the glass.
@@ -782,6 +842,35 @@ mod tests {
     }
 
     #[test]
+    fn dome_bends_the_middle_too() {
+        let (w, h) = (96, 96);
+        let (bd, m) = (stripes(w, h), disk(w, h, 48.0, 48.0, 36.0));
+        let (mut flat, mut dome) = (vec![0u8; w * h * 4], vec![0u8; w * h * 4]);
+        let lens = Params { refraction: 100.0, ..neutral() };
+        render(&lens, &bd, &m, w, h, &mut flat, None);
+        render(&Params { dome: 1.0, ..lens }, &bd, &m, w, h, &mut dome, None);
+        // 24-32 px in from the edge: well past the 16 px bevel, so only the dome bends there.
+        let mid = |o: &Vec<u8>| (36..44).map(|x| o[(48 * w + x) * 4] as i32).collect::<Vec<_>>();
+        let plain = |o: &Vec<u8>| (36..44).map(|x| bd[(48 * w + x) * 4] as i32).collect::<Vec<_>>() == mid(o);
+        assert!(plain(&flat), "a plain bevel leaves the middle unbent");
+        assert!(!plain(&dome), "a dome bends the middle");
+    }
+
+    #[test]
+    fn sharp_rim_keeps_the_edge_clear() {
+        let (w, h) = (96, 96);
+        let (bd, m) = (stripes(w, h), disk(w, h, 48.0, 48.0, 36.0));
+        let frosted = Params { frost: 16.0, refraction: 0.0, ..neutral() };
+        let (mut a, mut b) = (vec![0u8; w * h * 4], vec![0u8; w * h * 4]);
+        render(&frosted, &bd, &m, w, h, &mut a, None);
+        render(&Params { sharp_rim: 1.0, ..frosted }, &bd, &m, w, h, &mut b, None);
+        // Contrast along a row 3 px inside the edge: higher with a sharp rim; the centre stays frosted alike.
+        let spread = |o: &Vec<u8>, y: usize| { let v: Vec<i32> = (40..56).map(|x| o[(y * w + x) * 4] as i32).collect(); v.iter().max().unwrap() - v.iter().min().unwrap() };
+        assert!(spread(&b, 15) > spread(&a, 15) + 10, "rim: {} vs {}", spread(&b, 15), spread(&a, 15));
+        assert_eq!(spread(&b, 48), spread(&a, 48), "centre is frosted either way");
+    }
+
+    #[test]
     fn shadow_falls_below_shape() {
         let (w, h) = (96, 96);
         let (bd, m) = (stripes(w, h), disk(w, h, 48.0, 40.0, 20.0));
@@ -805,7 +894,7 @@ mod tests {
 
     #[test]
     fn param_layout_matches_js() {
-        assert_eq!(PARAM_COUNT, 42);
+        assert_eq!(PARAM_COUNT, 48);
     }
 
     #[test]

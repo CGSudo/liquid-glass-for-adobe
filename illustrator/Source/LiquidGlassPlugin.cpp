@@ -14,9 +14,10 @@
 #include <string>
 
 const float kDefaults[kParamCount] = { -45, 0.75f, 80, 16, 20, 3, 30, 0.06f, 1.2f, 1, 1, 1, 0, 0, 24, 8, 0, 1.5f, 0, 40, 24, 0.32f, 1.2f, 1.5f, 1, 0, 12, 1, 1, 1,
-	0, 0, 1, 0.2f, 0, -45, 1, 1, 1, 1, 1, 1 };
+	0, 0, 1, 0.2f, 0, -45, 1, 1, 1, 1, 1, 1,
+	0, 0.5f, 18, 0, 0, 0 };
 // Lengths: stored in pt, converted to px at render.
-static const int kLengths[] = { 3, 5, 14, 15, 17, 19, 20, 22, 26, 31 };
+static const int kLengths[] = { 3, 5, 14, 15, 17, 19, 20, 22, 26, 31, 44 };
 
 static AIDictKey ParamKey(int i)
 {

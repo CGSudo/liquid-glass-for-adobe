@@ -47,15 +47,20 @@ assert.strictEqual(driven.size, DEFAULTS.length, "a param has no control");
 const ids = header.match(/enum ParamId \{([\s\S]*?)\};/)[1].match(/P_\w+/g);
 assert.strictEqual(ids.indexOf("P_E_ANIM") + 1, 80);
 assert.strictEqual(ids.indexOf("P_LIQUID_LETTERS") + 1, 81);
-assert.deepStrictEqual(ids.slice(81), ["P_T_LUMA", "P_THRESHOLD", "P_MASK_SOFTNESS", "P_INVERT", "P_E_LUMA"]);
+const luma = ["P_T_LUMA", "P_THRESHOLD", "P_MASK_SOFTNESS", "P_INVERT", "P_E_LUMA"];
+const liquid = ["P_T_LIQUID", "P_LIQUID", "P_LIQ_AMOUNT", "P_VISCOSITY", "P_TENSION", "P_STRETCH", "P_TAIL", "P_RIPPLES", "P_E_LIQUID"];
+const apple = ["P_T_APPLE", "P_GLARE", "P_GLARE_FOCUS", "P_GLARE_SIZE", "P_FRESNEL", "P_SHARP_RIM", "P_DOME", "P_E_APPLE"];
+const group = ["P_T_GROUP", "P_SLOT2", "P_SLOT3", "P_SLOT4", "P_SLOT5", "P_SLOT6", "P_SLOT7", "P_SLOT8", "P_E_GROUP"];
+const tail = [...liquid, ...apple, ...group]; // appended groups, last in both effects
+assert.deepStrictEqual(ids.slice(81), [...luma, ...tail]);
 const table = header.match(/const Row kRows\[\] = \{([\s\S]*?)\n\};/)[1];
 const mainTable = table.replace(/#ifdef LG_BRIGHTNESS[\s\S]*?#endif/g, "");
 const rowIds = (text) => [...text.matchAll(/\{ (P_\w+), K_/g)].map((m) => m[1]);
 const mainIds = rowIds(mainTable), brightnessIds = rowIds(table);
-assert.deepStrictEqual(mainIds.filter((id) => id !== "P_LIQUID_LETTERS"), ids.slice(0, 80));
+assert.deepStrictEqual(mainIds.filter((id) => id !== "P_LIQUID_LETTERS" && !tail.includes(id)), ids.slice(0, 80));
+assert.deepStrictEqual(mainIds.slice(-tail.length), tail);
 assert.strictEqual(mainIds.indexOf("P_LIQUID_LETTERS"), mainIds.indexOf("P_MERGE") + 1);
-assert.deepStrictEqual(brightnessIds.slice(0, mainIds.length), mainIds);
-assert.deepStrictEqual(brightnessIds.slice(mainIds.length), ids.slice(81));
+assert.deepStrictEqual(brightnessIds, [...mainIds.slice(0, -tail.length), ...luma, ...tail]);
 assert.match(mainTable, /P_LIQUID_LETTERS, K_CHECK, -1, "Liquid letters", 0, 1, 0,/);
 assert.match(table, /P_THRESHOLD, K_FLOAT, -1, "Threshold", 0, 1, 0.5f,/);
 assert.match(table, /P_MASK_SOFTNESS, K_FLOAT, -1, "Softness", 0, 1, 1,/);
@@ -65,5 +70,21 @@ for (const name of ["Liquid Glass", "Liquid Glass (test)", "Liquid Glass Brightn
   assert.ok(names.includes(`LG_NAME "${name}"`), `missing identity: ${name}`);
 }
 assert.strictEqual(new Set([...names.matchAll(/#define LG_MATCH "([^"]+)"/g)].map((m) => m[1])).size, 4);
+
+// Suites: every version must exist in After Effects 2026 (26.0). A newer one makes the host refuse it and the effect fails on apply
+// with "not able to acquire AEFX suite" (GitHub issue #1: CompSuite13 is AE 26.3+). Raise a version only with a fallback.
+const maxSuite = { Comp: 12, Stream: 6, Layer: 9, Item: 9, Effect: 5, Proj: 6, Utility: 6, Register: 5, Render: 5, DynamicStream: 4,
+  World: 3, LayerRenderOptions: 2, Camera: 2, Collection: 2, PFInterface: 1, Memory: 1 };
+const sources = fs.readdirSync(path.join(__dirname, "Source")).map((f) => fs.readFileSync(path.join(__dirname, "Source", f), "utf8")).join("\n");
+for (const [, suite, v] of sources.matchAll(/kAEGP(\w+?)SuiteVersion(\d+)/g)) {
+  assert.ok(suite in maxSuite, `AEGP ${suite} suite: add its AE 26.0 version to maxSuite`);
+  assert.ok(+v <= maxSuite[suite], `AEGP ${suite} suite version ${v} is newer than After Effects 26.0 has (max ${maxSuite[suite]})`);
+}
+
+// The conversion script baked into the plug-in (GlassConvert.h) must parse, take exactly its six values, and contain no other
+// % (it goes through snprintf).
+const convert = fs.readFileSync(path.join(__dirname, "Source/GlassConvert.h"), "utf8").split('R"JS(')[1].split(')JS"')[0];
+assert.deepStrictEqual(convert.match(/%./g), ["%d", "%d", "%s", "%d", "%d", "%d", "%d"], "GlassConvert.h placeholders");
+new Function(convert.replace(/%d/g, "1").replace(/%s/g, "m")); // throws on a syntax error
 
 console.log("aftereffects params: ok");

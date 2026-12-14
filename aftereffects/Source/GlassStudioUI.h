@@ -270,7 +270,7 @@ static std::string Status(PF_InData* in, PF_OutData* out)
 		if (!ls->AEGP_GetCompLayerByIndex(comp, i, &below) && below && IsBackdropLayer(ls.get(), mem.get(), below)) return studio::BackdropStatus(true, false);
 	}
 	if (!gNewGlass.empty()) {
-		AEFX_SuiteScoper<AEGP_CompSuite13> cs(in, kAEGPCompSuite, kAEGPCompSuiteVersion13, out);
+		AEFX_SuiteScoper<AEGP_CompSuite12> cs(in, kAEGPCompSuite, kAEGPCompSuiteVersion12, out);
 		AEFX_SuiteScoper<AEGP_ItemSuite9> is(in, kAEGPItemSuite, kAEGPItemSuiteVersion9, out);
 		AEGP_ItemH item = nullptr;
 		AEGP_LayerIDVal id = 0;

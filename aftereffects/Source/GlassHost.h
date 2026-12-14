@@ -13,13 +13,14 @@ int lg_render(const float* p, const unsigned char* backdrop, const unsigned char
 unsigned lg_param_count();
 }
 
-const int kCoreCount = 42; // glass_core::Params
+const int kCoreCount = 48; // glass_core::Params
 
 // Order = glass_core::Params. Same numbers as photoshop/looks.js DEFAULTS (aftereffects/params.test.js checks it).
 const float kDefaults[kCoreCount] = { -45, 0.75f, 80, 16, 20, 3, 30, 0.06f, 1.2f, 1, 1, 1, 0, 0, 24, 8, 0, 1.5f, 0, 40, 24, 0.32f, 1.2f, 1.5f, 1, 0, 12, 1, 1, 1,
-	0, 0, 1, 0.2f, 0, -45, 1, 1, 1, 1, 1, 1 };
+	0, 0, 1, 0.2f, 0, -45, 1, 1, 1, 1, 1, 1,
+	0, 0.5f, 18, 0, 0, 0 };
 // Lengths: authored in full-resolution px, scaled by the host's downsample at render.
-const int kLengths[] = { 3, 5, 14, 15, 17, 19, 20, 22, 26, 31 };
+const int kLengths[] = { 3, 5, 14, 15, 17, 19, 20, 22, 26, 31, 44 };
 // Looks keep the size-dependent settings (looks.js KEEP): edge width and merge.
 const int kKeep[] = { 3, 20 };
 
@@ -42,10 +43,13 @@ const Look kLooks[] = {
 	{ "Crystal", { {1, 0.8f}, {2, 140}, {4, 60}, {5, 0}, {6, 15}, {21, 0.45f}, {22, 0.8f}, {23, 1.9f}, {24, 1.4f} } },
 	{ "Bubble", { {1, 0.7f}, {2, 110}, {4, 80}, {5, 0}, {6, 100}, {7, 0.02f}, {21, 0.15f}, {24, 1.8f}, {25, 0.25f}, {26, 20}, {27, 0.85f}, {28, 0.9f}, {29, 1}, {30, 1} } },
 	{ "Film frost", { {2, 40}, {5, 20}, {7, 0.1f}, {16, 0.3f}, {17, 1.2f} } },
+	{ "Apple Clear", { {1, 1}, {2, 60}, {4, 25}, {5, 0}, {7, 0}, {8, 1.15f}, {21, 0}, {42, 0.9f}, {43, 0.35f}, {44, 30}, {45, 0.4f} } },
+	{ "Apple Frost", { {1, 1}, {2, 50}, {4, 20}, {5, 18}, {7, 0.08f}, {8, 1.2f}, {21, 0}, {42, 0.8f}, {43, 0.3f}, {44, 24}, {45, 0.35f}, {46, 0.85f} } },
+	{ "Apple Dome", { {1, 0.6f}, {2, 120}, {4, 40}, {5, 0}, {7, 0.02f}, {8, 1.1f}, {21, 0}, {24, 0.3f}, {42, 1}, {43, 0.6f}, {44, 20}, {45, 0.6f}, {47, 0.35f} } },
 };
 const int kLookCount = sizeof kLooks / sizeof kLooks[0];
 // Popup value 1 = "Choose a look…": the popup is an action, it snaps back so the same look can be picked again.
-const char kLookItems[] = "Choose a look...|Liquid Glass|Clear|Frosted|Glassmorphism|Ice|Smoked|Crystal|Bubble|Film frost";
+const char kLookItems[] = "Choose a look...|Liquid Glass|Clear|Frosted|Glassmorphism|Ice|Smoked|Crystal|Bubble|Film frost|Apple Clear|Apple Frost|Apple Dome";
 
 // Sets `core` to look `n`, leaving the size-dependent values as they are.
 inline void ApplyLook(int n, float* core)
@@ -77,6 +81,9 @@ enum ParamId {
 	P_T_ANIM, P_WOBBLE, P_WOBBLE_SPEED, P_E_ANIM,
 	P_LIQUID_LETTERS,
 	P_T_LUMA, P_THRESHOLD, P_MASK_SOFTNESS, P_INVERT, P_E_LUMA,
+	P_T_LIQUID, P_LIQUID, P_LIQ_AMOUNT, P_VISCOSITY, P_TENSION, P_STRETCH, P_TAIL, P_RIPPLES, P_E_LIQUID,
+	P_T_APPLE, P_GLARE, P_GLARE_FOCUS, P_GLARE_SIZE, P_FRESNEL, P_SHARP_RIM, P_DOME, P_E_APPLE,
+	P_T_GROUP, P_SLOT2, P_SLOT3, P_SLOT4, P_SLOT5, P_SLOT6, P_SLOT7, P_SLOT8, P_E_GROUP,
 };
 
 enum Kind { K_TOPIC, K_TOPIC_CLOSED, K_END, K_FLOAT, K_ANGLE, K_COLOR, K_POPUP, K_CHECK, K_POINT, K_LAYER, K_LOOK };
@@ -197,7 +204,39 @@ const Row kRows[] = {
 	{ P_INVERT, K_CHECK, -1, "Invert", 0, 1, 0, 0, nullptr },
 	{ P_E_LUMA, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 #endif
+	// Liquid motion: the glass moves like water when its shape moves. Last, so saved projects keep every earlier index.
+	{ P_T_LIQUID, K_TOPIC, -1, "Liquid motion", 0, 0, 0, 0, nullptr },
+	{ P_LIQUID, K_CHECK, -1, "Liquid", 0, 1, 0, 0, nullptr },
+	{ P_LIQ_AMOUNT, K_FLOAT, -1, "Liquid amount", 0, 200, 100, 0, nullptr },
+	{ P_VISCOSITY, K_FLOAT, -1, "Viscosity", 0, 100, 45, 0, nullptr },
+	{ P_TENSION, K_FLOAT, -1, "Surface tension", 0, 100, 50, 0, nullptr },
+	{ P_STRETCH, K_FLOAT, -1, "Stretch", 0, 100, 30, 0, nullptr },
+	{ P_TAIL, K_FLOAT, -1, "Tail", 0, 100, 40, 0, nullptr },
+	{ P_RIPPLES, K_FLOAT, -1, "Ripples", 0, 100, 25, 0, nullptr },
+	{ P_E_LIQUID, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
+	// Apple glass (core 42..47): edge glare, Fresnel, sharp rim, dome. Appended, so saved projects keep their indices.
+	{ P_T_APPLE, K_TOPIC, -1, "Apple glass", 0, 0, 0, 0, nullptr },
+	{ P_GLARE, K_FLOAT, 42, "Edge glare", 0, 1, 0, 2, nullptr },
+	{ P_GLARE_FOCUS, K_FLOAT, 43, "Glare focus", 0, 1, 0.5f, 2, nullptr },
+	{ P_GLARE_SIZE, K_FLOAT, 44, "Glare size", 1, 100, 18, 0, nullptr },
+	{ P_FRESNEL, K_FLOAT, 45, "Fresnel", 0, 1, 0, 2, nullptr },
+	{ P_SHARP_RIM, K_FLOAT, 46, "Sharp rim", 0, 1, 0, 2, nullptr },
+	{ P_DOME, K_FLOAT, 47, "Dome", 0, 1, 0, 2, nullptr },
+	{ P_E_APPLE, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
+	// Liquid layers: with "Shape from layer" as the first, up to 8 layers become one liquid body that merges (Merge).
+	{ P_T_GROUP, K_TOPIC, -1, "Liquid layers", 0, 0, 0, 0, nullptr },
+	{ P_SLOT2, K_LAYER, -1, "Layer 2", 0, 0, 0, 0, nullptr },
+	{ P_SLOT3, K_LAYER, -1, "Layer 3", 0, 0, 0, 0, nullptr },
+	{ P_SLOT4, K_LAYER, -1, "Layer 4", 0, 0, 0, 0, nullptr },
+	{ P_SLOT5, K_LAYER, -1, "Layer 5", 0, 0, 0, 0, nullptr },
+	{ P_SLOT6, K_LAYER, -1, "Layer 6", 0, 0, 0, 0, nullptr },
+	{ P_SLOT7, K_LAYER, -1, "Layer 7", 0, 0, 0, 0, nullptr },
+	{ P_SLOT8, K_LAYER, -1, "Layer 8", 0, 0, 0, 0, nullptr },
+	{ P_E_GROUP, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 };
+constexpr int kSlots = 8; // "Shape from layer" + Layer 2..8
+// Param id of slot i (0 = Shape from layer).
+inline int SlotId(int i) { return i == 0 ? P_SHAPE_LAYER : P_SLOT2 + i - 1; }
 const int kRowCount = sizeof kRows / sizeof kRows[0];
 
 // Host param index of a ParamId (position in kRows + 1).
@@ -228,6 +267,12 @@ struct Settings {
 	// Row-vector homography from render pixels to backdrop pixels; identity for already transformed inputs.
 	double backdropMap[3][3] = { {1, 0, 0}, {0, 1, 0}, {0, 0, 1} };
 	float wobble = 0, wobbleSpeed = 1, seconds = 0;
+	// Liquid motion: the controls (0..1, amount 0..2), then what this frame works out from the recent motion (buffer px).
+	bool liquid = false;
+	float liqAmount = 1, viscosity = 0.45f, tension = 0.5f, stretch = 0.3f, tail = 0.4f, ripples = 0.25f;
+	float lagX[8] = {}, lagY[8] = {}, velX[8] = {}, velY[8] = {}, liqExtent = 0; // per Liquid layers slot
+	int slotUsed = 0; // bit i: Liquid layers slot i has a layer (1..7)
+	signed char planeSlot[8] = {}; // mask plane k comes from Liquid layers slot planeSlot[k]
 };
 
 inline bool MergeParts(const Settings& s) { return s.ownLayer && (!s.textLayer || s.liquidLetters); }
@@ -335,7 +380,7 @@ inline int Margin(const float* p, float ds)
 // Settings already contain buffer-scaled lengths in both pre-render and render.
 inline int RenderMargin(const Settings& s)
 {
-	return Margin(s.core, 1) + (MergeParts(s) ? (int)std::ceil(s.core[20] * 0.5f) : 0);
+	return Margin(s.core, 1) + (MergeParts(s) ? (int)std::ceil(s.core[20] * 0.5f) : 0) + (int)std::ceil(s.liqExtent);
 }
 
 inline Rect ShapeBounds(const Shape& s, float grow)
@@ -374,7 +419,98 @@ struct Scratch {
 	std::vector<unsigned char> backdrop, mask, glass;
 	std::vector<float> warpX, warpY, dist, edtZ, edtD;
 	std::vector<int> edtV;
+	std::vector<unsigned char> liquid;
 };
+
+// ---- Liquid motion, faked: no simulation, nothing carried between frames (AE renders frames in any order and in parallel).
+// A mass follows the shape centre on a damped spring over the last second of motion; where it lags is the slosh.
+
+constexpr int kLiquidSamples = 16;     // shape centre this many times over the window, oldest first
+constexpr float kLiquidWindow = 1.0f;  // seconds of motion the liquid remembers
+
+struct LiquidMotion { float lagX = 0, lagY = 0, velX = 0, velY = 0; };
+
+// xs, ys: centre positions dt apart, oldest first, last = now. viscosity 0..1 = damping, tension 0..1 = spring speed.
+inline LiquidMotion LiquidResponse(const float* xs, const float* ys, int n, float dt, float viscosity, float tension)
+{
+	LiquidMotion o;
+	if (n < 2 || dt <= 0) return o;
+	const float w = 2 * 3.14159265f * (0.8f + 4.2f * tension), zeta = 0.08f + 0.92f * viscosity;
+	const int sub = 8;
+	const float h = dt / sub;
+	float x = xs[0], y = ys[0], vx = (xs[1] - xs[0]) / dt, vy = (ys[1] - ys[0]) / dt;
+	for (int i = 0; i + 1 < n; i++)
+		for (int k = 1; k <= sub; k++) {
+			const float t = float(k) / sub, tx = xs[i] + (xs[i + 1] - xs[i]) * t, ty = ys[i] + (ys[i + 1] - ys[i]) * t;
+			vx += (w * w * (tx - x) - 2 * zeta * w * vx) * h; // semi-implicit Euler: w*h < 0.3, stable
+			vy += (w * w * (ty - y) - 2 * zeta * w * vy) * h;
+			x += vx * h;
+			y += vy * h;
+		}
+	o.lagX = x - xs[n - 1];
+	o.lagY = y - ys[n - 1];
+	o.velX = (xs[n - 1] - xs[n - 2]) / dt;
+	o.velY = (ys[n - 1] - ys[n - 2]) / dt;
+	return o;
+}
+
+// How far past its own bounds a liquid shape can reach: slosh, stretch and ripple.
+inline float LiquidExtent(const Settings& s, int slot, float halfSize)
+{
+	if (!s.liquid) return 0;
+	const float lag = std::min(std::hypot(s.lagX[slot], s.lagY[slot]) * s.liqAmount, 0.8f * halfSize);
+	return lag + halfSize * std::min(s.stretch * s.liqAmount, 1.5f) + lag * s.ripples * 0.35f + 2;
+}
+
+// Bends the mask: stretched along the motion, the far side sloshing toward where the liquid lags (Tail = how much only the
+// far side moves), and edge ripples while it settles. Inverse-mapped and bilinear, so the edge stays anti-aliased.
+inline void WarpLiquid(const Settings& s, int slot, unsigned char* mask, const Rect& roi, Scratch& sc)
+{
+	const int w = roi.w(), h = roi.h();
+	double sum = 0, mx = 0, my = 0;
+	for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+		const float a = mask[size_t(y) * w + x];
+		sum += a; mx += a * (x + 0.5); my += a * (y + 0.5);
+	}
+	if (sum < 255) return;
+	const float cx = float(mx / sum), cy = float(my / sum), R = std::max(2.f, float(std::sqrt(sum / 255 / 3.14159265)));
+	const float speed = std::hypot(s.velX[slot], s.velY[slot]), ux = speed > 1e-3f ? s.velX[slot] / speed : 1, uy = speed > 1e-3f ? s.velY[slot] / speed : 0;
+	const float st = std::min(s.stretch * s.liqAmount * std::min(speed / (6 * R), 1.f), 1.5f);
+	float Lx = s.lagX[slot] * s.liqAmount, Ly = s.lagY[slot] * s.liqAmount;
+	const float L = std::hypot(Lx, Ly);
+	if (L > 0.8f * R) { Lx *= 0.8f * R / L; Ly *= 0.8f * R / L; }
+	const float Lc = std::min(L, 0.8f * R), ripple = s.ripples * Lc * 0.35f, phase = s.seconds * 2 * 3.14159265f * 1.5f;
+	const float power = 1 + 3 * s.tail;
+	if (st < 1e-3f && Lc < 0.05f) return;
+	sc.liquid.assign(mask, mask + size_t(w) * h);
+	const unsigned char* src = sc.liquid.data();
+	for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+		float rx = x + 0.5f - cx, ry = y + 0.5f - cy;
+		if (ripple > 0.01f) { // radial wave travelling round the edge: a soft three-lobe wobble plus a little fine detail
+			const float th = std::atan2(ry, rx), wave = (std::sin(3 * th - phase) + 0.35f * std::sin(5 * th + 1.3f * phase)) / 1.35f;
+			const float rr = std::hypot(rx, ry), k = 1 - ripple * wave * std::min(rr / R, 1.f) / std::max(rr, 1.f);
+			rx *= k; ry *= k;
+		}
+		if (Lc > 0.05f) { // slosh: the side facing the lag moves with it, the other side stays
+			const float side = std::clamp(0.5f + 0.5f * (rx * Lx + ry * Ly) / (Lc * R), 0.f, 1.f), m = std::pow(side, power);
+			rx -= Lx * m; ry -= Ly * m;
+		}
+		if (st > 1e-3f) { // stretch along the motion, thinner across it (area kept)
+			const float a = rx * ux + ry * uy, b = -rx * uy + ry * ux;
+			const float a2 = a / (1 + st), b2 = b * (1 + st);
+			rx = a2 * ux - b2 * uy; ry = a2 * uy + b2 * ux;
+		}
+		const float sx = cx + rx - 0.5f, sy = cy + ry - 0.5f;
+		const int ix = int(std::floor(sx)), iy = int(std::floor(sy));
+		const float fx = sx - ix, fy = sy - iy;
+		float v = 0;
+		for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
+			const int px = ix + i, py = iy + j;
+			if (px >= 0 && py >= 0 && px < w && py < h) v += src[size_t(py) * w + px] * (i ? fx : 1 - fx) * (j ? fy : 1 - fy);
+		}
+		mask[size_t(y) * w + x] = (unsigned char)(v + 0.5f);
+	}
+}
 
 // Anti-aliased coverage of the built-in shape(s) over `roi`. Two shapes join with the same polynomial smooth minimum as
 // glass_core::smooth_union, analytically: no distance transforms, so a merge costs almost nothing per frame.
@@ -606,7 +742,8 @@ inline void FuseParts(unsigned char* mask, int w, int h, float r, Scratch& sc)
 // `Margin` go through the 8-bit engine. shapeLayer: alpha source instead of the built-in shape. backLayer: backdrop instead of `in`.
 // shortcut: the engine is 8-bit, so inside the glass 16/32-bit footage is quantized and HDR clipped; add an f32 path to glass_core when banding shows up.
 // under8: what's under the layer, 8-bit ARGB whatever the project depth; wins over `in` and backLayer as the backdrop.
-template <class P> int RenderFrameT(const Settings& s, const World& in, const World& out, const World* shapeLayer, const World* backLayer, const World* under8, Scratch& sc)
+// shapes[1..nShapes-1]: the other Liquid layers; all shapes fuse into one body (engine smooth union, Merge px).
+template <class P> int RenderFrameT(const Settings& s, const World& in, const World& out, const World* shapeLayer, const World* backLayer, const World* under8, Scratch& sc, const World* const* more, int nMore)
 {
 	using T = typename P::Chan;
 	const Rect outR = out.rect();
@@ -627,7 +764,8 @@ template <class P> int RenderFrameT(const Settings& s, const World& in, const Wo
 
 	if (s.noGlass) return 0;
 	const World* alpha = shapeLayer ? shapeLayer : (s.ownLayer || s.clipAlpha) ? &in : nullptr;
-	const Rect bounds = alpha ? AlphaBounds<P>(*alpha) : BuiltInBounds(s);
+	Rect bounds = alpha ? AlphaBounds<P>(*alpha) : BuiltInBounds(s);
+	for (int k = 0; k < nMore; k++) bounds = Join(bounds, AlphaBounds<P>(*more[k]));
 	if (bounds.empty()) return 0;
 	const int margin = RenderMargin(s);
 	// Buffer reaches `margin` past the frame so a shape cut by the frame edge has no false edge there.
@@ -636,18 +774,24 @@ template <class P> int RenderFrameT(const Settings& s, const World& in, const Wo
 	const int w = roi.w(), h = roi.h();
 	const size_t n = size_t(w) * h;
 
+	const int planes = 1 + (alpha ? nMore : 0);
 	if (alpha) {
-		sc.mask.assign(n, 0);
-		const Rect a = Clip(alpha->rect(), roi);
-		for (int y = a.t; y < a.b; y++) {
-			const T* row = PixelAt<P>(*alpha, a.l, y);
-			unsigned char* m = sc.mask.data() + size_t(y - roi.t) * w + (a.l - roi.l);
-			for (int x = 0; x < a.w(); x++) m[x] = LayerMask<P>(row + x * 4, s);
+		sc.mask.assign(n * planes, 0);
+		for (int k = 0; k < planes; k++) {
+			const World& src = k == 0 ? *alpha : *more[k - 1];
+			unsigned char* plane = sc.mask.data() + n * k;
+			const Rect a = Clip(src.rect(), roi);
+			for (int y = a.t; y < a.b; y++) {
+				const T* row = PixelAt<P>(src, a.l, y);
+				unsigned char* m = plane + size_t(y - roi.t) * w + (a.l - roi.l);
+				for (int x = 0; x < a.w(); x++) m[x] = LayerMask<P>(row + x * 4, s);
+			}
 		}
 	} else {
 		BuildMask(s, roi, sc);
 	}
-	if (MergeParts(s)) FuseParts(sc.mask.data(), w, h, s.core[20] * 0.5f, sc);
+	if (s.liquid) for (int k = 0; k < planes; k++) WarpLiquid(s, s.planeSlot[k], sc.mask.data() + n * k, roi, sc);
+	if (planes == 1 && MergeParts(s)) FuseParts(sc.mask.data(), w, h, s.core[20] * 0.5f, sc);
 
 	// Backdrop to RGBA8.
 	sc.backdrop.resize(n * 4);
@@ -655,7 +799,7 @@ template <class P> int RenderFrameT(const Settings& s, const World& in, const Wo
 	else FillBackdrop<P>(backLayer ? *backLayer : in, roi, sc);
 
 	sc.glass.resize(n * 4);
-	int e = lg_render(s.core, sc.backdrop.data(), sc.mask.data(), 1, (unsigned)w, (unsigned)h, sc.glass.data(), nullptr);
+	int e = lg_render(s.core, sc.backdrop.data(), sc.mask.data(), (unsigned)planes, (unsigned)w, (unsigned)h, sc.glass.data(), nullptr);
 	if (e) return e;
 
 	// Straight-alpha "over": glass and shadow on what the output already holds.
@@ -683,14 +827,15 @@ template <class P> int RenderFrameT(const Settings& s, const World& in, const Wo
 	return 0;
 }
 
-inline int RenderFrame(PixFmt f, const Settings& s, const World& in, const World& out, const World* shapeLayer, const World* backLayer, Scratch& sc, const World* under8 = nullptr)
+inline int RenderFrame(PixFmt f, const Settings& s, const World& in, const World& out, const World* shapeLayer, const World* backLayer, Scratch& sc, const World* under8 = nullptr,
+	const World* const* more = nullptr, int nMore = 0)
 {
 	switch (f) {
-	case FMT_ARGB8: return RenderFrameT<PxARGB8>(s, in, out, shapeLayer, backLayer, under8, sc);
-	case FMT_ARGB16: return RenderFrameT<PxARGB16>(s, in, out, shapeLayer, backLayer, under8, sc);
-	case FMT_ARGBF: return RenderFrameT<PxARGBF>(s, in, out, shapeLayer, backLayer, under8, sc);
-	case FMT_BGRA8: return RenderFrameT<PxBGRA8>(s, in, out, shapeLayer, backLayer, under8, sc);
-	case FMT_BGRAF: return RenderFrameT<PxBGRAF>(s, in, out, shapeLayer, backLayer, under8, sc);
+	case FMT_ARGB8: return RenderFrameT<PxARGB8>(s, in, out, shapeLayer, backLayer, under8, sc, more, nMore);
+	case FMT_ARGB16: return RenderFrameT<PxARGB16>(s, in, out, shapeLayer, backLayer, under8, sc, more, nMore);
+	case FMT_ARGBF: return RenderFrameT<PxARGBF>(s, in, out, shapeLayer, backLayer, under8, sc, more, nMore);
+	case FMT_BGRA8: return RenderFrameT<PxBGRA8>(s, in, out, shapeLayer, backLayer, under8, sc, more, nMore);
+	case FMT_BGRAF: return RenderFrameT<PxBGRAF>(s, in, out, shapeLayer, backLayer, under8, sc, more, nMore);
 	}
 	return -1;
 }

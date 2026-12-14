@@ -15,6 +15,7 @@
 #include "Param_Utils.h"
 #include "AE_GeneralPlug.h"
 #include "GlassHost.h"
+#include "GlassConvert.h"
 #include "GlassStudioModel.h"
 #include "LiquidGlassNames.h"
 #include "GlassPremiereSDK.h"
@@ -24,7 +25,8 @@ static AEGP_PluginID gPlugin = 0; // both written once in GLOBAL_SETUP, before a
 static SPBasicSuite* gBasic = nullptr;
 
 // Checkout ids of the extra layers in a smart render.
-enum { CHECK_INPUT = 0, CHECK_SHAPE = 1, CHECK_BACK = 2 };
+// CHECK_SLOT + i: Liquid layers slot i (1..7; slot 0 is CHECK_SHAPE). CHECK_LIQUID + slot * 16 + k: slot's shape k samples ago.
+enum { CHECK_INPUT = 0, CHECK_SHAPE = 1, CHECK_BACK = 2, CHECK_LIQUID = 10, CHECK_SLOT = 200 };
 
 static PF_Err About(PF_InData* in_data, PF_OutData* out_data)
 {
@@ -46,7 +48,8 @@ static PF_Err GlobalSetup(PF_InData* in_data, PF_OutData* out_data)
 #endif
 	if (lg_param_count() != kCoreCount) return PF_Err_INTERNAL_STRUCT_DAMAGED; // engine and host out of step
 	out_data->my_version = PF_VERSION(MAJOR, MINOR, BUG, PF_Stage_RELEASE, BUILD);
-	out_data->out_flags = PF_OutFlag_DEEP_COLOR_AWARE | PF_OutFlag_I_EXPAND_BUFFER | PF_OutFlag_CUSTOM_UI;
+	// WIDE_TIME_INPUT: Liquid motion reads the shape at earlier times; AE then knows those frames feed this one.
+	out_data->out_flags = PF_OutFlag_DEEP_COLOR_AWARE | PF_OutFlag_I_EXPAND_BUFFER | PF_OutFlag_CUSTOM_UI | PF_OutFlag_WIDE_TIME_INPUT;
 	out_data->out_flags2 = PF_OutFlag2_PARAM_GROUP_START_COLLAPSED_FLAG | PF_OutFlag2_SUPPORTS_SMART_RENDER | PF_OutFlag2_FLOAT_COLOR_AWARE |
 		PF_OutFlag2_I_MIX_GUID_DEPENDENCIES | PF_OutFlag2_SUPPORTS_THREADED_RENDERING | PF_OutFlag2_I_USE_3D_CAMERA;
 	if (in_data->appl_id == kAppID_Premiere) {
@@ -102,7 +105,7 @@ static bool ReadBackdropMap(PF_InData* in, const AEGP_PFInterfaceSuite1* pfi, co
 		BackdropMap(layerMatrix.mat, dx, dy, map);
 		return true;
 	}
-	AEFX_SuiteScoper<AEGP_CompSuite13> comps(in, kAEGPCompSuite, kAEGPCompSuiteVersion13, &suiteOut);
+	AEFX_SuiteScoper<AEGP_CompSuite12> comps(in, kAEGPCompSuite, kAEGPCompSuiteVersion12, &suiteOut);
 	AEGP_CompH comp = nullptr;
 	AEGP_ItemH compItem = nullptr;
 	A_long width = 0, height = 0;
@@ -112,7 +115,7 @@ static bool ReadBackdropMap(PF_InData* in, const AEGP_PFInterfaceSuite1* pfi, co
 	A_FpLong zoom = 0;
 	if (pfi->AEGP_GetEffectCamera(in->effect_ref, &time, &camera)) return false;
 	if (camera) {
-		AEFX_SuiteScoper<AEGP_StreamSuite7> streams(in, kAEGPStreamSuite, kAEGPStreamSuiteVersion7, &suiteOut);
+		AEFX_SuiteScoper<AEGP_StreamSuite6> streams(in, kAEGPStreamSuite, kAEGPStreamSuiteVersion6, &suiteOut);
 		AEGP_StreamVal2 value = {};
 		if (ls->AEGP_GetLayerToWorldXform(camera, &time, &cameraMatrix) ||
 			streams->AEGP_GetLayerStreamValue(camera, AEGP_LayerStream_ZOOM, AEGP_LTimeMode_CompTime, &time, FALSE, &value, nullptr)) return false;
@@ -154,7 +157,7 @@ static bool IsBackdropLayer(const AEGP_LayerSuite9* ls, const AEGP_MemorySuite1*
 // Right below the layer.
 static void MakeBackdropLayer(const PF_InData* in_data, PF_OutData* out_data, const AEGP_LayerSuite9* ls, AEGP_CompH comp, AEGP_LayerH layer)
 {
-	AEFX_SuiteScoper<AEGP_CompSuite13> cs(in_data, kAEGPCompSuite, kAEGPCompSuiteVersion13, out_data);
+	AEFX_SuiteScoper<AEGP_CompSuite12> cs(in_data, kAEGPCompSuite, kAEGPCompSuiteVersion12, out_data);
 	AEFX_SuiteScoper<AEGP_EffectSuite5> fx(in_data, kAEGPEffectSuite, kAEGPEffectSuiteVersion5, out_data);
 	AEFX_SuiteScoper<AEGP_UtilitySuite6> util(in_data, kAEGPUtilitySuite, kAEGPUtilitySuiteVersion6, out_data);
 	util->AEGP_StartUndoGroup("Liquid Glass");
@@ -208,7 +211,7 @@ static void HideShapeControls(const PF_InData* in_data, AEGP_LayerH layer)
 	AEGP_ObjectType type = AEGP_ObjectType_NONE;
 	ls->AEGP_GetLayerObjectType(layer, &type);
 	AEFX_SuiteScoper<AEGP_EffectSuite5> fx(in_data, kAEGPEffectSuite, kAEGPEffectSuiteVersion5, &suiteOut);
-	AEFX_SuiteScoper<AEGP_StreamSuite7> ss(in_data, kAEGPStreamSuite, kAEGPStreamSuiteVersion7, &suiteOut);
+	AEFX_SuiteScoper<AEGP_StreamSuite6> ss(in_data, kAEGPStreamSuite, kAEGPStreamSuiteVersion6, &suiteOut);
 	AEFX_SuiteScoper<AEGP_DynamicStreamSuite4> ds(in_data, kAEGPDynamicStreamSuite, kAEGPDynamicStreamSuiteVersion4, &suiteOut);
 	A_long effects = 0;
 	if (fx->AEGP_GetLayerNumEffects(layer, &effects)) return;
@@ -235,6 +238,25 @@ static void HideShapeControls(const PF_InData* in_data, AEGP_LayerH layer)
 	}
 }
 
+// Moves the glass to an adjustment layer above the art (see GlassConvert.h). False if the script didn't report "ok".
+static bool ConvertToAdjustment(PF_InData* host, PF_OutData* out, const AEGP_MemorySuite1* mem, const NewGlass& g)
+{
+	AEFX_SuiteScoper<AEGP_UtilitySuite6> util(host, kAEGPUtilitySuite, kAEGPUtilitySuiteVersion6, out);
+	const std::string js = ConvertScript(g.compItem, g.layer, LG_MATCH, P_SHAPE_LAYER, P_MERGE, P_LIQUID_LETTERS, P_SLOT2);
+	AEGP_MemHandle result = nullptr, error = nullptr;
+	const A_Err e = util->AEGP_ExecuteScript(gPlugin, js.c_str(), FALSE, &result, &error);
+	bool ok = false;
+	if (result) {
+		void* p = nullptr;
+		mem->AEGP_LockMemHandle(result, &p);
+		ok = !e && p && std::strcmp(static_cast<const char*>(p), "ok") == 0;
+		mem->AEGP_UnlockMemHandle(result);
+		mem->AEGP_FreeMemHandle(result);
+	}
+	if (error) mem->AEGP_FreeMemHandle(error);
+	return ok;
+}
+
 // Nothing else is running here, so changing the project is safe. Ids, not handles: the layer may be gone by now (undo, project closed).
 static A_Err OnIdle(AEGP_GlobalRefcon, AEGP_IdleRefcon, A_long*)
 try {
@@ -246,7 +268,7 @@ try {
 	host.pica_basicP = gBasic;
 	AEFX_SuiteScoper<AEGP_ProjSuite6> ps(&host, kAEGPProjSuite, kAEGPProjSuiteVersion6, &suiteOut);
 	AEFX_SuiteScoper<AEGP_ItemSuite9> is(&host, kAEGPItemSuite, kAEGPItemSuiteVersion9, &suiteOut);
-	AEFX_SuiteScoper<AEGP_CompSuite13> cs(&host, kAEGPCompSuite, kAEGPCompSuiteVersion13, &suiteOut);
+	AEFX_SuiteScoper<AEGP_CompSuite12> cs(&host, kAEGPCompSuite, kAEGPCompSuiteVersion12, &suiteOut);
 	AEFX_SuiteScoper<AEGP_LayerSuite9> ls(&host, kAEGPLayerSuite, kAEGPLayerSuiteVersion9, &suiteOut);
 	AEFX_SuiteScoper<AEGP_MemorySuite1> mem(&host, kAEGPMemorySuite, kAEGPMemorySuiteVersion1, &suiteOut);
 	AEGP_ProjectH project = nullptr;
@@ -273,7 +295,10 @@ try {
 		AEGP_LayerH below = nullptr;
 		if (ls->AEGP_GetLayerIndex(layer, &at) || ls->AEGP_GetCompNumLayers(comp, &count)) continue;
 		if (at + 1 < count && !ls->AEGP_GetCompLayerByIndex(comp, at + 1, &below) && below && IsBackdropLayer(ls.get(), mem.get(), below)) continue;
-		MakeBackdropLayer(&host, &suiteOut, ls.get(), comp, layer);
+#ifndef LG_BRIGHTNESS
+		if (ConvertToAdjustment(&host, &suiteOut, mem.get(), g)) continue;
+#endif
+		MakeBackdropLayer(&host, &suiteOut, ls.get(), comp, layer); // fallback, and the Brightness effect (its mask comes from the layer itself)
 	}
 	return A_Err_NONE;
 } catch (PF_Err& e) {
@@ -289,7 +314,7 @@ static PF_Err SequenceSetup(PF_InData* in_data, PF_OutData* out_data)
 	if (in_data->appl_id == kAppID_Premiere || !in_data->effect_ref || !gPlugin) return PF_Err_NONE;
 	AEFX_SuiteScoper<AEGP_PFInterfaceSuite1> pfi(in_data, kAEGPPFInterfaceSuite, kAEGPPFInterfaceSuiteVersion1, out_data);
 	AEFX_SuiteScoper<AEGP_LayerSuite9> ls(in_data, kAEGPLayerSuite, kAEGPLayerSuiteVersion9, out_data);
-	AEFX_SuiteScoper<AEGP_CompSuite13> cs(in_data, kAEGPCompSuite, kAEGPCompSuiteVersion13, out_data);
+	AEFX_SuiteScoper<AEGP_CompSuite12> cs(in_data, kAEGPCompSuite, kAEGPCompSuiteVersion12, out_data);
 	AEFX_SuiteScoper<AEGP_ItemSuite9> is(in_data, kAEGPItemSuite, kAEGPItemSuiteVersion9, out_data);
 	AEGP_LayerH layer = nullptr;
 	AEGP_ObjectType type = AEGP_ObjectType_NONE;
@@ -584,6 +609,13 @@ static PF_Err ReadSettings(PF_InData* in_data, PF_ParamDef* params[], Settings& 
 		case P_WOBBLE: s.wobble = v; break;
 		case P_WOBBLE_SPEED: s.wobbleSpeed = v; break;
 		case P_LIQUID_LETTERS: s.liquidLetters = v != 0; break;
+		case P_LIQUID: s.liquid = v != 0; break;
+		case P_LIQ_AMOUNT: s.liqAmount = v / 100; break;
+		case P_VISCOSITY: s.viscosity = v / 100; break;
+		case P_TENSION: s.tension = v / 100; break;
+		case P_STRETCH: s.stretch = v / 100; break;
+		case P_TAIL: s.tail = v / 100; break;
+		case P_RIPPLES: s.ripples = v / 100; break;
 #ifdef LG_BRIGHTNESS
 		case P_THRESHOLD: s.threshold = v; break;
 		case P_MASK_SOFTNESS: s.maskSoftness = v; break;
@@ -646,6 +678,54 @@ static Rect FromLRect(const PF_LRect& r) { return { r.left, r.top, r.right, r.bo
 
 static void DeleteSettings(void* p) noexcept { delete static_cast<Settings*>(p); }
 
+// Liquid motion: where the shape was over the last second. A "Shape from layer" source gives its bounds centre at each
+// time (AE reports bounds without rendering pixels); the built-in shape gives its Center. Times before the layer
+// starts hold the first known position.
+static void SampleLiquid(PF_InData* in_data, PF_PreRenderExtra* extra, Settings& s, int slot)
+{
+	const int n = kLiquidSamples;
+	float xs[n], ys[n];
+	bool known[n] = {};
+	float half = 0;
+	const A_long step = std::max<A_long>(1, A_long(in_data->time_scale * kLiquidWindow / (n - 1) + 0.5f));
+	PF_RenderRequest wide = extra->input->output_request;
+	wide.rect = ToLRect({ -in_data->width, -in_data->height, 2 * in_data->width, 2 * in_data->height }); // wherever it went
+	bool layer = false;
+	for (int k = n - 1; k >= 0; k--) { // newest first: it decides whether a source layer is there at all
+		const A_long t = in_data->current_time - A_long(n - 1 - k) * step;
+		PF_CheckoutResult r;
+		AEFX_CLR_STRUCT(r);
+		if ((k == n - 1 || layer) && !extra->cb->checkout_layer(in_data->effect_ref, IndexOf(SlotId(slot)), CHECK_LIQUID + slot * 16 + k, &wide, t,
+			in_data->time_step, in_data->time_scale, &r) && r.result_rect.right > r.result_rect.left && r.result_rect.bottom > r.result_rect.top) {
+			layer = true;
+			xs[k] = 0.5f * (r.result_rect.left + r.result_rect.right);
+			ys[k] = 0.5f * (r.result_rect.top + r.result_rect.bottom);
+			known[k] = true;
+			if (k == n - 1) half = 0.5f * std::max(r.result_rect.right - r.result_rect.left, r.result_rect.bottom - r.result_rect.top);
+		} else if (!layer && slot == 0) { // the built-in shape only stands in for the first slot
+			PF_ParamDef d;
+			AEFX_CLR_STRUCT(d);
+			if (!PF_CHECKOUT_PARAM(in_data, IndexOf(P_CENTER), t, in_data->time_step, in_data->time_scale, &d)) {
+				xs[k] = (float)FIX_2_FLOAT(d.u.td.x_value);
+				ys[k] = (float)FIX_2_FLOAT(d.u.td.y_value);
+				known[k] = true;
+				PF_CHECKIN_PARAM(in_data, &d);
+			}
+			if (k == n - 1) half = 0.5f * std::max(s.shape[0].w, s.shape[0].h);
+		}
+	}
+	int first = 0;
+	while (first < n && !known[first]) first++;
+	if (first == n) return;
+	for (int k = 0; k < n; k++) if (!known[k]) { // hold: before the start, the first position; in a gap, the one before it
+		const int from = k < first ? first : k - 1;
+		xs[k] = xs[from]; ys[k] = ys[from];
+	}
+	const LiquidMotion m = LiquidResponse(xs, ys, n, float(step) / in_data->time_scale, s.viscosity, s.tension);
+	s.lagX[slot] = m.lagX; s.lagY[slot] = m.lagY; s.velX[slot] = m.velX; s.velY[slot] = m.velY;
+	s.liqExtent = std::max(s.liqExtent, LiquidExtent(s, slot, half));
+}
+
 static PF_Err SmartPreRender(PF_InData* in_data, PF_OutData* out_data, PF_PreRenderExtra* extra)
 {
 	PF_Err err = PF_Err_NONE;
@@ -669,6 +749,8 @@ static PF_Err SmartPreRender(PF_InData* in_data, PF_OutData* out_data, PF_PreRen
 	}
 	s.noGlass = under.unsupported || (under.ownLayer && !under.ok);
 	if (s.noGlass) s.clipAlpha = false;
+	if (s.ownLayer || s.noGlass) s.liquid = false; // the old backdrop-layer route has no source layer to follow
+	if (s.liquid) for (int i = 0; i < kSlots; i++) SampleLiquid(in_data, extra, s, i);
 	const Rect request = FromLRect(extra->input->output_request.rect);
 	const int margin = RenderMargin(s);
 	PF_RenderRequest req = extra->input->output_request;
@@ -677,6 +759,7 @@ static PF_Err SmartPreRender(PF_InData* in_data, PF_OutData* out_data, PF_PreRen
 	req.preserve_rgb_of_zero_alpha = FALSE;
 
 	PF_CheckoutResult in, shape, back;
+	Rect slotsMax; // bounds of Layer 2..8, joined
 	AEFX_CLR_STRUCT(in);
 	AEFX_CLR_STRUCT(shape);
 	AEFX_CLR_STRUCT(back);
@@ -684,11 +767,18 @@ static PF_Err SmartPreRender(PF_InData* in_data, PF_OutData* out_data, PF_PreRen
 	if (!s.ownLayer && !s.noGlass) {
 		ERR(extra->cb->checkout_layer(in_data->effect_ref, IndexOf(P_SHAPE_LAYER), CHECK_SHAPE, &req, in_data->current_time, in_data->time_step, in_data->time_scale, &shape));
 		ERR(extra->cb->checkout_layer(in_data->effect_ref, IndexOf(P_BACK_LAYER), CHECK_BACK, &req, in_data->current_time, in_data->time_step, in_data->time_scale, &back));
+		for (int i = 1; i < kSlots && !err; i++) { // the other Liquid layers: empty slots return an empty rect
+			PF_CheckoutResult r;
+			AEFX_CLR_STRUCT(r);
+			ERR(extra->cb->checkout_layer(in_data->effect_ref, IndexOf(SlotId(i)), CHECK_SLOT + i, &req, in_data->current_time, in_data->time_step, in_data->time_scale, &r));
+			const Rect m = FromLRect(r.max_result_rect);
+			if (!err && !m.empty()) { s.slotUsed |= 1 << i; slotsMax = Join(slotsMax, m); }
+		}
 	}
 	if (err) return err;
 
 	// Glass may reach past the input (a shadow off the edge of a small layer). Outside it, the input just passes through.
-	const Rect shapeMax = s.ownLayer ? Rect{} : FromLRect(shape.max_result_rect);
+	const Rect shapeMax = s.ownLayer ? Rect{} : Join(FromLRect(shape.max_result_rect), slotsMax);
 	const Rect glassMax = s.noGlass ? Rect{} : !shapeMax.empty() ? Grow(shapeMax, margin) : s.clipAlpha ? Grow(FromLRect(in.max_result_rect), margin) : Grow(BuiltInBounds(s), margin);
 	Rect inResult = FromLRect(in.result_rect);
 	if (s.clipAlpha) inResult = {}; // the input isn't passed through in this mode
@@ -699,7 +789,8 @@ static PF_Err SmartPreRender(PF_InData* in_data, PF_OutData* out_data, PF_PreRen
 
 	// What the parameters at this time don't show: time for the Wobble, the follow-motion angle.
 	if (extra->cb->GuidMixInPtr) {
-		const float mix[2] = { s.wobble > 0 ? s.seconds * s.wobbleSpeed : 0, s.core[0] };
+		float mix[3 + 4 * kSlots] = { s.wobble > 0 ? s.seconds * s.wobbleSpeed : 0, s.core[0], s.liquid && s.ripples > 0 ? s.seconds : 0 };
+		for (int i = 0; i < kSlots; i++) { mix[3 + 4 * i] = s.lagX[i]; mix[4 + 4 * i] = s.lagY[i]; mix[5 + 4 * i] = s.velX[i]; mix[6 + 4 * i] = s.velY[i]; }
 		extra->cb->GuidMixInPtr(in_data->effect_ref, sizeof mix, mix);
 	}
 	return err;
@@ -727,7 +818,8 @@ static PF_Err WorldFormat(PF_InData* in_data, PF_OutData* out_data, PF_EffectWor
 	return PF_Err_NONE;
 }
 
-static PF_Err Draw(PF_InData* in_data, PF_OutData* out_data, const Settings& s, PF_EffectWorld* in, PF_EffectWorld* out, PF_EffectWorld* shape, PF_EffectWorld* back, bool smart, const World* under = nullptr)
+static PF_Err Draw(PF_InData* in_data, PF_OutData* out_data, const Settings& s, PF_EffectWorld* in, PF_EffectWorld* out, PF_EffectWorld* shape, PF_EffectWorld* back, bool smart, const World* under = nullptr,
+	PF_EffectWorld* const* slots = nullptr, int nSlots = 0)
 {
 	PixFmt fmt = FMT_ARGB8;
 	PF_Err err = WorldFormat(in_data, out_data, out, fmt);
@@ -738,7 +830,18 @@ static PF_Err Draw(PF_InData* in_data, PF_OutData* out_data, const Settings& s, 
 	if (hasShape) wShape = ToWorld(*shape, smart);
 	if (hasBack) wBack = ToWorld(*back, smart);
 	Scratch& sc = ThreadScratch();
-	int e = RenderFrame(fmt, s, wIn, ToWorld(*out, smart), hasShape ? &wShape : nullptr, hasBack ? &wBack : nullptr, sc, under);
+	World wSlots[kSlots];
+	const World* more[kSlots];
+	int nMore = 0;
+	for (int i = 0; i < nSlots; i++) if (slots[i] && slots[i]->data) { wSlots[nMore] = ToWorld(*slots[i], smart); more[nMore] = &wSlots[nMore]; nMore++; }
+	// The extra slots join "Shape from layer"; without it the first of them takes its place.
+	const World* first = hasShape ? &wShape : nMore ? more[0] : nullptr;
+	const int skip = !hasShape && nMore ? 1 : 0;
+	Settings rs = s; // which slot each mask plane came from, for its own liquid motion
+	int p = 0;
+	if (hasShape) rs.planeSlot[p++] = 0;
+	for (int i = 1; i < kSlots && p < kSlots; i++) if (s.slotUsed & (1 << i)) rs.planeSlot[p++] = (signed char)i;
+	int e = RenderFrame(fmt, rs, wIn, ToWorld(*out, smart), first, hasBack ? &wBack : nullptr, sc, under, more + skip, nMore - skip);
 	TrimScratch(sc);
 	return e ? PF_Err_OUT_OF_MEMORY : PF_Err_NONE;
 }
@@ -753,12 +856,16 @@ static PF_Err SmartRender(PF_InData* in_data, PF_OutData* out_data, PF_SmartRend
 		ERR(extra->cb->checkout_layer_pixels(in_data->effect_ref, CHECK_SHAPE, &shape));
 		ERR(extra->cb->checkout_layer_pixels(in_data->effect_ref, CHECK_BACK, &back));
 	}
+	PF_EffectWorld* slots[kSlots] = {};
+	int nSlots = 0;
+	for (int i = 1; i < kSlots && !err; i++)
+		if (s.slotUsed & (1 << i)) { ERR(extra->cb->checkout_layer_pixels(in_data->effect_ref, CHECK_SLOT + i, &slots[nSlots])); nSlots++; }
 	ERR(extra->cb->checkout_output(in_data->effect_ref, &out));
 	if (!err && out) {
 		UnderFrame under(in_data, out_data);
 		Settings renderSettings = s;
 		if (s.ownLayer && !under.ok) renderSettings.noGlass = true;
-		err = Draw(in_data, out_data, renderSettings, in, out, shape, back, true, under.ok ? &under.world : nullptr);
+		err = Draw(in_data, out_data, renderSettings, in, out, shape, back, true, under.ok ? &under.world : nullptr, slots, nSlots);
 	}
 	return err;
 }

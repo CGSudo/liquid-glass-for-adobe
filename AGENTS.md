@@ -48,7 +48,7 @@ package.json             dev tooling only: `npm install` (jsdom), then `npm test
 ```
 
 ## The one contract every host shares: `Params`
-`glass_core::Params` is `repr(C)`, 42 × f32, in this order. JS passes it as a `Float32Array`; C/C++ passes `const float*`.
+`glass_core::Params` is `repr(C)`, 48 × f32, in this order. JS passes it as a `Float32Array`; C/C++ passes `const float*`.
 - **Count check:** hosts check the count with `lg_param_count()`, and the wasm bridge throws on a mismatch.
 - **Units:** all lengths are in **pixels** at render time; hosts that work in points convert first.
 
@@ -76,6 +76,12 @@ package.json             dev tooling only: `npm install` (jsdom), then `npm test
 | | | | 35 | stroke_angle (deg, 0 = start colour at top) | -45 |
 | | | | 36–38 | stroke_color r, g, b (solid / gradient start) | 1, 1, 1 |
 | | | | 39–41 | stroke_color2 r, g, b (gradient end) | 1, 1, 1 |
+| | | | 42 | glare ("Edge glare": Apple rim highlight, two peaks, lifts colour; 0 = off) | 0 |
+| | | | 43 | glare_focus (0 wash … 1 two tight peaks) | 0.5 |
+| | | | 44 | glare_size (px) | 18 |
+| | | | 45 | fresnel (white lift at the edge, 0 = off) | 0 |
+| | | | 46 | sharp_rim (rim refracts the sharp backdrop, only the middle frosted) | 0 |
+| | | | 47 | dome (1 = whole shape is a lens/bubble; no lens-reach cap) | 0 |
 
 To add a parameter:
 1. Append it to the end of the list. Never reorder.
@@ -84,7 +90,7 @@ To add a parameter:
 4. Update `kParamCount` in `illustrator/Source/LiquidGlassDialog.h`, `kDefaults` in `illustrator/Source/LiquidGlassPlugin.cpp` and `illustrator/test/dialog_test.cpp`, and `kLengths` if the new value is a length (pt → px). For After Effects / Premiere: `kDefaults`, a row in `kRows` and `kLengths` in `aftereffects/Source/GlassHost.h`, and `kCoreCount`.
 5. Update the `param_layout_matches_js` test and the param arrays in `photoshop/engine.test.js`.
 
-`decodeName` pads older saved glasses (16, 21, 25 or 30 values) with the defaults, so existing documents keep working.
+`decodeName` pads older saved glasses (16, 21, 25, 30 or 42 values) with the defaults, so existing documents keep working.
 
 **Render call:** `lg_render(params, backdrop RGBA8, masks A8 × n, n, w, h, out RGBA8, under RGBA8 | null)`.
 - **Masks:** several masks fuse into one liquid body (smooth union, `merge` px).
@@ -169,7 +175,7 @@ powershell -ExecutionPolicy Bypass -File install.ps1 -NoInstall
   - **Mac:** needs an Xcode build on a Mac, the Mac SDK and a WKWebView settings window. Not started.
 - **After Effects (Windows, shipped); Premiere Pro (coming):** see [aftereffects/README.md](aftereffects/README.md).
   - Apply Liquid Glass directly to a shape, text, image, footage or pre-comp. Input alpha defines glass; colour is ignored. Liquid Glass Brightness uses layer brightness. Text letters stay separate unless Liquid letters is enabled.
-  - An AEGP idle hook creates an empty adjustment shape layer named `Liquid Glass backdrop` directly below. `AEGP_NewFromUpstreamOfEffect` and `AEGP_RenderSuite5` read the backdrop through it; creation during sequence setup does not reach render threads.
+  - Applied to a layer, an AEGP idle hook runs `GlassConvert.h` (ExtendScript via `AEGP_ExecuteScript`): the glass moves to a full-frame adjustment layer above, the art goes to 0% opacity and stays the outline through `Shape from layer` (layer params are read without the layer's opacity and effects). AE feeds adjustment layers the composite below for free. The old route, a hidden `Liquid Glass backdrop` helper rendered with `AEGP_RenderAndCheckoutLayerFrame`, is kept for 0.8.0 projects, the Brightness effect and as a fallback: it cost ~8x render time when glass layers stack.
   - Glass Studio is a Drawbot control in Effect Controls. Install the effects into After Effects only until Premiere is verified, not MediaCore.
   - Testing next to someone's open After Effects: `AfterFX.exe -m -r` starts a second instance that may reopen their last project, so the test script checks an environment variable only that launch has. Never force-kill a test instance: the next launch shows the Crash Repair prompt.
 - **Engine work that helps every host:**
