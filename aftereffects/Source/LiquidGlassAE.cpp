@@ -34,6 +34,31 @@ static PF_Err About(PF_InData* in_data, PF_OutData* out_data)
 	return PF_Err_NONE;
 }
 
+// Errors the plug-in catches go to %APPDATA%\Sudo Liquid Glass\ae.log, one line each, so a failed render or conversion
+// leaves a trace for support. Never throws; a missing folder just means no log.
+static void LogLine(const char* what)
+{
+#ifdef _WIN32
+	wchar_t dir[MAX_PATH] = {};
+	if (!GetEnvironmentVariableW(L"APPDATA", dir, MAX_PATH)) return;
+	std::wstring path = std::wstring(dir) + L"\\Sudo Liquid Glass";
+	CreateDirectoryW(path.c_str(), nullptr);
+	path += L"\\ae.log";
+	HANDLE h = CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (h == INVALID_HANDLE_VALUE) return;
+	SYSTEMTIME t;
+	GetLocalTime(&t);
+	char line[600];
+	const int n = snprintf(line, sizeof line, "%04d-%02d-%02d %02d:%02d:%02d %s %d.%d.%d: %s\r\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond,
+		LG_NAME, MAJOR, MINOR, BUG, what);
+	DWORD written = 0;
+	if (n > 0) WriteFile(h, line, (DWORD)std::min(n, (int)sizeof line - 1), &written, nullptr);
+	CloseHandle(h);
+#else
+	(void)what; // shortcut: no log on macOS yet; write to ~/Library/Logs when the Mac build exists
+#endif
+}
+
 static A_Err OnIdle(AEGP_GlobalRefcon, AEGP_IdleRefcon, A_long*);
 static void RegisterIdle(PF_InData* in_data, PF_OutData* out_data)
 {
@@ -46,7 +71,7 @@ static PF_Err GlobalSetup(PF_InData* in_data, PF_OutData* out_data)
 #ifdef LG_BRIGHTNESS
 	if (in_data->appl_id == kAppID_Premiere) return PF_Err_INVALID_CALLBACK;
 #endif
-	if (lg_param_count() != kCoreCount) return PF_Err_INTERNAL_STRUCT_DAMAGED; // engine and host out of step
+	if (lg_param_count() != kCoreCount) { LogLine("engine and plug-in built from different versions (param count)"); return PF_Err_INTERNAL_STRUCT_DAMAGED; }
 	out_data->my_version = PF_VERSION(MAJOR, MINOR, BUG, PF_Stage_RELEASE, BUILD);
 	// WIDE_TIME_INPUT: Liquid motion reads the shape at earlier times; AE then knows those frames feed this one.
 	out_data->out_flags = PF_OutFlag_DEEP_COLOR_AWARE | PF_OutFlag_I_EXPAND_BUFFER | PF_OutFlag_CUSTOM_UI | PF_OutFlag_WIDE_TIME_INPUT;
@@ -253,7 +278,14 @@ static bool ConvertToAdjustment(PF_InData* host, PF_OutData* out, const AEGP_Mem
 		mem->AEGP_UnlockMemHandle(result);
 		mem->AEGP_FreeMemHandle(result);
 	}
-	if (error) mem->AEGP_FreeMemHandle(error);
+	if (error) {
+		void* p = nullptr;
+		mem->AEGP_LockMemHandle(error, &p);
+		if (p && *static_cast<const char*>(p)) LogLine((std::string("conversion script error: ") + static_cast<const char*>(p)).substr(0, 500).c_str());
+		mem->AEGP_UnlockMemHandle(error);
+		mem->AEGP_FreeMemHandle(error);
+	}
+	if (!ok && !e) LogLine("conversion did not report ok; used the backdrop layer instead");
 	return ok;
 }
 
@@ -302,8 +334,10 @@ try {
 	}
 	return A_Err_NONE;
 } catch (PF_Err& e) {
+	LogLine(("idle: error " + std::to_string(e)).c_str());
 	return e;
 } catch (...) {
+	LogLine("idle: unexpected exception");
 	return PF_Err_OUT_OF_MEMORY;
 }
 
@@ -964,8 +998,10 @@ extern "C" DllExport PF_Err EffectMain(PF_Cmd cmd, PF_InData* in_data, PF_OutDat
 		default: return PF_Err_NONE;
 		}
 	} catch (PF_Err& e) {
+		LogLine(("command " + std::to_string(cmd) + ": error " + std::to_string(e)).c_str());
 		return e;
 	} catch (...) {
+		LogLine(("command " + std::to_string(cmd) + ": out of memory or unexpected exception").c_str());
 		return PF_Err_OUT_OF_MEMORY; // std::bad_alloc from the scratch buffers
 	}
 }

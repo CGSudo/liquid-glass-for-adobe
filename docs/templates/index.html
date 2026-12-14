@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&display=swap">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d4431">
+  <title>After Effects Template Gallery | Liquid Glass for Adobe</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #101216;
+      --text: #eef2f8;
+      --dim: rgba(238, 242, 248, .66);
+      --edge: rgba(255, 255, 255, 0.14);
+      --glass: rgba(255, 255, 255, 0.06);
+      --blue: #0057ff;
+      --blue-2: #6ca8ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 50% -10%, rgba(0, 87, 255, .28), transparent 55%),
+        radial-gradient(ellipse at 90% 80%, rgba(108, 168, 255, .1), transparent 45%),
+        var(--ink);
+      font: 17px/1.6 "Geist", "Segoe UI Variable Display", system-ui, -apple-system, sans-serif;
+    }
+    .wrap { width: min(100% - 2rem, 1080px); margin-inline: auto; }
+    .masthead {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: .25rem 1rem;
+      padding-block: 1.2rem;
+      border-bottom: 1px solid var(--edge);
+    }
+    .masthead span, .intro p, .card p, footer { color: var(--dim); }
+    .intro { padding-block: clamp(2rem, 6vw, 4.5rem) 1.75rem; }
+    h1, h2 { line-height: 1.1; margin: 0; }
+    h1, h2 { font-weight: 650; }
+    h1 { font-size: clamp(2.4rem, 6.4vw, 4.4rem); letter-spacing: -.035em; }
+    h1 span { color: var(--blue-2); }
+    h2 { font-size: clamp(1.25rem, 3vw, 1.65rem); }
+    .intro p, .card p { margin: .55rem 0 0; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .card {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid var(--edge);
+      border-top-color: rgba(255, 255, 255, .28);
+      border-radius: 18px;
+      background: var(--glass);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, .35);
+    }
+    .featured {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      align-items: stretch;
+    }
+    .card img { display: block; width: 100%; height: auto; background: #0d4431; }
+    .featured img { height: 100%; object-fit: cover; }
+    .card-body {
+      padding: clamp(1.25rem, 3vw, 2rem);
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: auto; padding-top: 1rem; }
+    a { color: var(--text); text-underline-offset: .2em; }
+    a:hover { color: var(--blue); }
+    .action {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: .4rem .75rem;
+      border: 1px solid var(--edge);
+      border-radius: 12px;
+      font-weight: 650;
+    }
+    .primary { color: #fff; background: var(--blue); border-color: transparent; border-radius: 999px; text-decoration: none; }
+    .primary:hover { color: #fff; background: #1f6bff; }
+    a:focus-visible { outline: 3px solid #eef5f1; outline-offset: 3px; }
+    footer { padding-block: 1.5rem 2rem; font-size: .9rem; }
+    @media (max-width: 680px) {
+      .grid, .featured { grid-template-columns: minmax(0, 1fr); }
+      .featured img { height: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header class="wrap masthead">
+    <div><strong>Liquid Glass for Adobe</strong> <span>by CGSudo</span></div>
+    <a href="https://github.com/CGSudo/liquid-glass-for-adobe">GitHub</a>
+  </header>
+
+  <main class="wrap">
+    <header class="intro">
+      <h1>After Effects <span>template gallery</span></h1>
+      <p>Build a Keynote-style scene, merge moving glass shapes, or compare three Apple looks.</p>
+    </header>
+
+    <div class="grid">
+      <article class="card featured">
+        <img src="img/keynote.jpg" width="1280" height="720" alt="White headline above four glass app icons and a tab bar over a purple and orange wallpaper">
+        <div class="card-body">
+          <h2>Liquid Glass Keynote</h2>
+          <p>Rebuild a drifting wallpaper, rising glass icons and a glass tab bar.</p>
+          <div class="actions">
+            <a class="action primary" href="tutorials/keynote.html">Keynote tutorial</a>
+            <a class="action" href="https://github.com/CGSudo/liquid-glass-for-adobe/raw/main/aftereffects/templates/LiquidGlass-Keynote.aep" download>Download .aep</a>
+            <a class="action" href="https://github.com/CGSudo/liquid-glass-for-adobe/raw/main/aftereffects/templates/LiquidGlass-Keynote.jsx" download>Download .jsx</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <img src="img/group-merge.png" width="1920" height="720" alt="Glass drops form bridges and separate again across a red and blue grid">
+        <div class="card-body">
+          <h2>Liquid merge</h2>
+          <p>Animate three shapes that fuse into one liquid body and split apart again.</p>
+          <div class="actions">
+            <a class="action primary" href="tutorials/liquid-merge.html">Liquid merge tutorial</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <img src="img/apple-looks.png" width="1620" height="675" alt="Three sets of glass tiles and pills show different rim highlights and refraction">
+        <div class="card-body">
+          <h2>Apple glass looks</h2>
+          <p>Compare Apple Clear, Apple Frost and Apple Dome on the same backdrop.</p>
+          <div class="actions">
+            <a class="action primary" href="tutorials/apple-looks.html">Apple looks tutorial</a>
+          </div>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer class="wrap">The supplied examples were tested in After Effects 2027 on Windows.</footer>
+</body>
+</html>
