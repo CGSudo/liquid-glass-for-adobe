@@ -42,6 +42,18 @@ const SECTIONS = [
     [46, "Sharp rim", 0, 1, 0.01, "Keeps the rim crystal clear while the middle stays frosted, like Apple's frosted controls. Needs some Frost.", "soft"],
     [47, "Dome", 0, 1, 0.01, "1 = the whole shape curves like a lens or bubble and bends the picture everywhere. 0 = only the edge curves.", "lens"],
   ] },
+  { tab: 0, title: "Glass extras", icon: "prism", items: [
+    [48, "Iridescence", 0, 1, 0.01, "Adds a rainbow that changes colour around the rim, like a soap bubble. 0 = off.", "prism"],
+    [49, "Iridescence size", 1, 100, 1, "How wide the rainbow band is, in pixels.", "inward"],
+    { color: [50, 51, 52], label: "Main light colour", icon: "palette", help: "The colour of the highlights on the side facing the light." },
+    { color: [53, 54, 55], label: "Opposite light colour", icon: "palette", help: "The colour of the highlights on the side opposite the light." },
+    [56, "Backlight", 0, 1, 0.01, "Makes the two light colours glow inside the rim, even over black. 0 = off.", "glow"],
+    [57, "Flutes", 0, 1, 0.01, "Bends the picture behind the glass in repeating strips, like reeded glass. 0 = off.", "lens"],
+    [58, "Flute width", 2, 100, 1, "The width of each strip, in pixels.", "width"],
+    [59, "Flute angle", -180, 180, 1, "Turns the strips. 0° is vertical and 90° is horizontal.", "angle"],
+    [60, "Thickness", 0, 100, 1, "Width of the visible side of the glass, in pixels. 0 = off.", "emboss"],
+    [61, "Thickness angle", -180, 180, 1, "Which way the side of the glass faces. 0° points up and 135° points down and right.", "angle"],
+  ] },
   { tab: 0, title: "Liquid merge", icon: "merge", items: [
     [20, "Merge", 0, 200, 1, "Shapes closer than this many pixels melt together like drops of liquid.", "merge"],
   ] },

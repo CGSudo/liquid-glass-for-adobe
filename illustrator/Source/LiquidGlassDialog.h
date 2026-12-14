@@ -3,7 +3,7 @@
 #pragma once
 #include <cwchar> // wchar_t: the SDK projects build with /Zc:wchar_t-
 
-constexpr int kParamCount = 48; // = glass_core::Params
+constexpr int kParamCount = 62; // = glass_core::Params
 extern const float kDefaults[kParamCount];
 constexpr const char* kVersion = "0.8.0";
 

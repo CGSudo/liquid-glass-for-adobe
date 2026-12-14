@@ -13,14 +13,15 @@ int lg_render(const float* p, const unsigned char* backdrop, const unsigned char
 unsigned lg_param_count();
 }
 
-const int kCoreCount = 48; // glass_core::Params
+const int kCoreCount = 62; // glass_core::Params
 
 // Order = glass_core::Params. Same numbers as photoshop/looks.js DEFAULTS (aftereffects/params.test.js checks it).
 const float kDefaults[kCoreCount] = { -45, 0.75f, 80, 16, 20, 3, 30, 0.06f, 1.2f, 1, 1, 1, 0, 0, 24, 8, 0, 1.5f, 0, 40, 24, 0.32f, 1.2f, 1.5f, 1, 0, 12, 1, 1, 1,
 	0, 0, 1, 0.2f, 0, -45, 1, 1, 1, 1, 1, 1,
-	0, 0.5f, 18, 0, 0, 0 };
+	0, 0.5f, 18, 0, 0, 0,
+	0, 10, 1, 1, 1, 1, 1, 1, 0, 0, 24, 0, 0, 135 };
 // Lengths: authored in full-resolution px, scaled by the host's downsample at render.
-const int kLengths[] = { 3, 5, 14, 15, 17, 19, 20, 22, 26, 31, 44 };
+const int kLengths[] = { 3, 5, 14, 15, 17, 19, 20, 22, 26, 31, 44, 49, 58, 60 };
 // Looks keep the size-dependent settings (looks.js KEEP): edge width and merge.
 const int kKeep[] = { 3, 20 };
 
@@ -84,6 +85,7 @@ enum ParamId {
 	P_T_LIQUID, P_LIQUID, P_LIQ_AMOUNT, P_VISCOSITY, P_TENSION, P_STRETCH, P_TAIL, P_RIPPLES, P_E_LIQUID,
 	P_T_APPLE, P_GLARE, P_GLARE_FOCUS, P_GLARE_SIZE, P_FRESNEL, P_SHARP_RIM, P_DOME, P_E_APPLE,
 	P_T_GROUP, P_SLOT2, P_SLOT3, P_SLOT4, P_SLOT5, P_SLOT6, P_SLOT7, P_SLOT8, P_E_GROUP,
+	P_T_EXTRA, P_IRID, P_IRID_SIZE, P_LIGHT_COLOR, P_LIGHT2_COLOR, P_BACKLIGHT, P_FLUTES, P_FLUTE_WIDTH, P_FLUTE_ANGLE, P_THICKNESS, P_THICK_ANGLE, P_E_EXTRA,
 };
 
 enum Kind { K_TOPIC, K_TOPIC_CLOSED, K_END, K_FLOAT, K_ANGLE, K_COLOR, K_POPUP, K_CHECK, K_POINT, K_LAYER, K_LOOK };
@@ -233,6 +235,18 @@ const Row kRows[] = {
 	{ P_SLOT7, K_LAYER, -1, "Layer 7", 0, 0, 0, 0, nullptr },
 	{ P_SLOT8, K_LAYER, -1, "Layer 8", 0, 0, 0, 0, nullptr },
 	{ P_E_GROUP, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
+	{ P_T_EXTRA, K_TOPIC, -1, "Glass extras", 0, 0, 0, 0, nullptr },
+	{ P_IRID, K_FLOAT, 48, "Iridescence", 0, 1, 0, 2, nullptr },
+	{ P_IRID_SIZE, K_FLOAT, 49, "Iridescence size", 1, 100, 10, 0, nullptr },
+	{ P_LIGHT_COLOR, K_COLOR, 50, "Main light colour", 0, 0, 0, 0, nullptr },
+	{ P_LIGHT2_COLOR, K_COLOR, 53, "Opposite light colour", 0, 0, 0, 0, nullptr },
+	{ P_BACKLIGHT, K_FLOAT, 56, "Backlight", 0, 1, 0, 2, nullptr },
+	{ P_FLUTES, K_FLOAT, 57, "Flutes", 0, 1, 0, 2, nullptr },
+	{ P_FLUTE_WIDTH, K_FLOAT, 58, "Flute width", 2, 100, 24, 0, nullptr },
+	{ P_FLUTE_ANGLE, K_ANGLE, 59, "Flute angle", -180, 180, 0, 0, nullptr },
+	{ P_THICKNESS, K_FLOAT, 60, "Thickness", 0, 100, 0, 0, nullptr },
+	{ P_THICK_ANGLE, K_ANGLE, 61, "Thickness angle", -180, 180, 135, 0, nullptr },
+	{ P_E_EXTRA, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 };
 constexpr int kSlots = 8; // "Shape from layer" + Layer 2..8
 // Param id of slot i (0 = Shape from layer).
