@@ -88,6 +88,26 @@ pub struct Params {
     pub sharp_rim: f32,
     /// Dome 0..1: 1 = the whole shape curves like a lens or bubble (Edge width becomes the rim only).
     pub dome: f32,
+    /// Iridescence 0..1: a thin-film rainbow that changes with distance and angle along the rim.
+    pub iridescence: f32,
+    /// Width of the iridescent band, px.
+    pub iridescence_size: f32,
+    /// Main light highlight colour, RGB 0..1.
+    pub light_color: [f32; 3],
+    /// Opposite light highlight colour, RGB 0..1.
+    pub light2_color: [f32; 3],
+    /// Backlight 0..1: the two lights glow inside the rim even over black.
+    pub backlight: f32,
+    /// Flutes 0..1: repeating cylindrical lenses that bend the backdrop across each reed.
+    pub flutes: f32,
+    /// Width of one flute, px.
+    pub flute_width: f32,
+    /// Flute direction, degrees, 0 = vertical (same convention as `light_angle`).
+    pub flute_angle: f32,
+    /// Thickness of the side face, px, 0 = off. The band sits inside the shape.
+    pub thickness: f32,
+    /// Direction the side face points, degrees, 135 = bottom-right.
+    pub thickness_angle: f32,
 }
 
 pub const PARAM_COUNT: usize = std::mem::size_of::<Params>() / 4;
@@ -134,6 +154,16 @@ impl Default for Params {
             fresnel: 0.0,
             sharp_rim: 0.0,
             dome: 0.0,
+            iridescence: 0.0,
+            iridescence_size: 10.0,
+            light_color: [1.0; 3],
+            light2_color: [1.0; 3],
+            backlight: 0.0,
+            flutes: 0.0,
+            flute_width: 24.0,
+            flute_angle: 0.0,
+            thickness: 0.0,
+            thickness_angle: 135.0,
         }
     }
 }
@@ -226,7 +256,11 @@ pub fn render(p: &Params, backdrop: &[u8], masks: &[u8], w: usize, h: usize, out
         (bx0, by0, bx1, by1) = (bx0.min(x), by0.min(y), bx1.max(x), by1.max(y));
     }
     let bounds = [bx0 as f32, by0 as f32, bx1 as f32, by1 as f32];
-    let ctx = Ctx { p, w, h, depth, rim, strength, disp_c, light, planes: &planes, sharp: sharp.as_ref(), dist: &dist, height: &height, shadow: &shadow, halo: &halo, mask, separate, bounds };
+    let (flute_sin, flute_cos) = p.flute_angle.to_radians().sin_cos();
+    let flute_axis = (flute_cos, flute_sin); // across the reeds
+    let (side_sin, side_cos) = p.thickness_angle.to_radians().sin_cos();
+    let side_dir = (side_sin, -side_cos);
+    let ctx = Ctx { p, w, h, depth, rim, strength, disp_c, light, flute_axis, side_dir, planes: &planes, sharp: sharp.as_ref(), dist: &dist, height: &height, shadow: &shadow, halo: &halo, mask, separate, bounds };
 
     par_rows(out, w * 4, h, |y, row| ctx.shade_row(y, row));
     if let Some(u) = under {
@@ -247,6 +281,8 @@ struct Ctx<'a> {
     strength: f32,
     disp_c: f32,
     light: (f32, f32),
+    flute_axis: (f32, f32),
+    side_dir: (f32, f32),
     planes: &'a [Vec<f32>; 3],
     sharp: Option<&'a [Vec<f32>; 3]>,
     dist: &'a [f32],
@@ -287,6 +323,9 @@ impl Ctx<'_> {
 
     fn shade_row(&self, y: usize, row: &mut [u8]) {
         let (w, h, p) = (self.w, self.h, self.p);
+        let coloured = p.light_color != [1.0; 3] || p.light2_color != [1.0; 3];
+        let [x0, y0, x1, y1] = self.bounds;
+        let (cx, cy) = ((x0 + x1) * 0.5, (y0 + y1) * 0.5);
         for x in 0..w {
             let i = y * w + x;
             let cov = self.mask[i] as f32 / 255.0;
@@ -316,7 +355,19 @@ impl Ctx<'_> {
             let (dx, dy) = (rx / -rz * self.strength, ry / -rz * self.strength);
 
             // Red bends least, blue most.
-            let (fx, fy) = (x as f32, y as f32);
+            let (mut fx, mut fy) = (x as f32, y as f32);
+            if p.flutes > 0.0 {
+                // Each cylindrical lens pulls the sample toward its own centre, then the next lens starts over.
+                let (ax, ay) = self.flute_axis;
+                let width = p.flute_width.max(1.0);
+                let across = (fx - cx) * ax + (fy - cy) * ay;
+                let phase = 2.0 * (across / width + 0.5).rem_euclid(1.0) - 1.0;
+                let shift = -0.28 * width * p.flutes.min(1.0) * phase / (1.0 - 0.5 * phase * phase).sqrt();
+                // Leave room for the existing rim refraction at the silhouette.
+                let shift = shift.clamp(-d, d);
+                fx += ax * shift;
+                fy += ay * shift;
+            }
             let cr = sample(&self.planes[0], w, h, fx + dx * (1.0 - self.disp_c), fy + dy * (1.0 - self.disp_c));
             let cg = sample(&self.planes[1], w, h, fx + dx, fy + dy);
             let cb = sample(&self.planes[2], w, h, fx + dx * (1.0 + self.disp_c), fy + dy * (1.0 + self.disp_c));
@@ -328,6 +379,22 @@ impl Ctx<'_> {
                     cr += (sample(&s[0], w, h, fx + dx * (1.0 - self.disp_c), fy + dy * (1.0 - self.disp_c)) - cr) * m;
                     cg += (sample(&s[1], w, h, fx + dx, fy + dy) - cg) * m;
                     cb += (sample(&s[2], w, h, fx + dx * (1.0 + self.disp_c), fy + dy * (1.0 + self.disp_c)) - cb) * m;
+                }
+            }
+            if d < p.thickness {
+                // The distance gradient stays useful even when the front face has a shallow bevel.
+                let sx = self.dist[y * w + x.saturating_sub(1)] - self.dist[y * w + (x + 1).min(w - 1)];
+                let sy = self.dist[y.saturating_sub(1) * w + x] - self.dist[(y + 1).min(h - 1) * w + x];
+                let (ax, ay) = self.side_dir;
+                let facing = ((sx * ax + sy * ay) / sx.hypot(sy).max(1e-4)).clamp(0.0, 1.0);
+                let band = p.thickness * facing - d;
+                if band > 0.0 {
+                    let (sx, sy) = (fx + dx - ax * band, fy + dy - ay * band);
+                    let shade = 0.78 + 0.1 * facing;
+                    let mix = band.min(1.0);
+                    for (v, plane) in [&mut cr, &mut cg, &mut cb].into_iter().zip(self.planes) {
+                        *v += (sample(plane, w, h, sx, sy) * shade - *v) * mix;
+                    }
                 }
             }
             let dim = 1.0 - p.dim.clamp(0.0, 1.0);
@@ -355,9 +422,18 @@ impl Ctx<'_> {
             let sheen = (1.0 - t) * (1.0 - t) * slope.min(1.0) * (-(d / 24.0)).exp().max(0.15);
             let spec = p.light_intensity * (edge * (0.5 + 0.9 * lit + 0.6 * back) + p.sheen * sheen * (0.6 * lit + 0.25 * back));
             let spec = spec.clamp(0.0, 1.0);
-            for v in c.iter_mut() {
+            let mut spec_colour = [1.0; 3];
+            if coloured && spec > 0.0 {
+                let rim = 0.5 * edge;
+                let front = lit * (0.9 * edge + 0.6 * p.sheen * sheen);
+                let rear = back * (0.6 * edge + 0.25 * p.sheen * sheen);
+                for (j, colour) in spec_colour.iter_mut().enumerate() {
+                    *colour = (rim + front * p.light_color[j] + rear * p.light2_color[j]) / (rim + front + rear);
+                }
+            }
+            for (v, colour) in c.iter_mut().zip(spec_colour) {
                 let hc = 0.75 + 0.25 * *v; // highlight picks up the colour behind it
-                *v += (hc - *v) * spec;
+                *v += (hc - *v) * spec * colour;
             }
 
             // Bevel: the rounded rim catches the light on the lit side and falls into shade on the far side, so the
@@ -371,12 +447,15 @@ impl Ctx<'_> {
             // brightening and saturating the colour behind rather than painting white over it.
             if p.glare > 0.0 && (gx != 0.0 || gy != 0.0) {
                 let pw = 1.0 + p.glare_focus.clamp(0.0, 1.0) * 12.0;
-                let a = face.max(0.0).powf(pw) + 0.8 * (-face).max(0.0).powf(pw);
+                let front = face.max(0.0).powf(pw);
+                let rear = 0.8 * (-face).max(0.0).powf(pw);
+                let a = front + rear;
                 let g = (p.glare * a * (-d / p.glare_size.max(0.5)).exp()).clamp(0.0, 1.0);
                 let l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-                for v in c.iter_mut() {
+                for (j, v) in c.iter_mut().enumerate() {
                     let vivid = l + (*v - l) * (1.0 + 0.6 * g);
-                    *v = vivid + (1.0 - vivid) * g * 0.85;
+                    let colour = if coloured && a > 0.0 { (front * p.light_color[j] + rear * p.light2_color[j]) / a } else { 1.0 };
+                    *v = vivid + (1.0 - vivid) * g * 0.85 * colour;
                 }
             }
             // Fresnel: a thin white lift right at the edge.
@@ -384,6 +463,24 @@ impl Ctx<'_> {
                 let f = (p.fresnel * (-d / (p.rim_width * 3.0 + 2.0)).exp()).clamp(0.0, 1.0) * 0.7;
                 for v in c.iter_mut() {
                     *v += (1.0 - *v) * f;
+                }
+            }
+
+            if p.backlight > 0.0 {
+                let glow = p.backlight.min(1.0) * (-d / (0.45 * self.rim)).exp();
+                for (j, v) in c.iter_mut().enumerate() {
+                    *v += glow * (lit * p.light_color[j] + 0.8 * back * p.light2_color[j]);
+                }
+            }
+            if p.iridescence > 0.0 && d < p.iridescence_size && sl > 1e-4 {
+                let u = d / p.iridescence_size;
+                let falloff = (1.0 - u).powi(2) * (1.0 + 2.0 * u);
+                let brightness = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]).clamp(0.0, 1.0);
+                let strength = 0.55 * p.iridescence.min(1.0).powi(2) * falloff * (0.35 + 0.65 * brightness);
+                let phase = gy.atan2(gx) + std::f32::consts::TAU * 1.25 * u;
+                for (j, v) in c.iter_mut().enumerate() {
+                    let hue = 0.5 + 0.5 * (phase - j as f32 * (std::f32::consts::TAU / 3.0)).cos();
+                    *v += strength * hue;
                 }
             }
 
@@ -808,6 +905,12 @@ mod tests {
         Params { light_intensity: 0.0, refraction: 0.0, dispersion: 0.0, frost: 0.0, brightness: 0.0, saturation: 1.0, shadow_opacity: 0.0, ..Params::default() }
     }
 
+    fn rendered(p: &Params, bd: &[u8], mask: &[u8], w: usize, h: usize) -> Vec<[u8; 4]> {
+        let mut out = vec![0; w * h * 4];
+        render(p, bd, mask, w, h, &mut out, None);
+        out.chunks_exact(4).map(|px| px.try_into().unwrap()).collect()
+    }
+
     #[test]
     fn distance_of_disk_center_is_radius() {
         let m = disk(64, 64, 32.0, 32.0, 20.0);
@@ -871,6 +974,86 @@ mod tests {
     }
 
     #[test]
+    fn iridescence_changes_hue_with_rim_distance_and_angle() {
+        let w = 96;
+        let bd = [100, 100, 100, 255].repeat(w * w);
+        let mask = disk(w, w, 48.0, 48.0, 34.0);
+        let off = rendered(&neutral(), &bd, &mask, w, w);
+        let soft = rendered(&Params { iridescence: 0.3, ..neutral() }, &bd, &mask, w, w);
+        let vivid = rendered(&Params { iridescence: 1.0, ..neutral() }, &bd, &mask, w, w);
+        let (top, right, inward, center) = (16 * w + 48, 48 * w + 80, 21 * w + 48, 48 * w + 48);
+        let chroma = |[r, g, b, _]: [u8; 4]| r.max(g).max(b) - r.min(g).min(b);
+        assert_eq!(off[top], [100, 100, 100, 255]);
+        assert!(chroma(vivid[top]) > 40);
+        assert!((1..=10).contains(&chroma(soft[top])));
+        let dominant = |px: [u8; 4]| (0..3).max_by_key(|&c| px[c]).unwrap();
+        assert_ne!(dominant(vivid[top]), dominant(vivid[right]));
+        assert_ne!(dominant(vivid[top]), dominant(vivid[inward]));
+        assert_eq!(vivid[center], off[center]);
+    }
+
+    #[test]
+    fn backlight_and_highlights_use_opposed_light_colours() {
+        let w = 96;
+        let bd = [0, 0, 0, 255].repeat(w * w);
+        let mask = disk(w, w, 48.0, 48.0, 34.0);
+        let p = Params { light_angle: 0.0, light_color: [1.0, 0.4, 0.0], light2_color: [0.0, 0.3, 1.0], ..neutral() };
+        let off = rendered(&p, &bd, &mask, w, w);
+        let glow = rendered(&Params { backlight: 0.8, ..p }, &bd, &mask, w, w);
+        let (top, bottom, center) = (17 * w + 48, 79 * w + 48, 48 * w + 48);
+        assert_eq!(off, rendered(&neutral(), &bd, &mask, w, w));
+        assert_eq!(off[top], [0, 0, 0, 255]);
+        let check_colours = |on: &[[u8; 4]]| {
+            assert!(on[top][0] > on[top][2] + 20);
+            assert!(on[bottom][2] > on[bottom][0] + 20);
+            assert_eq!(on[center], off[center]);
+        };
+        check_colours(&glow);
+        assert!(glow[22 * w + 48][0] < glow[top][0]);
+        check_colours(&rendered(&Params { glare: 0.75, ..p }, &bd, &mask, w, w));
+        check_colours(&rendered(&Params { light_intensity: 1.0, bevel: 0.0, ..p }, &bd, &mask, w, w));
+    }
+
+    #[test]
+    fn flutes_repeat_and_bend_across_their_axis() {
+        let w = 129;
+        let bd: Vec<_> = (0..w * w).flat_map(|i| [(i % w * 2).min(255) as u8, (i / w * 2).min(255) as u8, 0, 255]).collect();
+        let mask = disk(w, w, 64.0, 64.0, 58.0);
+        let off = rendered(&neutral(), &bd, &mask, w, w);
+        let vertical = rendered(&Params { flutes: 1.0, ..neutral() }, &bd, &mask, w, w);
+        let horizontal = rendered(&Params { flutes: 1.0, flute_angle: 90.0, ..neutral() }, &bd, &mask, w, w);
+        let shift = |out: &[[u8; 4]], x, y, c: usize| {
+            let i: usize = y * w + x;
+            out[i][c] as i32 - off[i][c] as i32
+        };
+        assert_eq!(off[64 * w + 55], [110, 128, 0, 255]);
+        assert!(shift(&vertical, 55, 64, 0) > 5);
+        assert_eq!(shift(&vertical, 55, 64, 0), shift(&vertical, 79, 64, 0));
+        assert!(shift(&vertical, 73, 64, 0) < -5);
+        assert_eq!(shift(&vertical, 55, 64, 1), 0);
+        assert!(shift(&horizontal, 64, 55, 1) > 5);
+        assert_eq!(shift(&horizontal, 64, 55, 0), 0);
+    }
+
+    #[test]
+    fn thickness_shifts_and_shades_only_the_facing_edge() {
+        let w = 96;
+        let bd: Vec<_> = (0..w * w).flat_map(|i| [(i / w * 2) as u8, 160, 0, 255]).collect();
+        let mask: Vec<_> = (0..w * w).map(|i| if (16..80).contains(&(i % w)) && (16..80).contains(&(i / w)) { 255 } else { 0 }).collect();
+        let off = rendered(&neutral(), &bd, &mask, w, w);
+        let bottom = rendered(&Params { thickness: 12.0, thickness_angle: 180.0, ..neutral() }, &bd, &mask, w, w);
+        let top = rendered(&Params { thickness: 12.0, thickness_angle: 0.0, ..neutral() }, &bd, &mask, w, w);
+        let (near_bottom, near_top) = (76 * w + 48, 19 * w + 48);
+        assert_eq!(off[near_bottom], [152, 160, 0, 255]);
+        assert!(bottom[near_bottom][1] < off[near_bottom][1]);
+        assert!(bottom[near_bottom][0] + 10 < off[near_bottom][0] - (160 - bottom[near_bottom][1]));
+        assert_ne!(top[near_top], off[near_top]);
+        assert_eq!(bottom[..68 * w], off[..68 * w]);
+        assert_eq!(top[28 * w..], off[28 * w..]);
+        assert!(bottom.iter().zip(&off).all(|(on, off)| on[3] == off[3]));
+    }
+
+    #[test]
     fn shadow_falls_below_shape() {
         let (w, h) = (96, 96);
         let (bd, m) = (stripes(w, h), disk(w, h, 48.0, 40.0, 20.0));
@@ -894,7 +1077,7 @@ mod tests {
 
     #[test]
     fn param_layout_matches_js() {
-        assert_eq!(PARAM_COUNT, 48);
+        assert_eq!(PARAM_COUNT, 62);
     }
 
     #[test]

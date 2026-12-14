@@ -51,7 +51,8 @@ const luma = ["P_T_LUMA", "P_THRESHOLD", "P_MASK_SOFTNESS", "P_INVERT", "P_E_LUM
 const liquid = ["P_T_LIQUID", "P_LIQUID", "P_LIQ_AMOUNT", "P_VISCOSITY", "P_TENSION", "P_STRETCH", "P_TAIL", "P_RIPPLES", "P_E_LIQUID"];
 const apple = ["P_T_APPLE", "P_GLARE", "P_GLARE_FOCUS", "P_GLARE_SIZE", "P_FRESNEL", "P_SHARP_RIM", "P_DOME", "P_E_APPLE"];
 const group = ["P_T_GROUP", "P_SLOT2", "P_SLOT3", "P_SLOT4", "P_SLOT5", "P_SLOT6", "P_SLOT7", "P_SLOT8", "P_E_GROUP"];
-const tail = [...liquid, ...apple, ...group]; // appended groups, last in both effects
+const extra = ["P_T_EXTRA", "P_IRID", "P_IRID_SIZE", "P_LIGHT_COLOR", "P_LIGHT2_COLOR", "P_BACKLIGHT", "P_FLUTES", "P_FLUTE_WIDTH", "P_FLUTE_ANGLE", "P_THICKNESS", "P_THICK_ANGLE", "P_E_EXTRA"];
+const tail = [...liquid, ...apple, ...group, ...extra]; // appended groups, last in both effects
 assert.deepStrictEqual(ids.slice(81), [...luma, ...tail]);
 const table = header.match(/const Row kRows\[\] = \{([\s\S]*?)\n\};/)[1];
 const mainTable = table.replace(/#ifdef LG_BRIGHTNESS[\s\S]*?#endif/g, "");

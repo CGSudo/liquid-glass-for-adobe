@@ -48,7 +48,7 @@ package.json             dev tooling only: `npm install` (jsdom), then `npm test
 ```
 
 ## The one contract every host shares: `Params`
-`glass_core::Params` is `repr(C)`, 48 × f32, in this order. JS passes it as a `Float32Array`; C/C++ passes `const float*`.
+`glass_core::Params` is `repr(C)`, 62 × f32, in this order. JS passes it as a `Float32Array`; C/C++ passes `const float*`.
 - **Count check:** hosts check the count with `lg_param_count()`, and the wasm bridge throws on a mismatch.
 - **Units:** all lengths are in **pixels** at render time; hosts that work in points convert first.
 
@@ -82,6 +82,16 @@ package.json             dev tooling only: `npm install` (jsdom), then `npm test
 | | | | 45 | fresnel (white lift at the edge, 0 = off) | 0 |
 | | | | 46 | sharp_rim (rim refracts the sharp backdrop, only the middle frosted) | 0 |
 | | | | 47 | dome (1 = whole shape is a lens/bubble; no lens-reach cap) | 0 |
+| | | | 48 | iridescence (thin-film rainbow; 0 = off) | 0 |
+| | | | 49 | iridescence_size (px) | 10 |
+| | | | 50–52 | light_color r, g, b (main light) | 1, 1, 1 |
+| | | | 53–55 | light2_color r, g, b (opposite light) | 1, 1, 1 |
+| | | | 56 | backlight (coloured rim glow; 0 = off) | 0 |
+| | | | 57 | flutes (repeating cylindrical lenses; 0 = off) | 0 |
+| | | | 58 | flute_width (px) | 24 |
+| | | | 59 | flute_angle (deg, 0 = vertical) | 0 |
+| | | | 60 | thickness (px, 0 = off) | 0 |
+| | | | 61 | thickness_angle (deg, 135 = bottom-right) | 135 |
 
 To add a parameter:
 1. Append it to the end of the list. Never reorder.
@@ -90,7 +100,7 @@ To add a parameter:
 4. Update `kParamCount` in `illustrator/Source/LiquidGlassDialog.h`, `kDefaults` in `illustrator/Source/LiquidGlassPlugin.cpp` and `illustrator/test/dialog_test.cpp`, and `kLengths` if the new value is a length (pt → px). For After Effects / Premiere: `kDefaults`, a row in `kRows` and `kLengths` in `aftereffects/Source/GlassHost.h`, and `kCoreCount`.
 5. Update the `param_layout_matches_js` test and the param arrays in `photoshop/engine.test.js`.
 
-`decodeName` pads older saved glasses (16, 21, 25, 30 or 42 values) with the defaults, so existing documents keep working.
+`decodeName` pads older saved glasses (16, 21, 25, 30, 42 or 48 values) with the defaults, so existing documents keep working.
 
 **Render call:** `lg_render(params, backdrop RGBA8, masks A8 × n, n, w, h, out RGBA8, under RGBA8 | null)`.
 - **Masks:** several masks fuse into one liquid body (smooth union, `merge` px).
