@@ -1,0 +1,81 @@
+<!doctype html><meta charset="utf-8"><title>Liquid Glass engine plates</title>
+<canvas></canvas>
+<script src="assets/engine/looks.js"></script>
+<script src="assets/engine/stage.js"></script>
+<script>
+const W = 900, H = 560;
+const canvas = document.querySelector('canvas');
+const stage = createStage(canvas, {
+  width: W, height: H, interactive: false,
+  workerUrl: 'assets/engine/glass-worker.js',
+  scenePainter(ctx, t) {
+    ctx.fillStyle = '#b9d8ff';
+    ctx.fillRect(0, 0, W, H);
+    const fields = [
+      [140, 30, 560, '#f9fbff'], [850, 268, 450, '#0057ff'],
+      [480, 540, 510, '#6568f5'], [80, 490, 420, '#1940a1'],
+      [370, 160, 390, '#e9f9ff'], [610, 70, 245, '#e8e0ff'],
+    ];
+    for (const [x, y, radius, colour] of fields) {
+      const field = ctx.createRadialGradient(x + 26 * Math.sin(t / 3 + x), y, 0, x + 26 * Math.sin(t / 3 + x), y, radius);
+      field.addColorStop(0, colour);
+      field.addColorStop(1, 'transparent');
+      ctx.fillStyle = field;
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.lineWidth = 1.15;
+    for (let j = 0; j < 24; j++) {
+      ctx.beginPath();
+      for (let x = -2; x <= W + 2; x += 4) {
+        const y = 106 + j * 16 + (x - 450) * .22 + 47 * Math.sin(x / 176 + j / 10 + t / 5);
+        if (x === -2) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,.32)';
+      ctx.stroke();
+    }
+  },
+  parameterPatch(p) {
+    p[1] = .96;
+    p[2] = 94;
+    p[3] = 36;
+    p[4] = 18;
+    p[5] = 3;
+    p[20] = 34;
+    p[42] = .62;
+    p[44] = 13;
+    p[45] = .09;
+  },
+});
+const clamp = (v) => Math.min(1, Math.max(0, v));
+const ease = (v) => { v = clamp(v); return v * v * (3 - 2 * v); };
+window.capture = async (shot, t) => {
+  let shapes;
+  if (shot === 'apply') {
+    const glass = ease((t - 2.28) / .48);
+    if (glass === 0) {
+      stage.paintBackdrop(t);
+      canvas.getContext('2d').drawImage(stage.scene, 0, 0);
+    } else {
+      const width = 302 + 12 * Math.sin((t - 2.4) * 1.3) * glass;
+      shapes = [(c) => c.roundRect(450 - width / 2, 174, width, 174, 87)];
+      await stage.frame(t, null, shapes);
+      if (glass < 1) {
+        const ctx = canvas.getContext('2d');
+        ctx.globalAlpha = 1 - glass;
+        ctx.drawImage(stage.scene, 0, 0);
+        ctx.globalAlpha = 1;
+      }
+    }
+  } else {
+    const travel = ease((t - .6) / 3.6);
+    const settle = ease((t - 3.85) / 1.65);
+    const x1 = 267 + 147 * travel - 8 * settle;
+    const x2 = 649 - 187 * travel + 126 * (1 - settle) * travel;
+    const y1 = 308 + 26 * travel;
+    const y2 = 205 - 6 * travel + 25 * settle;
+    shapes = [(c) => c.arc(x1, y1, 128, 0, Math.PI * 2), (c) => c.arc(x2, y2, 78, 0, Math.PI * 2)];
+    await stage.frame(t, null, shapes);
+  }
+  return canvas.toDataURL('image/jpeg', .94).split(',')[1];
+};
+</script>

@@ -1,0 +1,17 @@
+<template>
+  <div id="root" class="scene apply">
+    <div class="apply-copy">
+      <h2>Select<br> a shape.</h2>
+      <p>Make Glass</p>
+    </div>
+    <div class="window" data-layout-allow-overlap>
+      <div class="window-bar"><span>Shape selected</span><span class="glass-button">Make Glass</span></div>
+      <div class="plate">
+        <video id="apply-plate" class="clip" data-start="0" data-duration="7" data-track-index="0" data-has-audio="false" src="assets/apply.mp4" muted playsinline preload="auto"></video>
+        <div class="silhouette"></div>
+        <div class="selection"><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="pointer"></div>
+    </div>
+  </div>
+</template>
