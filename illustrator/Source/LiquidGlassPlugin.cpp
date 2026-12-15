@@ -185,7 +185,8 @@ struct Image {
 };
 
 // Rasterizes `set` over `r` at `ppi` into `img` (raw channel order: ARGB or RGB). The temporary raster is discarded.
-static AIErr Rasterize(AIArtSet set, AIRasterizeType type, AIReal ppi, AIRealRect r, AIArtHandle into, Image& img)
+static AIErr Rasterize(AIArtSet set, AIRasterizeType type, AIReal ppi, AIRealRect r, AIArtHandle into, Image& img,
+	AIRealRect* artBounds = nullptr)
 {
 	AIRasterizeSettings s;
 	s.type = type;
@@ -197,6 +198,7 @@ static AIErr Rasterize(AIArtSet set, AIRasterizeType type, AIReal ppi, AIRealRec
 	AIRasterRecord rec;
 	e = sAIRaster->GetRasterInfo(ras, &rec);
 	if (!e) e = sAIRaster->GetRasterMatrix(ras, &img.m);
+	if (!e && artBounds) e = sAIArt->GetArtBounds(ras, artBounds);
 	if (!e) {
 		img.w = rec.bounds.right - rec.bounds.left;
 		img.h = rec.bounds.bottom - rec.bounds.top;
@@ -221,7 +223,8 @@ static AIErr Rasterize(AIArtSet set, AIRasterizeType type, AIReal ppi, AIRealRec
 }
 
 // New RGBA raster (straight alpha) on top inside `group`, placed with matrix `m`. Skipped when fully transparent.
-static AIErr AddRaster(AIArtHandle group, const std::vector<unsigned char>& rgba, int w, int h, const AIRealMatrix& m)
+static AIErr AddRaster(AIArtHandle group, const std::vector<unsigned char>& rgba, int w, int h, AIRealMatrix m,
+	const AIRealRect& full)
 {
 	const PixelBounds crop = AlphaBounds(rgba.data(), w, h);
 	if (crop.Empty()) return kNoErr;
@@ -237,11 +240,7 @@ static AIErr AddRaster(AIArtHandle group, const std::vector<unsigned char>& rgba
 	rec.bounds.bottom = height;
 	rec.byteWidth = width * 4;
 	e = sAIRaster->SetRasterInfo(ras, &rec);
-	AIRealMatrix mm = m;
-	// Move the new origin by the crop offset in raster coordinates (x right, y down).
-	mm.tx += m.a * crop.left + m.c * crop.top;
-	mm.ty += m.b * crop.left + m.d * crop.top;
-	if (!e) e = sAIRaster->SetRasterMatrix(ras, &mm);
+	if (!e) e = sAIRaster->SetRasterMatrix(ras, &m);
 	if (e) return e;
 	std::vector<unsigned char> argb(size_t(width) * height * 4);
 	for (int y = 0; y < height; ++y) {
@@ -266,7 +265,12 @@ static AIErr AddRaster(AIArtHandle group, const std::vector<unsigned char>& rgba
 	t.rowBytes = width * 4;
 	t.colBytes = 4;
 	for (int i = 0; i < 4; i++) t.channelInterleave[i] = (ai::int16)i;
-	return sAIRaster->SetRasterTile(ras, &sl, &t, &sl);
+	e = sAIRaster->SetRasterTile(ras, &sl, &t, &sl);
+	AIRealRect placed{};
+	if (!e) e = sAIArt->GetArtBounds(ras, &placed);
+	if (e) return e;
+	m = PlaceRasterCrop(m, full, w, h, crop, placed);
+	return sAIRaster->SetRasterMatrix(ras, &m);
 }
 
 static bool IsHidden(AIArtHandle a)
@@ -439,6 +443,7 @@ static AIErr RenderGlass(AILiveEffectGoMessage* msg)
 
 	int w = 0, h = 0;
 	AIRealMatrix mat{};
+	AIRealRect rasterBounds{};
 	std::vector<unsigned char> masks;
 	std::vector<ShapeOverride> shapes;
 	Image img;
@@ -447,7 +452,7 @@ static AIErr RenderGlass(AILiveEffectGoMessage* msg)
 		AIArtSet set = nullptr;
 		e = sAIArtSet->NewArtSet(&set);
 		if (!e) e = sAIArtSet->AddArtToArtSet(set, parts[i]);
-		if (!e) e = Rasterize(set, kRasterizeARGB, ppi, r, group, img);
+		if (!e) e = Rasterize(set, kRasterizeARGB, ppi, r, group, img, w ? nullptr : &rasterBounds);
 		if (set) sAIArtSet->DisposeArtSet(&set);
 		if (e) break;
 		if (!w) {
@@ -521,8 +526,8 @@ static AIErr RenderGlass(AILiveEffectGoMessage* msg)
 		sAIArt->DisposeArt(group);
 		return kCantHappenErr;
 	}
-	e = AddRaster(group, under, w, h, mat);
-	if (!e) e = AddRaster(group, glass, w, h, mat); // added last = on top
+	e = AddRaster(group, under, w, h, mat, rasterBounds);
+	if (!e) e = AddRaster(group, glass, w, h, mat, rasterBounds); // added last = on top
 	if (e) {
 		sAIArt->DisposeArt(group);
 		return e;

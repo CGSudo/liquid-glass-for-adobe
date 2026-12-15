@@ -34,13 +34,17 @@ $cssTag = '<link rel="stylesheet" href="../../photoshop/panel.css">'
 if (-not $html.Contains($cssTag)) { throw "Missing Illustrator panel stylesheet link" }
 $css = [IO.File]::ReadAllText((Join-Path $here "..\photoshop\panel.css"), [Text.Encoding]::UTF8)
 $html = $html.Replace($cssTag, "<style>`n$css</style>")
+New-Item -ItemType Directory -Force (Join-Path $here "build") | Out-Null
+$helpFile = Join-Path $here "build\help.js"
+& node (Join-Path $here "ui\gen_help.js") $helpFile
+if ($LASTEXITCODE) { throw "Illustrator help generation failed" }
 foreach ($name in "looks.js", "help.js", "panel.js") {
-    $source = [IO.File]::ReadAllText((Join-Path $here "..\photoshop\$name"), [Text.Encoding]::UTF8)
+    $file = if ($name -eq "help.js") { $helpFile } else { Join-Path $here "..\photoshop\$name" }
+    $source = [IO.File]::ReadAllText($file, [Text.Encoding]::UTF8)
     $tag = '<script src="../../photoshop/{0}"></script>' -f $name
     if (-not $html.Contains($tag)) { throw "Missing Illustrator panel script tag for $name" }
     $html = $html.Replace($tag, "<script>`n$source</script>")
 }
-New-Item -ItemType Directory -Force (Join-Path $here "build") | Out-Null
 [IO.File]::WriteAllText((Join-Path $here "build\panel.html"), $html, (New-Object Text.UTF8Encoding $false))
 
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"

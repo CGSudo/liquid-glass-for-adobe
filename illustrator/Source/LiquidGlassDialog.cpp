@@ -176,7 +176,8 @@ void OnMessage(State& st, const std::wstring& msg)
 	} else if (kind == L"presets") {
 		WriteFile(DataPath(st, L"presets.json"), Narrow(body));
 	} else if (kind == L"link") {
-		if (body.rfind(L"https://www.linkedin.com/", 0) == 0) ShellExecuteW(nullptr, L"open", body.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+		if (body == L"https://github.com/CGSudo/liquid-glass-for-adobe" || body == L"https://www.linkedin.com/in/cgsudo/")
+			ShellExecuteW(nullptr, L"open", body.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 	} else if (ParseSettings(body, v, liquid)) {
 		memcpy(st.p, v, sizeof v);
 		if (kind == L"ok") {

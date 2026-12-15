@@ -13,7 +13,7 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--ink); color: var(--text);
     font: 13px/1.35 var(--font); user-select: none; overflow: hidden; }
-  /* Every block has a fixed height except the settings list, which scrolls: nothing jumps while you work. */
+  /* The settings list scrolls within the window, leaving help and actions visible. */
   body { display: flex; flex-direction: column; }
   header, .help, footer { flex: none; }
   [hidden] { display: none !important; }
@@ -23,8 +23,6 @@
 
   header { display: flex; align-items: center; gap: 8px; padding: 14px 20px 0; }
   .title { font-size: 15px; font-weight: 600; letter-spacing: -0.015em; }
-  button.mark { cursor: pointer; }
-  button.mark:hover, button.mark:focus { color: var(--text); border-color: var(--blue); }
 
   h2 { margin: 0; font-size: 10.5px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.9px; color: var(--text-2);
     display: flex; align-items: center; gap: 6px; }
@@ -104,13 +102,28 @@
   .dial b { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #1665ff; }
   .note { color: var(--text-2); margin: 2px 0 4px; display: flex; gap: 8px; }
 
-  /* Two lines, always: longer help is cut, so the buttons below never move. */
-  .help { height: 46px; padding: 5px 20px; border-top: 1px solid var(--hairline); color: var(--text-2); font-size: 13px; background: var(--ink);
+  .help { min-height: 46px; padding: 5px 20px; border-top: 1px solid var(--hairline); color: var(--text-2); font-size: 13px; background: var(--ink);
     display: flex; gap: 8px; align-items: flex-start; }
-  #help { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   #helpIcon { flex: none; color: var(--text-dim); }
   .help svg.i { margin-top: 2px; color: var(--text-dim); }
-  footer { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 20px; }
+  footer { padding: 0 20px 4px; }
+  .actions { display: flex; align-items: center; gap: 8px; height: 42px; }
+  .credit { display: flex; align-items: center; justify-content: center; gap: 4px;
+    color: var(--text-2); font: 500 10px/1 var(--font); }
+  .credit span { margin-right: 3px; }
+  .credit a { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 5px; color: var(--text-2); }
+  .credit a:is(:hover, :focus-visible) { color: #6ca8ff; background: var(--ink-2); }
+  .credit a:focus-visible { outline: 1px solid #6ca8ff; }
+  .credit svg.i { width: 13px; height: 13px; stroke-width: 1.6; }
+  .merge-motion { width: 18px; height: 18px; flex: none; }
+  .merge-drop { animation: merge-drop 3.2s ease-in-out infinite; }
+  @keyframes merge-drop {
+    0%, 100% { transform: translateX(0); }
+    45%, 55% { transform: translateX(var(--travel)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .merge-drop { animation: none; }
+  }
   .btn { border: 1px solid var(--hairline); background: var(--ink-2); height: 30px; padding: 0 14px; border-radius: 999px; font-weight: 500; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
   .btn:hover { background: #1d2129; }
   .btn.primary { background: var(--blue); border-color: var(--blue); color: var(--pearl); min-width: 72px; justify-content: center; }
@@ -121,7 +134,7 @@
 </head>
 <body>
 <header>
-  <button type="button" class="mark" id="by" aria-label="CGSudo on LinkedIn" data-help="Made by CGSudo. Click to open LinkedIn.">S</button>
+  <span class="mark" aria-hidden="true">S</span>
   <div class="title">Liquid Glass</div>
   <span class="ver" id="ver">v0.8.0</span>
 </header>
@@ -154,14 +167,25 @@
 <div id="context"></div>
 <div id="more"><div id="moreFolders"></div></div>
 </main>
-<div class="help"><span id="helpIcon"></span><span id="help"></span></div>
+<div class="help"><span id="helpIcon"></span><span id="help" role="status"></span></div>
 <footer>
-  <button class="btn" id="refresh" data-help="Re-reads the artwork behind the glass and redraws it now.">
-    <svg class="i" viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"/></svg>Refresh</button>
-  <label class="check" data-help="Show your changes on the artboard while you edit."><span class="switch"><input type="checkbox" id="preview" checked><i></i></span>Preview</label>
-  <span class="grow"></span>
-  <button class="btn" id="cancel">Cancel</button>
-  <button class="btn primary" id="ok">OK</button>
+  <div class="actions">
+    <button class="btn" id="refresh" data-help="Re-reads the artwork behind the glass and redraws it now.">
+      <svg class="i" viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"/></svg>Refresh</button>
+    <label class="check" data-help="Show your changes on the artboard while you edit."><span class="switch"><input type="checkbox" id="preview" checked><i></i></span>Preview</label>
+    <span class="grow"></span>
+    <button class="btn" id="cancel">Cancel</button>
+    <button class="btn primary" id="ok">OK</button>
+  </div>
+  <div class="credit">
+    <span>by CG Sudo</span>
+    <a href="https://github.com/CGSudo/liquid-glass-for-adobe" target="_blank" rel="noopener" aria-label="Liquid Glass on GitHub" title="GitHub">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21c-4.3 1.3-4.3-2.2-6-2.7M16 22v-3.4a3 3 0 0 0-.8-2.3c2.7-.3 5.5-1.3 5.5-6A4.7 4.7 0 0 0 19.4 7a4.4 4.4 0 0 0-.1-3.3s-1-.3-3.3 1.3a12 12 0 0 0-8 0C5.7 3.4 4.7 3.7 4.7 3.7A4.4 4.4 0 0 0 4.6 7a4.7 4.7 0 0 0-1.3 3.3c0 4.7 2.8 5.7 5.5 6a3 3 0 0 0-.8 2.3V22"/></svg>
+    </a>
+    <a href="https://www.linkedin.com/in/cgsudo/" target="_blank" rel="noopener" aria-label="CG Sudo on LinkedIn" title="LinkedIn">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 11v6m0-10v.2m4 3.8v6m0-4a2.5 2.5 0 0 1 5 0v4"/></svg>
+    </a>
+  </div>
 </footer>
 
 <script src="../../photoshop/looks.js"></script>
@@ -171,19 +195,12 @@
 "use strict";
 // Defaults, looks and icons are shared with Photoshop (photoshop/looks.js). Lengths are in points here.
 const { DEFAULTS, KEEP, LOOKS: BUILTIN, icon, pad, applyLook, lookOf, curved, toSlider, fromSlider } = window.SudoLooks;
-const HELP = { ...window.LiquidGlassHelp,
-  merge: { label: "Merge distance", text: "Sets how far apart shapes can be and still form a bridge, in points." },
-  "liquid-merge": { label: "Liquid merge", text: "Bridges nearby shapes. Turning it off keeps the saved distance.",
-    tip: "For shape optics, direct-select a child and use Object > Edit Liquid Glass." },
-  "source-override": { label: "Shape override", text: "Sets optics for the selected shape. Changes apply when you click OK." },
-  "source-frost": { label: "Frost", text: "Softens the backdrop seen through this shape. The amount is in points." },
-};
+const HELP = window.LiquidGlassHelp;
 const { disclosure, info, infoIcon, suggestedLook } = window.LiquidGlassPanel;
 const DEPTH = 3, SHADOW = 13, GRAIN = 16, GRAIN_SIZE = 17, DIM = 18, MERGE = 20, GLOW = 25, STROKE = 31;
 const BLENDS = ["Normal", "Screen", "Overlay", "Soft light", "Add", "Multiply"];
 const FORMATS = [["Super 8", 5.79], ["16 mm", 10.26], ["35 mm (36×24)", 36], ["Medium format 6×6", 56], ["Large format 4×5", 120]];
 const GRAIN_MM = 0.018;
-const LINKEDIN = "https://www.linkedin.com/in/cgsudo";
 
 // Slider rows hold the parameter index, compatibility label, range, step, help ID and icon.
 const QUICK = [
@@ -301,7 +318,7 @@ function row(label, ico, id, ...controls) {
   l.innerHTML = icon(ico);
   l.append(label);
   for (const c of controls) if (["INPUT", "SELECT"].includes(c.tagName)) c.setAttribute("aria-label", label);
-  r.append(l, ...controls, info(label, id, entry, help));
+  r.append(l, ...controls, info(label, id, entry, (button) => help(button, button.title)));
   return r;
 }
 
@@ -432,8 +449,17 @@ function build() {
     syncLiquid();
     queuePreview();
   });
-  const mark = Object.assign(document.createElement("span"), { className: "note", textContent: "A·Merge" });
-  const groupRow = Object.assign(row("Liquid merge", "merge", "liquid-merge", mark, merge), { id: "liquidMerge" });
+  const groupRow = Object.assign(row("Liquid merge", "merge", "liquid-merge", merge), { id: "liquidMerge" });
+  merge.insertAdjacentHTML("beforebegin", `<svg class="merge-motion" viewBox="0 0 18 18" aria-hidden="true">
+    <g class="merge-drop" style="--travel: 2.5px">
+      <path fill="#6ca8ff" d="M8 9c0 2.6-1.7 4-3.6 4C2.4 13 1 11.5 1 9.5 1 7.3 2.8 5 4.2 4 5.5 5 8 7.2 8 9Z"/>
+      <path fill="none" stroke="#eef2f8" stroke-linecap="round" d="M2.9 9.3c0-.8.5-1.6 1.1-2.1"/>
+    </g>
+    <g class="merge-drop" style="--travel: -2.5px">
+      <path fill="#6ca8ff" d="M17 9.5c0 2-1.4 3.5-3.4 3.5-1.9 0-3.6-1.4-3.6-4 0-1.8 2.5-4 3.8-5C15.2 5 17 7.3 17 9.5Z"/>
+      <path fill="none" stroke="#eef2f8" stroke-linecap="round" d="M13.5 7.2c-.6.5-1.1 1.3-1.1 2.1"/>
+    </g>
+  </svg>`);
   const override = toggle("shapeEnabled", "Shape override", (checked) => {
     shapeOverride[0] = +checked;
     syncLiquid();
@@ -638,7 +664,13 @@ function init(values, presetsJson, opts) {
 
 build();
 $("suggestion").addEventListener("click", () => useLook(suggestion));
-$("by").addEventListener("click", () => (host ? send("link:" + LINKEDIN) : window.open(LINKEDIN)));
+for (const link of document.querySelectorAll(".credit a")) {
+  link.addEventListener("click", (event) => {
+    if (!host) return;
+    event.preventDefault();
+    send("link:" + link.href);
+  });
+}
 $("reset").addEventListener("click", () => $("strip").children[0].click());
 $("prev").innerHTML = icon("left");
 $("next").innerHTML = icon("right");

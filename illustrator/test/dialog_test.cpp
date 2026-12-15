@@ -80,6 +80,43 @@ static bool LiquidLogicPasses()
 	return true;
 }
 
+static bool CropPlacementPasses()
+{
+	struct Rect { double left, top, right, bottom; };
+	struct Matrix { double a, b, c, d, tx, ty; };
+	const PixelBounds shape{ 31, 27, 64, 52 };
+	for (const double ptPerPixel : { 0.5, 1.0, 1.75 }) {
+		constexpr int w = 100, h = 80;
+		const Rect full{ -41, 118, -41 + w * ptPerPixel, 118 - h * ptPerPixel };
+		const Rect shapeArt{ full.left + shape.left * ptPerPixel, full.top - shape.top * ptPerPixel,
+			full.left + shape.right * ptPerPixel, full.top - shape.bottom * ptPerPixel };
+		for (const bool bottomOrigin : { false, true }) {
+			const Matrix base{ ptPerPixel, 0, 0, bottomOrigin ? ptPerPixel : -ptPerPixel,
+				full.left, bottomOrigin ? full.bottom : full.top };
+			for (const PixelBounds crop : { shape, PixelBounds{ 17, 13, 68, 72 },
+				PixelBounds{ 28, 27, 74, 65 }, PixelBounds{ 0, 0, w, h } }) {
+				const double width = (crop.right - crop.left) * ptPerPixel;
+				const double height = (crop.bottom - crop.top) * ptPerPixel;
+				const double top = bottomOrigin ? base.ty + height : base.ty;
+				const Rect placed{ base.tx, top, base.tx + width, top - height };
+				const Matrix result = PlaceRasterCrop(base, full, w, h, crop, placed);
+				const double left = result.tx;
+				const double placedTop = bottomOrigin ? result.ty + height : result.ty;
+				const Rect actual{ left + (shape.left - crop.left) * ptPerPixel,
+					placedTop - (shape.top - crop.top) * ptPerPixel,
+					left + (shape.right - crop.left) * ptPerPixel,
+					placedTop - (shape.bottom - crop.top) * ptPerPixel };
+				if (std::fabs(actual.left - shapeArt.left) > 1e-6 || std::fabs(actual.top - shapeArt.top) > 1e-6
+					|| std::fabs(actual.right - shapeArt.right) > 1e-6 || std::fabs(actual.bottom - shapeArt.bottom) > 1e-6) {
+					std::printf("Crop moved shape top from %.2f pt to %.2f pt\n", shapeArt.top, actual.top);
+					return false;
+				}
+			}
+		}
+	}
+	return true;
+}
+
 // Screenshot of the window once the page has drawn, to `out` (BMP).
 static void Shoot(const char* out)
 {
@@ -110,12 +147,16 @@ static void Shoot(const char* out)
 
 int main(int argc, char** argv)
 {
+	const bool placement = CropPlacementPasses();
+	puts(placement ? "AI crop placement: PASS" : "AI crop placement: FAIL");
+	if (!placement) return 1;
 	const bool renderLogic = RenderLogicPasses();
 	puts(renderLogic ? "AI notifier, margin and alpha crop: PASS" : "AI notifier, margin and alpha crop: FAIL");
 	if (!renderLogic) return 1;
 	const bool liquidLogic = LiquidLogicPasses();
 	puts(liquidLogic ? "AI merge defaults, override scale and RGB ownership: PASS" : "AI liquid render logic: FAIL");
 	if (!liquidLogic) return 1;
+	if (argc > 1 && std::strcmp(argv[1], "--render-only") == 0) return 0;
 	constexpr auto logger = glass_log::Config();
 	static_assert(logger.tag[0] == 'A' && logger.tag[1] == 'I' && logger.tag[2] == '\0');
 	SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -145,6 +186,13 @@ int main(int argc, char** argv)
 				const info = row.querySelector(".row-info");
 				const entry = info && HELP[info.dataset.setting];
 				if (!entry || !entry.text) throw new Error("Missing Illustrator row help");
+			}
+			const mergeHelp = $("liquidMerge").querySelector(".row-info");
+			mergeHelp.click();
+			if (!$("help").textContent.includes(HELP["liquid-merge"].tip)
+				|| !$("liquidMerge").querySelector(".merge-motion")
+				|| document.querySelectorAll(".credit a[aria-label]").length !== 2) {
+				throw new Error("Missing merge help, animation, or attribution");
 			}
 			document.querySelector('.card[data-name="Ice"]').click();
 			$("more").firstElementChild.click();

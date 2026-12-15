@@ -1,5 +1,5 @@
 # Builds and runs dialog_test.exe (needs VS C++ Build Tools and the WebView2 package; run build.ps1 first for build\panel.html).
-param([string]$WebView2 = "E:\AI\SDK\webview2\pkg", [string]$Shot = "$PSScriptRoot\panel.bmp")
+param([string]$WebView2 = "E:\AI\SDK\webview2\pkg", [string]$Shot = "$PSScriptRoot\panel.bmp", [switch]$RenderOnly)
 $ErrorActionPreference = "Stop"
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $vs = & $vswhere -latest -products * -property installationPath
@@ -17,7 +17,8 @@ $previousLogLevel = $env:LG_LOG_LEVEL
 try {
     $env:LG_LOG_DIR = $scratch.FullName
     $env:LG_LOG_LEVEL = 'debug'
-    $test = [Diagnostics.ProcessStartInfo]::new("$out\dialog_test.exe", '"' + $Shot + '"')
+    $arguments = if ($RenderOnly) { '--render-only' } else { '"' + $Shot + '"' }
+    $test = [Diagnostics.ProcessStartInfo]::new("$out\dialog_test.exe", $arguments)
     $test.UseShellExecute = $false
     $test.CreateNoWindow = $true
     $test.RedirectStandardOutput = $true

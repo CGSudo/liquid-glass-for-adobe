@@ -118,6 +118,18 @@ struct PixelBounds {
 	bool Empty() const { return right <= left || bottom <= top; }
 };
 
+// Rasterize produces an axis-aligned image. Match its crop's top-left in y-up art points
+// to the measured art bounds of the resized raster, regardless of the matrix's origin.
+template <class Matrix, class Rect>
+Matrix PlaceRasterCrop(Matrix matrix, const Rect& full, int w, int h, const PixelBounds& crop, const Rect& placed)
+{
+	const auto left = full.left + (full.right - full.left) * crop.left / w;
+	const auto top = full.top - (full.top - full.bottom) * crop.top / h;
+	matrix.tx += left - placed.left;
+	matrix.ty += top - placed.top;
+	return matrix;
+}
+
 inline PixelBounds AlphaBounds(const unsigned char* rgba, int w, int h)
 {
 	PixelBounds b{ w, h, 0, 0 };
