@@ -322,7 +322,7 @@ static void Install()
 // Unpacks the payload into a fresh temp folder: RCDATA 101, 102, … in this order (setup\build.ps1 uses the same list).
 static bool Extract()
 {
-	static const wchar_t* files[] = { L"setup.html", L"glass-worker.js", L"stage.js", L"looks.js", L"engine.js", L"glass_core.wasm", L"logo.png",
+	static const wchar_t* files[] = { L"setup.html", L"glass-worker.js", L"stage.js", L"looks.js", L"engine.js", L"glass_core.wasm", L"logo-mark.svg",
 		L"LiquidGlass-for-Adobe.ccx", L"LiquidGlass.aip", L"LiquidGlass.aex", L"LiquidGlassBrightness.aex", L"photoshop-index.js" };
 	const auto temp = Env(L"TEMP");
 	if (temp.empty()) return false;
@@ -360,7 +360,8 @@ static void OnMessage(const std::wstring& m)
 	} else if (m == L"close") PostMessageW(gWnd, WM_CLOSE, 0, 0);
 	else if (m.rfind(L"open:", 0) == 0) {
 		std::wstring url = m.substr(5); // only our own pages
-		if (url.rfind(L"https://github.com/CGSudo/", 0) == 0 || url.rfind(L"https://www.linkedin.com/in/cgsudo", 0) == 0)
+		if (url.rfind(L"https://github.com/CGSudo/", 0) == 0 || url.rfind(L"https://www.linkedin.com/in/cgsudo", 0) == 0 ||
+			url == L"https://cgsudo.github.io/liquid-glass-for-adobe/")
 			ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 	}
 }
@@ -468,14 +469,16 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
 		return 0;
 	}
 
-	WNDCLASSW wc{};
+	WNDCLASSEXW wc{ sizeof wc };
 	wc.lpfnWndProc = Proc;
 	wc.hInstance = inst;
 	wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
 	wc.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1));
+	wc.hIconSm = static_cast<HICON>(LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON,
+		GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED));
 	wc.hbrBackground = HBRUSH(GetStockObject(BLACK_BRUSH)); // black = fully see-through where the frame is extended
 	wc.lpszClassName = L"LiquidGlassForAdobeSetup";
-	RegisterClassW(&wc);
+	RegisterClassExW(&wc);
 	UINT dpi = GetDpiForSystem();
 	int cw = MulDiv(1040, dpi, 96), ch = MulDiv(740, dpi, 96);
 	RECT wa;
@@ -485,8 +488,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
 	gWnd = CreateWindowExW(0, wc.lpszClassName, (std::wstring(kName) + L" " LG_VERSION L" Setup").c_str(),
 		WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, wa.left + (wa.right - wa.left - cw) / 2,
 		wa.top + (wa.bottom - wa.top - ch) / 2, cw, ch, nullptr, nullptr, inst, nullptr);
-	// Windows 11 glass: dark title bar, acrylic backdrop behind the whole window (Windows 10 shows plain dark).
-	BOOL dark = TRUE;
+	// Windows 11 glass: light title bar and acrylic backdrop behind the client area.
+	BOOL dark = FALSE;
 	DwmSetWindowAttribute(gWnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof dark);
 	int backdrop = 3; // DWMSBT_TRANSIENTWINDOW (acrylic)
 	DwmSetWindowAttribute(gWnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &backdrop, sizeof backdrop);

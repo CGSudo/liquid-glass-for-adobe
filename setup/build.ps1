@@ -19,20 +19,12 @@ if ($LASTEXITCODE) { throw "After Effects build failed" }
 
 $obj = Join-Path $here "obj"
 New-Item -ItemType Directory -Force $obj | Out-Null
-# Icon: the logo PNG inside an .ico container (Windows reads PNG icons).
-$png = [IO.File]::ReadAllBytes((Join-Path $root "photoshop\logo.png"))
-$ico = New-Object IO.MemoryStream
-$bw = New-Object IO.BinaryWriter $ico
-$bw.Write([uint16]0); $bw.Write([uint16]1); $bw.Write([uint16]1)
-$bw.Write([byte]0); $bw.Write([byte]0); $bw.Write([byte]0); $bw.Write([byte]0) # 0 = 256 or the PNG's own size
-$bw.Write([uint16]1); $bw.Write([uint16]32); $bw.Write([uint32]$png.Length); $bw.Write([uint32]22); $bw.Write($png)
-[IO.File]::WriteAllBytes((Join-Path $obj "icon.ico"), $ico.ToArray())
 
 # Payload: RCDATA 101, 102, … in the order of the file list in setup.cpp's Extract().
 $files = "setup\setup.html", "setup\glass-worker.js", "setup\stage.js", "photoshop\looks.js", "photoshop\engine.js", "photoshop\glass_core.wasm",
-    "photoshop\logo.png", "dist\LiquidGlass-for-Adobe.ccx", "dist\LiquidGlass.aip",
+    ".ai\brand\logo-mark.svg", "dist\LiquidGlass-for-Adobe.ccx", "dist\LiquidGlass.aip",
     "aftereffects\build\LiquidGlass.aex", "aftereffects\build\LiquidGlassBrightness.aex", "photoshop\index.js"
-$rc = "1 ICON `"$((Join-Path $obj 'icon.ico') -replace '\\', '\\')`"`n"
+$rc = "1 ICON `"$((Join-Path $here 'icon.ico') -replace '\\', '\\')`"`n"
 $id = 101
 foreach ($f in $files) { $rc += "$id RCDATA `"$((Join-Path $root $f) -replace '\\', '\\')`"`n"; $id++ }
 $rc += @"
