@@ -13,6 +13,8 @@ Liquid Glass for Adobe 0.8.0 ships **Liquid Glass** and **Liquid Glass Brightnes
 
 **Per-layer overrides.** In Effect Controls, expand the member's **Override** group and turn on **Override** to set its Bulge, Lens, Frost, Tint colour and Tint amount. Members with overrides off use the group settings. All members still form one liquid body, with settings blending smoothly where shapes merge.
 
+**3D layers:** members can be 3D layers under a camera. Liquid layers receive them already projected, so the glass follows the perspective with no extra switch (tested).
+
 **Apple glass:** Edge glare, Glare focus, Glare size, Fresnel, Sharp rim and Dome (shared with Photoshop and Illustrator, all off by default). Looks **Apple Clear**, **Apple Frost** (frosted middle, crystal rim) and **Apple Dome** (lens/bubble) set them.
 
 **Liquid motion:** tick **Liquid motion › Liquid** and the glass moves like water when its shape moves: it stretches along the motion, sloshes toward where the liquid lags behind, and ripples while it settles. It is faked, not simulated: each frame looks back one second at where the shape was (16 samples) and runs a damped spring over that window, so frames still render in any order and in parallel (checked: identical with Multi-Frame Rendering on and off).

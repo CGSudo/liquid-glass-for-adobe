@@ -66,6 +66,18 @@
 		for (var key in look) { try { fx.property(key).setValue(look[key]); } catch (e) { log += c.name + ": no control " + key + "; "; } }
 		return a;
 	}
+	// Per-layer Override for Liquid layers slot k (0 = Shape from layer): its own Bulge, Lens, Frost, Tint while still merged.
+	// Override controls repeat their names per slot, so they are reached by match name (param ids 126 + 8k onward).
+	function override(glassLayer, k, v) {
+		var fx = glassLayer.property("ADBE Effect Parade").property(1), base = 126 + 8 * k;
+		function p(off) { var s = "000" + (base + off); return fx.property("CGSudo Liquid Glass-" + s.substr(s.length - 4)); }
+		p(0).setValue(1);
+		if (v.bulge !== undefined) p(1).setValue(v.bulge);
+		if (v.lens !== undefined) p(2).setValue(v.lens);
+		if (v.frost !== undefined) p(3).setValue(v.frost);
+		if (v.tint) p(4).setValue(v.tint);
+		if (v.tintAmount !== undefined) p(5).setValue(v.tintAmount);
+	}
 	function ease(prop) { for (var i = 1; i <= prop.numKeys; i++) { var e = new KeyframeEase(0, i === 1 ? 33 : 80); try { prop.setTemporalEaseAtKey(i, [e], [e]); } catch (x) { prop.setTemporalEaseAtKey(i, [e, e], [e, e]); } } }
 	function move(layer, keys) { var p = layer.property("Position"); for (var i = 0; i < keys.length; i++) p.setValueAtTime(keys[i][0], keys[i][1]); ease(p); }
 	function curve(pts) { var n = pts.length, v = [], i = [], o = []; for (var k = 0; k < n; k++) { v.push(pts[k][0]); i.push(pts[k][1] || [0, 0]); o.push(pts[k][2] || [0, 0]); } return { v: v, i: i, o: o }; }
@@ -144,9 +156,19 @@
 			tri.property("Highlights").setValue([0.98, 0.98, 0.9]); tri.property("Midtones").setValue([0.32, 0.62, 0.22]); tri.property("Shadows").setValue([0.04, 0.16, 0.06]);
 			var m = f.property("ADBE Mask Parade").addProperty("ADBE Mask Atom"), sh = new Shape();
 			sh.vertices = [[0, 760], [1080, 700], [1080, 1350], [0, 1350]]; sh.closed = true; m.property("ADBE Mask Shape").setValue(sh); m.property("ADBE Mask Feather").setValue([120, 120]);
-			var b = art(c, "bubble", 760, 760, -1, [540, 700]);
-			move(b, [[0, [540, 720]], [3, [560, 680]], [6, [540, 710]]]);
-			group(c, [b], with_(DOME, { "Dome": 1, "Lens": 150, "Edge width": 60, "Dispersion": 25, "Iridescence": 0.32, "Iridescence size": 30, "Fresnel": 0.7, "Edge glare": 1, "Glare focus": 0.7 }));
+			var b = art(c, "bubble", 700, 700, -1, [540, 860]);
+			move(b, [[0, [540, 880]], [3, [560, 840]], [6, [540, 870]]]);
+			group(c, [b], with_(DOME, { "Dome": 0.8, "Lens": 60, "Edge width": 60, "Dispersion": 25, "Iridescence": 0.32, "Iridescence size": 30, "Fresnel": 0.3, "Sheen": 0, "Brightness": 0, "Frost": 0, "Edge glare": 1, "Glare focus": 0.7 }));
+		},
+		// Overrides: a big clear bubble and a small, rounder, tinted one in ONE merged body (Override on Layer 2).
+		"Bubble Pair": function () {
+			var c = comp("Bubble Pair", 1920, 1080);
+			four(c, "field", [[[200, 120], [0.55, 0.78, 1]], [[1750, 150], [0.96, 0.7, 0.86]], [[200, 980], [0.98, 0.86, 0.6]], [[1750, 1000], [0.5, 0.48, 0.98]]]);
+			stroke(c, "light", curve([[[-100, 760], [0, 0], [800, -420]], [[2050, 260]]]), 90, [1, 1, 1], 40);
+			var big = art(c, "big bubble", 520, 520, -1, [820, 540]), small = art(c, "small bubble", 240, 240, -1, [1240, 470]);
+			move(small, [[0, [1400, 420]], [3, [1150, 500]], [6, [1380, 600]]]);
+			var g = group(c, [big, small], with_(CLEAR, { "Merge": 110, "Edge width": 50, "Liquid": 1 }));
+			override(g, 1, { bulge: 1, lens: 150, frost: 0, tint: [0.4, 0.8, 1], tintAmount: 0.3 });
 		},
 		// Ref 8: an original glass mark on black, lit from behind in orange and blue: it glows with nothing behind it.
 		"Glass Mark": function () {

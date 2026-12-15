@@ -19,7 +19,7 @@ foreach ($c in $comps) {
   if ($code -ne 0 -or -not $tif) { $fails += "$c (exit $code)"; continue }
   & $ff -v error -y -i $tif.FullName -vf 'scale=-1:540,format=rgb24' "$Out\$safe.png"; $pngs += "$Out\$safe.png"
 }
-if ($pngs.Count) { $in = $pngs | ForEach-Object { '-i'; $_ }; & $ff -v error -y @in -filter_complex ("hstack=inputs={0}" -f $pngs.Count) "$Out\sheet.png" 2>$null; if ($pngs.Count -eq 1) { Copy-Item $pngs[0] "$Out\sheet.png" -Force } }
+if ($pngs.Count -gt 1) { $in = $pngs | ForEach-Object { '-i'; $_ }; & $ff -v error -y @in -filter_complex ("hstack=inputs={0}" -f $pngs.Count) "$Out\sheet.png" 2>$null } elseif ($pngs.Count -eq 1) { Copy-Item $pngs[0] "$Out\sheet.png" -Force }
 $rec = @{ when = (Get-Date).ToString('s'); test = 'showcase'; pass = ($built -and -not $fails -and $log -notmatch 'ERROR'); details = "$log | fails: $($fails -join ', ')" } | ConvertTo-Json -Compress
 Add-Content -Path 'E:\AI\lgtest-temp\runs.jsonl' -Value $rec -Encoding UTF8
 "rendered $($pngs.Count) comps; fails: $($fails -join ', ')"

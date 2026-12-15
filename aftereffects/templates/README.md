@@ -1,5 +1,11 @@
 # Liquid Glass templates for After Effects
 
+## Showcase (11 looks)
+
+![Showcase comps](LiquidGlass-Showcase.png)
+
+`LiquidGlass-Showcase.jsx` builds eleven comps: Green Discs, Glass Widget, Music Player, Liquid Merge, Bubble Pair (per-layer Override), Glass Bubble, Glass Mark, Fluted Glass, Glass Slabs 3D, Glass Ribbons and Launch Mark. `LiquidGlass-Showcase.aep` holds the same comps (After Effects 2027 or later). The step-by-step recipes are in `docs/templates/tutorials/showcase.md`. The marks use an original letter, not a brand logo.
+
 ## Keynote
 
 ![Keynote template, frame 100](LiquidGlass-Keynote.jpg)
