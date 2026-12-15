@@ -73,7 +73,7 @@ function generate() {
   ];
   for (const [param, label] of params) {
     const composite = /^P_(?:TYPE|CENTER|WIDTH|HEIGHT|RADIUS|ROTATION)2$/.test(param) ? "second-shape-shape-center-width-height-radius-rotation"
-      : /^P_SLOT[2-8]$/.test(param) ? "additional-shape-layers-layer-2-8"
+      : /^P_SLOT[2-8]$/.test(param) || param === "P_LAYER_COUNT" ? "additional-shape-layers-layer-2-8"
       : /^P_OV[1-8]_/.test(param) ? "layer-overrides-layer-1-8" : null;
     const id = composite || aliases[param] || slug(label);
     const row = rows.get(id);

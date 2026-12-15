@@ -212,21 +212,26 @@ int main()
 	CHECK(!context.has(studio::Layers) && !context.has(studio::Overrides));
 	context.slots |= 1u << 6;
 	context.text = context.motion = context.projection = true;
-	CHECK(studio::kWidth == 380 && studio::kHeight == 300);
+	CHECK(studio::kWidth == 380 && studio::kHeight == 344);
 	CHECK(studio::SettingHelp(-1).description == nullptr);
 	CHECK(std::strcmp(studio::SettingHelp(P_LENS).name, "Lens bend") == 0);
 	CHECK(kRows[IndexOf(P_SHAPE_LAYER) - 1].kind == K_LAYER);
+	CHECK(VisibleLayers(1, 0) == 1 && VisibleLayers(1, 1u << 6) == 7 && LayerLimit(1) == kSlots);
+	CHECK(VisibleLayers(2, 1u << 6) == 1 && LayerLimit(2) == 1);
+	CHECK(VisibleLayers(3, 0) == 2 && LayerLimit(3) == 2 && LayerLimit(9) == kSlots);
+	CHECK(IndexOf(P_LAYER_COUNT) == kRowCount);
 	for (float width : { 240.f, 280.f, 380.f, 800.f }) {
 		const auto status = studio::StatusBox(width);
-		CHECK(status.y + status.h == studio::kHeight);
+		CHECK(status.y + status.h == studio::LinkBox(0).y);
+		CHECK(studio::LinkBox(0).y + studio::LinkBox(0).h == studio::kHeight);
 		std::vector<studio::Box> boxes;
 		const auto checkBox = [&](studio::Box b) {
 			CHECK(b.x >= 0 && b.x + b.w <= width && b.y >= 0 && b.y + b.h <= status.y);
 			for (const auto& other : boxes) CHECK(!Overlap(b, other));
 			boxes.push_back(b);
 		};
-		const auto hit = [&](studio::Box b, int page, const studio::Context& c) {
-			return studio::HitTest(b.x + b.w / 2, b.y + b.h / 2, width, page, c);
+		const auto hit = [&](studio::Box b, int page, const studio::Context& c, int count = 0) {
+			return studio::HitTest(b.x + b.w / 2, b.y + b.h / 2, width, page, c, count);
 		};
 		checkBox(studio::Hero());
 		const auto help = studio::HelpBox(width), suggest = studio::SuggestionBox(width), more = studio::MoreBox(width);
@@ -244,18 +249,33 @@ int main()
 		for (int dir : { -1, 1 }) {
 			const auto arrow = studio::Arrow(dir, width);
 			checkBox(arrow);
-			CHECK((hit(arrow, 1, empty) == studio::Hit{ studio::Page, dir }));
+			CHECK((hit(arrow, 1, empty) == studio::Hit{ studio::Page, 1 + dir }));
 			CHECK(hit(arrow, dir == -1 ? 0 : studio::kLastPage, empty).type == studio::None);
+			checkBox(studio::CountBox(dir));
+		}
+		CHECK((hit(studio::CountBox(1), 0, empty, 1) == studio::Hit{studio::LayerCount, 1}));
+		CHECK(hit(studio::CountBox(-1), 0, empty, 1).type == studio::None);
+		CHECK((hit(studio::CountBox(-1), 0, empty, 2) == studio::Hit{studio::LayerCount, -1}));
+		CHECK(hit(studio::CountBox(1), 0, empty, kSlots).type == studio::None);
+		for (int i = 0; i < 2; i++) CHECK((hit(studio::LinkBox(i), 0, empty) == studio::Hit{studio::Link, i}));
+		for (int page = 0; page <= studio::kLastPage; page++) {
+			checkBox(studio::PageDot(page, width));
+			CHECK((hit(studio::PageDot(page, width), 0, empty) == studio::Hit{studio::Page, page}));
 		}
 		int seen[kLookCount] = {};
-		for (int i = 0; i < studio::kVisibleLooks; i++) {
-			const auto box = studio::LookBox(i, width);
-			checkBox(box);
-			for (int page = 0; page <= studio::kLastPage; page++) {
-				const auto look = hit(box, page, empty);
+		int page = 0;
+		for (int i = 0; i < studio::kVisibleLooks; i++) checkBox(studio::LookBox(i, width));
+		for (int next = 0; next <= studio::kLastPage; next++) {
+			CHECK(page == next);
+			for (int i = 0; i < studio::kVisibleLooks; i++) {
+				const auto look = hit(studio::LookBox(i, width), page, empty);
 				CHECK(look.type == studio::LookCard && look.index >= 0 && look.index < kLookCount);
 				if (look.type == studio::LookCard) seen[look.index]++;
 			}
+			const auto forward = hit(studio::Arrow(1, width), page, empty);
+			if (next < studio::kLastPage) CHECK(forward.type == studio::Page && forward.index == page + 1);
+			else CHECK(forward.type == studio::None);
+			if (forward.type == studio::Page) page = forward.index;
 		}
 		for (int count : seen) CHECK(count == 1);
 		for (int i = 0; i < 4; i++) {
@@ -353,7 +373,7 @@ int main()
 	CHECK(cached.Ensure(modified, false, false) && cached.pixels != original);
 	const auto frosted = cached.pixels;
 	CHECK(cached.Ensure(modified, true, false) && cached.pixels != frosted);
-	puts("Studio 380x300 layout, help, context, and cached preview passed");
+	puts("Studio layout, all 12 looks, layer count, links, help and cached preview passed");
 
 	// Every engine value is driven by exactly one row.
 	CHECK(lg_param_count() == kCoreCount);
@@ -388,7 +408,7 @@ int main()
 	CHECK(kRows[IndexOf(P_LIQUID_LETTERS) - 1].dflt == 0);
 #ifdef LG_BRIGHTNESS
 	CHECK(IndexOf(P_T_LUMA) == IndexOf(P_E_ANIM) + 1);
-	CHECK(IndexOf(P_E_LUMA) == kRowCount);
+	CHECK(IndexOf(P_E_LUMA) + 1 == IndexOf(P_T_LIQUID));
 #else
 	CHECK(IndexOf(P_THRESHOLD) == -1 && IndexOf(P_MASK_SOFTNESS) == -1 && IndexOf(P_INVERT) == -1);
 #endif

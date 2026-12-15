@@ -3,15 +3,17 @@
 Liquid Glass for Adobe 0.8.0 ships **Liquid Glass** and **Liquid Glass Brightness** for After Effects 2026 on Windows. The owner tested the main effect in After Effects on Windows. Premiere Pro support is coming and is not released. Both effects share the Rust engine and Glass Studio controls.
 
 ## Using it
-**After Effects, directly on a layer:** apply Liquid Glass to a shape, text, footage, image, solid or pre-comp layer. On the next idle moment the plug-in moves the glass to a full-frame adjustment layer named **<layer> glass** right above it, and sets your layer to 0% opacity: it stays in place as the outline ("Shape from layer"), and you still select, move and edit it as before. Its colour is ignored. Opacity animation moves to the glass layer, so fades still work. This replaced the 0.8.0 hidden backdrop layer, whose extra render of everything below cost about 8 times the render time in stacked scenes (keynote template: 554 → 95 CPU-seconds, +4.5 GB → +40 MB). Projects that already have a **Liquid Glass backdrop** layer keep rendering through it. Liquid Glass Brightness still uses the backdrop layer. Cameras, lights, nulls and sources without video pass through.
+**After Effects, directly on a layer:** apply Liquid Glass to a shape, text, footage, image, solid or pre-comp. On idle, the effect moves to a full-frame **Liquid Glass** adjustment layer above the source and selects the source in **Layer 1**. The source stays editable at 0% opacity, and its opacity animation moves to the adjustment layer. Applying the effect to another layer can fill a free picker on the existing adjustment layer. Projects with a **Liquid Glass backdrop** helper and Liquid Glass Brightness retain the helper route. Cameras, lights, nulls and sources without video pass through.
 
 **Text:** **Lens > Liquid letters** defaults off, so letters retain their separate outlines. Enable it to let **Merge** fuse nearby letters. The checkbox has no effect on other layer types: shapes and raster layers retain merging. It is hidden in the native parameter list for non-text glass layers; Glass Studio may still show it.
 
 **Liquid Glass Brightness (After Effects only):** apply it directly to a raster layer or pre-comp. Its mask is Rec.709 luma (`0.2126 R + 0.7152 G + 0.0722 B`) multiplied by input alpha. **Brightness shape > Threshold**, **Softness** and **Invert** control the luma coverage before alpha multiplication. Threshold 0.5 and Softness 1 preserve luma directly; Softness 0 makes a hard threshold. Invert reverses the coverage but keeps transparent pixels transparent. Channels are normalized for 8-, 16- and 32-bit input, and HDR luma is clamped to 0–1. Backdrop, looks, tint and Glass Studio are shared with the main effect.
 
-**Liquid layers (one glass for many shapes):** the glass layer has **Shape from layer** plus **Layer 2…8** (Liquid layers group). Every layer set there becomes part of one liquid body: shapes closer than **Merge** px fuse with smooth bridges and split apart again like drops, in one render. Drop Liquid Glass on a layer and it joins the Liquid Glass group already in the comp (next free slot); only the first drop creates the group layer. For glass that should overlap rather than merge (layered discs), use a second group layer. Each member layer sits at 0% opacity and keeps its own Liquid motion.
+**Pick layers:** put the Liquid Glass adjustment layer above its sources. In **Effect Controls**, use **Layer 1** under **Layers / Glass shape**. In Glass Studio, click **+ Add layer** to show another picker under **More layers**. The eight pickers feed one glass effect. **Remove** pauses the last picker and retains its selection and settings for when you add it back. Set the source layers to 0% opacity if you want only the glass visible. **Merge** controls the distance at which their outlines fuse. With every picker empty, the effect uses the built-in shape.
 
-**Per-layer overrides.** In Effect Controls, expand the member's **Override** group and turn on **Override** to set its Bulge, Lens, Frost, Tint colour and Tint amount. Members with overrides off use the group settings. All members still form one liquid body, with settings blending smoothly where shapes merge.
+**Per-layer overrides.** Tick the checkbox beside a picker to open its Bulge, Lens, Frost, Tint colour and Tint amount controls. With the checkbox off, the source uses the shared glass settings. The settings blend where shapes merge.
+
+**Glass Studio:** use the arrows or the three dots to browse all 12 looks. The fused-drops mark by the layer controls is static.
 
 **3D layers:** members can be 3D layers under a camera. Liquid layers receive them already projected, so the glass follows the perspective with no extra switch (tested).
 
@@ -95,6 +97,29 @@ Saved parameter IDs and the 42-value core Params layout are unchanged. Liquid le
 ## Logs and crash reports
 
 See the [package diagnostics guide](../README.md#logs-and-crash-reports) for After Effects log levels, crash files, and symbol matching.
+
+### Suite compatibility and issue #1
+
+The shipped 0.8.0 `SequenceSetup` queried `AEGP_CompSuite13` before it could queue the idle conversion. The SDK marks that suite revision as frozen in AE 26.3. That is the likeliest source of the immediate “not able to acquire AEFX suite” (13)(25::16) on AE 26.0.0. The release also requested CompSuite13 in the Studio and the idle path. The reporter's log did not identify the suite. [Issue #1](https://github.com/CGSudo/liquid-glass-for-adobe/issues/1)
+
+The installed SDK headers label the host versions below as frozen versions. The suite loader logs the requested name, suite version and host error code.
+
+| Suite revision | SDK header and AE version | Use and fallback |
+| --- | --- | --- |
+| AEGP Comp 1 / 6 | `AE_GeneralPlugOld.h`, 5.0 / 8.0 | Comp/item lookup / helper creation. Skip the unavailable route. |
+| AEGP Layer 6 | `AE_GeneralPlugOld.h`, 9.0 | Layer identity, transforms and UTF-16 names. Native SmartFX input and pickers remain available. |
+| AEGP Item 6 / Project 5 | `AE_GeneralPlugOld.h`, 7.0 / 10.0 | Locate comp and source data. Skip automatic conversion or incompatible legacy backdrop mapping. |
+| AEGP Effect 1 / Stream 1 | `AE_GeneralPlugOld.h`, 5.5 / 5.0 | Inspect the effect and layer assignments. Keep the native controls and skip unsupported metadata. |
+| AEGP Dynamic Stream 2 / 4 | `AE_GeneralPlugOld.h`, 6.5 / `AE_GeneralPlug.h`, 9.0 | Hide rows without adding an Undo step / detect separated-position animation. Use native controls and ordinary animation detection if unavailable. |
+| AEGP Register 5 / Utility 4 | `AE_GeneralPlug.h`, 10.0 / `AE_GeneralPlugOld.h`, 7.0 | Idle hook and conversion script. The native effect can run without automatic conversion. |
+| AEGP Collection 2 / Memory 1 / PF Interface 1 | `AE_GeneralPlug.h`, 6.5 / 5.0 / 5.0 | Preserve selection, read handles and identify the effect layer. Skip the operation that needs the missing data. |
+| AEGP Camera 1 / World 1 | `AE_GeneralPlugOld.h`, 5.0 / 6.0 | Default camera and legacy backdrop pixels. Pass the source through if the backdrop is unavailable. |
+| AEGP Layer Render Options 1 / Render 4 | `AE_GeneralPlugOld.h`, 13.0 / 13.0 | Render the legacy backdrop upstream of the effect. Pass the source through when the helper cannot render. |
+| PF Color Param 1 | `AE_EffectSuites.h`, 7.0 | Use native 8-bit colour values if float lookup is unavailable. |
+| PF Custom UI 1 / App 4 / Param Utils 1 | `AE_EffectSuitesOld.h`, 10.0 / 10.0 / 10.0 (64-bit) | Studio, redraw and cosmetic parameter updates. Use the native Look popup or the host's UI refresh. |
+| DRAWBOT Draw, Supplier, Surface, Path 1 | `adobesdk/DrawbotSuite.h`, host release unspecified | Draw Studio. The native Look popup is available if the startup probe fails. |
+| PF World 2 | `AE_EffectCBSuites.h`, 7.0 | Required to read AE world pixel format safely. |
+| PF Pixel Format 1 / Background Frame 1 / Utility 4 | `PrSDKAESupport.h`, Premiere integration, host releases unspecified | Pixel format is required for Premiere rendering. Background and checkout preferences are optional. |
 
 ## Tests
 - `npm test` includes `aftereffects/params.test.js`: same defaults, looks, labels and ranges as the Photoshop panel.

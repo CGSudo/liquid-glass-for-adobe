@@ -2,56 +2,38 @@
 #pragma once
 #include "GlassPremiere.h"
 
-inline bool PremiereHasSuite(PF_InData* in, const char* name, int version)
+inline bool StudioHasSuite(PF_InData* in, const char* name, int version)
 {
-	const void* suite = nullptr;
-	if (!in->pica_basicP || in->pica_basicP->AcquireSuite(name, version, &suite)) return false;
-	in->pica_basicP->ReleaseSuite(name, version);
-	return suite != nullptr;
+	return bool(GlassSuite<void>(in, name, version));
 }
 
-inline bool PremiereStudioAvailable(PF_InData* in)
+inline bool StudioAvailable(PF_InData* in)
 {
-	return PremiereHasSuite(in, kPFEffectCustomUISuite, kPFEffectCustomUISuiteVersion1) &&
-		PremiereHasSuite(in, kPFAppSuite, kPFAppSuiteVersion4) &&
-		PremiereHasSuite(in, kDRAWBOT_DrawSuite, kDRAWBOT_DrawSuite_VersionCurrent) &&
-		PremiereHasSuite(in, kDRAWBOT_SupplierSuite, kDRAWBOT_SupplierSuite_VersionCurrent) &&
-		PremiereHasSuite(in, kDRAWBOT_SurfaceSuite, kDRAWBOT_SurfaceSuite_VersionCurrent) &&
-		PremiereHasSuite(in, kDRAWBOT_PathSuite, kDRAWBOT_PathSuite_VersionCurrent);
+	return StudioHasSuite(in, kPFEffectCustomUISuite, kPFEffectCustomUISuiteVersion1) &&
+		StudioHasSuite(in, kDRAWBOT_DrawSuite, kDRAWBOT_DrawSuite_Version1) &&
+		StudioHasSuite(in, kDRAWBOT_SupplierSuite, kDRAWBOT_SupplierSuite_Version1) &&
+		StudioHasSuite(in, kDRAWBOT_SurfaceSuite, kDRAWBOT_SurfaceSuite_Version1) &&
+		StudioHasSuite(in, kDRAWBOT_PathSuite, kDRAWBOT_PathSuite_Version1);
 }
 
-inline void PremiereSetup(PF_InData* in, PF_OutData* out)
+inline void PremiereSetup(PF_InData* in)
 {
-	if (!PremiereStudioAvailable(in)) out->out_flags &= ~PF_OutFlag_CUSTOM_UI;
-	const PF_UtilitySuite4* util = nullptr;
-	if (!in->pica_basicP->AcquireSuite(kPFUtilitySuite, kPFUtilitySuiteVersion4, (const void**)&util)) {
-		if (util) util->EffectWantsCheckedOutFramesToMatchRenderPixelFormat(in->effect_ref);
-		in->pica_basicP->ReleaseSuite(kPFUtilitySuite, kPFUtilitySuiteVersion4);
-	}
-	const PF_BackgroundFrameSuite1* bg = nullptr;
-	if (!in->pica_basicP->AcquireSuite(kPFBackgroundFrameSuite, kPFBackgroundFrameSuiteVersion1, (const void**)&bg)) {
-		if (bg) {
-			bg->AddSupportedBackgroundTransferMode(in->effect_ref, PF_Xfer_IN_FRONT, PrPixelFormat_BGRA_4444_8u);
-			bg->AddSupportedBackgroundTransferMode(in->effect_ref, PF_Xfer_IN_FRONT, PrPixelFormat_BGRA_4444_32f);
-		}
-		in->pica_basicP->ReleaseSuite(kPFBackgroundFrameSuite, kPFBackgroundFrameSuiteVersion1);
+	GlassSuite<PF_UtilitySuite4> util(in, kPFUtilitySuite, kPFUtilitySuiteVersion4);
+	if (util) util->EffectWantsCheckedOutFramesToMatchRenderPixelFormat(in->effect_ref);
+	GlassSuite<PF_BackgroundFrameSuite1> bg(in, kPFBackgroundFrameSuite, kPFBackgroundFrameSuiteVersion1);
+	if (bg) {
+		bg->AddSupportedBackgroundTransferMode(in->effect_ref, PF_Xfer_IN_FRONT, PrPixelFormat_BGRA_4444_8u);
+		bg->AddSupportedBackgroundTransferMode(in->effect_ref, PF_Xfer_IN_FRONT, PrPixelFormat_BGRA_4444_32f);
 	}
 }
 
 struct PremiereBackground {
-	PF_InData* in;
-	const PF_BackgroundFrameSuite1* suite = nullptr;
+	GlassSuite<PF_BackgroundFrameSuite1> suite;
 	PF_EffectWorld* frame = nullptr;
-	bool acquired = false;
-	explicit PremiereBackground(PF_InData* input) : in(input)
+	explicit PremiereBackground(PF_InData* in) : suite(in, kPFBackgroundFrameSuite, kPFBackgroundFrameSuiteVersion1)
 	{
-		acquired = !in->pica_basicP->AcquireSuite(kPFBackgroundFrameSuite, kPFBackgroundFrameSuiteVersion1, (const void**)&suite);
 		PF_TransferMode mode = PF_Xfer_IN_FRONT;
 		// shortcut: background delivery depends on Premiere's render pipeline; verify_pr.ps1 gates the direct-clip workflow.
-		if (!acquired || !suite || suite->GetBackgroundFrame(in->effect_ref, &frame, &mode) || mode != PF_Xfer_IN_FRONT) frame = nullptr;
-	}
-	~PremiereBackground()
-	{
-		if (acquired) in->pica_basicP->ReleaseSuite(kPFBackgroundFrameSuite, kPFBackgroundFrameSuiteVersion1);
+		if (!suite || suite->GetBackgroundFrame(in->effect_ref, &frame, &mode) || mode != PF_Xfer_IN_FRONT) frame = nullptr;
 	}
 };

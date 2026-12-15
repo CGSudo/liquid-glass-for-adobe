@@ -141,6 +141,7 @@ inline HelpEntry SettingHelp(int paramId)
 	case P_OV8_FROST: return { "Frost", "Advanced", "Separate glass settings for one layer. Enable a slot to give its shape its own bulge, bend, frost or tint.", "Try frosting one shape.", false };
 	case P_OV8_TINT: return { "Tint colour", "Advanced", "Separate glass settings for one layer. Enable a slot to give its shape its own bulge, bend, frost or tint.", "Try frosting one shape.", false };
 	case P_OV8_TINT_AMT: return { "Tint amount", "Advanced", "Separate glass settings for one layer. Enable a slot to give its shape its own bulge, bend, frost or tint.", "Try frosting one shape.", false };
+	case P_LAYER_COUNT: return { "Layers", "Shape", "Extra layer slots for glass outlines. Fill more slots to add more pieces to the same glass group.", "Use for multi-part designs.", false };
 	default: return {};
 	}
 }
