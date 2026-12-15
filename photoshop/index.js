@@ -18,6 +18,7 @@ document.addEventListener("uxpcommand", (e) => {
 setInterval(log.flush, 2000);
 
 const { app, core, action, imaging, constants } = require("photoshop");
+const { entrypoints, shell } = require("uxp");
 const { loadEngine } = require("./engine.js");
 const { pathStream } = require("./paths.js");
 const { OVERRIDE_PARAMS, renderLiquid } = require("./liquid.js");
@@ -806,11 +807,38 @@ const OVERRIDE_FIELDS = [
   ["bulge", 1, 1, 0.01], ["lens", 2, 200, 1], ["frost", 3, 200, 1],
   ["tint-colour", 4], ["tint-amount", 7, 1, 0.01],
 ];
+const MERGE_FRAMES = [
+  "M6 2C5 4 2 6 2 9a4 4 0 0 0 8 0c0-3-3-5-4-7ZM20 2c-1 2-4 4-4 7a4 4 0 0 0 8 0c0-3-3-5-4-7Z",
+  "M8 2C7 4 4 6 4 9a4 4 0 0 0 8 0c0-3-3-5-4-7ZM18 2c-1 2-4 4-4 7a4 4 0 0 0 8 0c0-3-3-5-4-7Z",
+  "M8 2C7 4 4 6 4 9a4 4 0 0 0 7 2.6c1-1.2 3-1.2 4 0A4 4 0 0 0 22 9c0-3-3-5-4-7-1 2-3 3.5-4 5.5a1.13 1.13 0 0 1-2 0C11 5.5 9 4 8 2Z",
+];
+const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+let panelVisible = false, mergeTimer = null;
+
+function updateMergeMotion() {
+  const animate = panelVisible && !reducedMotion?.matches &&
+    $("panelBody").style.display !== "none" && $("liquidGroup").style.display !== "none";
+  if (animate === (mergeTimer !== null)) return;
+  const path = $("mergeIcon").querySelector("path");
+  if (!animate) {
+    clearInterval(mergeTimer);
+    mergeTimer = null;
+    path.setAttribute("d", MERGE_FRAMES[0]);
+    return;
+  }
+  // UXP can repaint SVG attributes without relying on CSS keyframes.
+  let step = 0;
+  mergeTimer = setInterval(() => {
+    step = (step + 1) % 4;
+    path.setAttribute("d", MERGE_FRAMES[Math.min(step, 4 - step)]);
+  }, 750);
+}
 
 function updateLiquidControls(doc, g, count) {
   const settings = g && readSettings(g);
   const merge = settings && mergeEnabled(g, settings);
   $("liquidGroup").style.display = g && count > 1 ? "" : "none";
+  updateMergeMotion();
   $("liquidMerge").checked = !!merge;
   $("p20").parentNode.style.display = merge ? "" : "none";
   const source = selectedSource(doc, g);
@@ -854,10 +882,17 @@ function buildLiquidControls() {
   };
   const group = document.createElement("div");
   group.id = "liquidGroup";
-  group.appendChild(checkbox("liquidMerge", "liquid-merge", (checked) => {
+  const merge = checkbox("liquidMerge", "liquid-merge", (checked) => {
     $("p20").parentNode.style.display = checked ? "" : "none";
     editLiquid((settings) => { settings.merge = checked; });
-  }));
+  });
+  const drops = document.createElement("span");
+  drops.id = "mergeIcon";
+  drops.className = "merge-icon";
+  drops.setAttribute("aria-hidden", "true");
+  drops.innerHTML = `<svg viewBox="0 0 26 16" width="24" height="16"><path d="${MERGE_FRAMES[0]}" fill="none" stroke="#6ca8ff" stroke-width="1.25" stroke-linejoin="round"/></svg>`;
+  merge.insertBefore(drops, merge.lastChild);
+  group.appendChild(merge);
   group.appendChild($("p20").parentNode);
   $("context").appendChild(group);
 
@@ -942,7 +977,7 @@ function sliderRow([i, label, min, max, stepSize, help]) {
   for (const [k, v] of [["type", "range"], ["id", "p" + i], ["min", lo], ["max", hi], ["step", st]]) s.setAttribute(k, String(v));
   s.className = "slider";
   s.addEventListener("input", () => setParam(i, fromSlider(Number(s.value), min, max, stepSize)));
-  const r = row(null, help, s, numberBox(i, min, max));
+  const r = row(help === "merge" ? "Merge distance" : null, help, s, numberBox(i, min, max));
   r.firstChild.addEventListener("dblclick", () => setParam(i, DEFAULTS[i]));
   return r;
 }
@@ -1261,7 +1296,7 @@ function buildUI() {
 
 // Brand: version, About page and links.
 const LINKS = {
-  linkedin: "https://www.linkedin.com/in/cgsudo",
+  linkedin: "https://www.linkedin.com/in/cgsudo/",
   github: "https://github.com/CGSudo/liquid-glass-for-adobe",
   issues: "https://github.com/CGSudo/liquid-glass-for-adobe/issues",
 };
@@ -1274,23 +1309,38 @@ function buildBrand() {
   const about = (on) => {
     $("about").style.display = on ? "block" : "none";
     $("panelBody").style.display = on ? "none" : "block";
+    updateMergeMotion();
   };
   $("infoBtn").innerHTML = infoIcon;
   $("infoBtn").addEventListener("click", () => about($("about").style.display === "none"));
   $("back").addEventListener("click", () => about(false));
-  // Opens in the user's browser; Photoshop asks once for permission (manifest: launchProcess https).
-  const open = (url) => require("uxp").shell.openExternal(url).catch((e) => {
-    log.error("Open About link", e);
-    status("Couldn't open the link: " + describe(e));
-  });
+  const open = async (url) => {
+    try {
+      const error = await shell.openExternal(url, "Open the Liquid Glass project or its creator's profile in your browser.");
+      if (error) throw new Error(error);
+    } catch (e) {
+      log.error("Open brand link", e);
+      status("Couldn't open the link: " + describe(e));
+    }
+  };
   for (const key of Object.keys(LINKS)) $(key).addEventListener("click", () => open(LINKS[key]));
   $("brandLink").addEventListener("click", () => open(LINKS.linkedin));
+  $("creditGithub").addEventListener("click", () => open(LINKS.github));
+  $("creditLinkedin").addEventListener("click", () => open(LINKS.linkedin));
   explain($("brandLink"), "CGSudo", "Click to visit the maker on LinkedIn.");
   explain($("infoBtn"), "About", "About Liquid Glass for Adobe, updates and help.");
   lastStatus = $("status").textContent;
 }
 
 buildUI();
+const hidePanel = () => { panelVisible = false; updateMergeMotion(); };
+entrypoints.setup({ panels: { glassPanel: {
+  show() { panelVisible = true; updateMergeMotion(); },
+  hide: hidePanel,
+  destroy: hidePanel,
+} } });
+if (reducedMotion?.addEventListener) reducedMotion.addEventListener("change", updateMergeMotion);
+else reducedMotion?.addListener?.(updateMergeMotion);
 try {
   engine = callEngine("Load glass engine", loadEngine);
   drawLooks(); // again, now with engine-rendered thumbnails

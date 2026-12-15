@@ -66,6 +66,18 @@
   width: 14px;
   height: 14px;
 }
+.credit {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 14px 6px;
+  color: var(--text-2);
+  font: 11px/1 var(--font);
+}
+.credit .iconbtn { margin-left: 6px; border-color: transparent; }
+.credit .iconbtn:hover, .credit .iconbtn:focus { border-color: var(--blue); }
+.merge-icon { flex: none; display: flex; width: 24px; height: 16px; }
 #more {
   margin-top: 8px;
   border: 1px solid var(--hairline);

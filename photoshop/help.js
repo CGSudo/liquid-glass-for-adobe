@@ -5,437 +5,437 @@
 })({
   "look": {
     "label": "Look",
-    "text": "Applies a curated material preset (e.g. Clear, Frosted, Apple Clear) while keeping your shape's size settings.",
-    "tip": "Start with Liquid Glass or Apple Clear, then tweak Frost and Lens bend."
+    "text": "A preset for the whole glass. Choose one to change the blur, bend, light and colour together.",
+    "tip": "Start with Apple Clear."
   },
   "frost": {
     "label": "Frost",
-    "text": "Blurs everything behind the glass, like frosted or sandblasted glass.",
-    "tip": "0 px for clear glass; 16–24 px for frosted UI cards."
+    "text": "Blur seen through the glass. Raise it to soften detail and make text over the glass easier to read.",
+    "tip": "Try 16–24 for cards."
   },
   "lens-bend": {
     "label": "Lens bend",
-    "text": "Bends and magnifies the image behind the glass edge like a curved lens.",
-    "tip": "60–80 for subtle refraction; 0 for a flat window."
+    "text": "Strength of the backdrop bend. Raise it to pull details farther out of place near the edge.",
+    "tip": "Try 60–80 for a glassy rim."
   },
   "edge-width": {
     "label": "Edge width",
-    "text": "Sets how wide the curved, light-bending rim is around the shape.",
-    "tip": "16 px for UI buttons; 24–40 px for video or large panels."
+    "text": "Width of the curved rim. Raise it to spread the bend and highlights farther into the shape.",
+    "tip": "Try 16 for buttons."
   },
   "shine": {
     "label": "Shine",
-    "text": "Controls how bright the specular highlights are along the glass edge.",
-    "tip": "0.75 for crisp glass; 0.4 for soft frosted panels."
+    "text": "Strength of the edge highlights. Raise it for brighter reflections and a more polished rim.",
+    "tip": "Try 0.75 for crisp glass."
   },
   "edge-softness": {
     "label": "Edge softness",
-    "text": "Softens how the curved rim blends into the flat middle of the glass.",
-    "tip": "30 for natural glass; 80–100 for a soft bubble look."
+    "text": "How gradually the rim curves into the middle. Raise it for a gentler bend across more of the glass.",
+    "tip": "Start at 30."
   },
   "merge": {
     "label": "Merge",
-    "text": "Melts nearby shapes together into one liquid body when they are closer than this distance.",
-    "tip": "24 px for gentle bridging; 0 to keep shapes separate."
+    "text": "Merge distance between shapes. Raise it to bridge wider gaps and round the joins.",
+    "tip": "Try 24. At 0, gaps stay open."
   },
   "full-shape-lens": {
     "label": "Full-shape lens",
-    "text": "Curves the entire shape like a water droplet or dome instead of only bending at the rim.",
-    "tip": "0 for flat-middle UI panels; 0.35–1.0 for droplets and bubbles."
+    "text": "How much the middle bulges. Raise it to bend the backdrop across the whole shape like a drop.",
+    "tip": "Try 0.5 for a bubble."
   },
   "side-thickness": {
     "label": "Side thickness",
-    "text": "Adds a visible extruded side wall to the glass so it looks like a thick slab.",
-    "tip": "0 px for thin glass; 8–20 px for chunky 3D slabs."
+    "text": "Depth of the visible side wall. Raise it to make the glass look like a thicker slab.",
+    "tip": "Try 8–20. At 0, it stays thin."
   },
   "side-angle": {
     "label": "Side angle",
-    "text": "Sets which direction the extruded glass side wall faces.",
-    "tip": "135° (bottom-right) matches a standard top-left light."
+    "text": "Direction of the visible side wall. Raise it to rotate the wall clockwise around the edge.",
+    "tip": "Try 135° for bottom-right."
   },
   "shape": {
     "label": "Shape",
-    "text": "Picks the built-in outline geometry when no source layer is selected.",
-    "tip": "Rounded rectangle for cards; Pill for buttons."
+    "text": "Outline of the built-in glass. Choose a rounded rectangle for a card or an ellipse for a drop.",
+    "tip": "Use a pill for buttons."
   },
   "center": {
     "label": "Center",
-    "text": "Positions the built-in glass shape on the frame.",
-    "tip": "50%, 50% centers the shape in the comp."
+    "text": "Position of the built-in shape. Raise X to move it right or Y to move it down.",
+    "tip": "Start at 50%, 50% for the middle."
   },
   "width": {
     "label": "Width",
-    "text": "Sets the horizontal width of the built-in glass shape in pixels.",
-    "tip": "800 px for a card; match your layer width for overlays."
+    "text": "Horizontal size of the built-in shape. Raise it to widen the glass from the middle.",
+    "tip": "Try 800 px for a card."
   },
   "height": {
     "label": "Height",
-    "text": "Sets the vertical height of the built-in glass shape in pixels.",
-    "tip": "400 px for a card; 120 px for a lower-third bar."
+    "text": "Vertical size of the built-in shape. Raise it to make the glass taller from the middle.",
+    "tip": "Try 120 px for a lower third."
   },
   "corner-radius": {
     "label": "Corner radius",
-    "text": "Rounds the corners of a built-in rounded rectangle.",
-    "tip": "80 px for soft cards; 0 for sharp panes."
+    "text": "Roundness of a rectangle’s corners. Raise it to round them further.",
+    "tip": "Try 0 px for square corners or 80 px for soft cards."
   },
   "rotation": {
     "label": "Rotation",
-    "text": "Rotates the built-in glass shape around its center.",
-    "tip": "0° for level UI; animate for spinning badges."
+    "text": "Tilt of the built-in shape. Raise it to turn the glass clockwise around its center.",
+    "tip": "Start at 0° for level UI."
   },
   "shape-from-layer": {
     "label": "Shape from layer",
-    "text": "Uses another layer's outline as the glass shape instead of the built-in rectangle.",
-    "tip": "Pick a shape or text layer; precompose if it has motion."
+    "text": "Layer that supplies the glass outline. Pick a layer to see glass in its visible shape.",
+    "tip": "Use a logo, shape or text layer."
   },
   "clip-to-layer-alpha": {
     "label": "Clip to layer alpha",
-    "text": "Uses the current layer's own transparency as the glass outline.",
-    "tip": "Turn on for footage, logos, or keyed subjects."
+    "text": "Uses the current layer’s transparency as the glass outline. Turn it on to follow a logo or keyed subject.",
+    "tip": "Use a clean cutout."
   },
   "backdrop-layer": {
     "label": "Backdrop layer",
-    "text": "Selects which layer sits behind the glass to be refracted and blurred.",
-    "tip": "Usually set automatically; pick manually if compositing custom layers."
+    "text": "Layer seen through the glass. Pick a different layer to change the image the glass bends and blurs.",
+    "tip": "Use for custom comps."
   },
   "add-second-shape": {
     "label": "Add second shape",
-    "text": "Adds a second built-in shape that can melt into the first using Merge.",
-    "tip": "Turn on to animate two droplets merging together."
+    "text": "Shows a second built-in outline. Turn it on to reveal another piece of glass that can merge with the first.",
+    "tip": "Use for two drops."
   },
   "second-shape-shape-center-width-height-radius-rotation": {
     "label": "Second shape (Shape / Center / Width / Height / Radius / Rotation)",
-    "text": "Controls the geometry and position of the second built-in glass shape.",
-    "tip": "Start with Ellipse, 300×300 px, near the first shape."
+    "text": "Controls the second outline. Move, resize, round or rotate it to change how it meets the first.",
+    "tip": "Try a 300 px ellipse."
   },
   "merge-text-letters": {
     "label": "Merge text letters",
-    "text": "Lets Merge melt nearby text characters together instead of keeping each letter separate.",
-    "tip": "Keep Off for readable titles; turn On for gooey logos."
+    "text": "Joins nearby letters with glass bridges. Turn it on for a flowing wordmark.",
+    "tip": "Leave it off for crisp titles."
   },
   "additional-shape-layers-layer-2-8": {
     "label": "Additional shape layers (Layer 2–8)",
-    "text": "Adds up to 7 more source layers that fuse into the same liquid glass body.",
-    "tip": "Assign extra shape layers when building multi-part liquid UIs."
+    "text": "Extra layer slots for glass outlines. Fill more slots to add more pieces to the same glass group.",
+    "tip": "Use for multi-part designs."
   },
   "brightness-threshold": {
     "label": "Brightness threshold",
-    "text": "Turns bright areas above this level into glass (Brightness effect only).",
-    "tip": "0.50 captures mid-highlights; raise to 0.8 for speculars only."
+    "text": "Brightness needed to become glass. Raise it to restrict the glass to brighter parts of the image.",
+    "tip": "Start at 0.50."
   },
   "threshold-softness": {
     "label": "Threshold softness",
-    "text": "Feathers the edge where bright areas transition into glass (Brightness effect only).",
-    "tip": "1.0 for smooth organic transitions; 0 for hard cutouts."
+    "text": "Fade around the brightness cutoff. Raise it for smoother transitions between glass and clear areas.",
+    "tip": "Use 0 for a hard edge."
   },
   "invert-brightness": {
     "label": "Invert brightness",
-    "text": "Makes dark areas become glass instead of bright areas (Brightness effect only).",
-    "tip": "Keep Off for highlights; turn On for dark silhouettes."
+    "text": "Flips which brightness areas become glass. Turn it on to put glass over dark areas.",
+    "tip": "Use for dark silhouettes."
   },
   "light-direction": {
     "label": "Light direction",
-    "text": "Sets the angle the main light comes from (0° is straight up).",
-    "tip": "-45° (top-left) feels natural for most UI and scenes."
+    "text": "Direction the main light comes from. Raise the angle to move the bright side clockwise.",
+    "tip": "Try −45° for top-left."
   },
   "light-follows-motion": {
     "label": "Light follows motion",
-    "text": "Automatically turns the light angle toward the direction a built-in shape moves.",
-    "tip": "Turn On for moving droplets; keep Off for static UI."
+    "text": "Links light direction to movement. Turn it on to make the highlight swing as the glass changes course.",
+    "tip": "Use on moving drops."
   },
   "edge-glare": {
     "label": "Edge glare",
-    "text": "Adds Apple-style twin rim highlights that lift the underlying colour instead of turning grey.",
-    "tip": "0.8–1.0 for modern iOS/macOS glass; 0 for classic bevels."
+    "text": "Bright spots along the rim. Raise it to make them stand out more.",
+    "tip": "Try 0.8 for a bright, glossy rim."
   },
   "glare-focus": {
     "label": "Glare focus",
-    "text": "Tightens the edge glare from a soft all-around wash into two sharp highlight peaks.",
-    "tip": "0.35 for a broad wash; 0.65 for crisp twin peaks."
+    "text": "How concentrated the bright spots are. Raise it to tighten the glare into two sharper highlights.",
+    "tip": "Try 0.35 for a soft wash."
   },
   "glare-reach": {
     "label": "Glare reach",
-    "text": "Controls how far inward from the rim the edge glare extends, in pixels.",
-    "tip": "18–30 px works well on most cards and buttons."
+    "text": "How far the glare fades into the glass. Raise it to spread the highlight farther from the rim.",
+    "tip": "Try 18–30 for cards."
   },
   "main-light-colour": {
     "label": "Main light colour",
-    "text": "Sets the colour of the highlight on the side facing the light.",
-    "tip": "#ffffff (white) for neutral glass; warm gold for sunset scenes."
+    "text": "Hue of the main reflection. Pick a warmer or cooler colour to shift the bright side of the rim.",
+    "tip": "Start with white."
   },
   "opposite-light-colour": {
     "label": "Opposite light colour",
-    "text": "Sets the colour of the secondary highlight on the side opposite the light.",
-    "tip": "#ffffff or a cool #99ccff bounce light."
+    "text": "Hue of the reflection across from the main light. Pick a different colour to tint that side of the rim.",
+    "tip": "Try #99ccff."
   },
   "edge-backlight": {
     "label": "Edge backlight",
-    "text": "Makes the two light colours glow inside the rim even over pure black backgrounds.",
-    "tip": "0 over bright photos; 0.3–0.6 on dark mode or black comps."
+    "text": "Coloured light just inside the rim. Raise it to bring out the outline on a dark backdrop.",
+    "tip": "Try 0.3–0.6."
   },
   "brightness": {
     "label": "Brightness",
-    "text": "Shifts the brightness of everything seen through the glass.",
-    "tip": "0.06 slightly lifts glass; -0.45 creates smoked dark glass."
+    "text": "Lightness of the image through the glass. Raise it to brighten the glass.",
+    "tip": "Try 0.06 for a lift or −0.45 for smoked glass."
   },
   "vividness": {
     "label": "Vividness",
-    "text": "Boosts or reduces colour saturation through the glass (1 = unchanged).",
-    "tip": "1.15–1.25 keeps glass lively; 0.9 for muted smoked glass."
+    "text": "Strength of backdrop colours through the glass. Raise it for richer colours or lower it for a muted look.",
+    "tip": "Start at 1.2."
   },
   "tint-colour": {
     "label": "Tint colour",
-    "text": "Sets the colour of the glass body, like tinted sunglasses.",
-    "tip": "Pick #ffffff for clear, #bfe6ff for ice, or #1a1d21 for smoked."
+    "text": "Colour mixed into the glass. Pick another swatch to change the cast across the whole shape.",
+    "tip": "Try #bfe6ff for ice."
   },
   "tint-amount": {
     "label": "Tint amount",
-    "text": "Controls how strongly the tint colour shows through (0 = no tint).",
-    "tip": "0 for clear glass; 0.2–0.35 for subtle tinted glass."
+    "text": "Strength of the chosen tint. Raise it to make that colour more visible through the glass.",
+    "tip": "Try 0.2–0.35 for a light tint."
   },
   "rainbow-sheen": {
     "label": "Rainbow sheen",
-    "text": "Adds a thin-film soap-bubble rainbow shimmer around the glass rim.",
-    "tip": "0 for clean glass; 0.25–0.5 for holographic or bubble looks."
+    "text": "Shifting rainbow colour along the rim. Raise it for stronger soap-bubble colours.",
+    "tip": "Start at 0.25 for a subtle shimmer."
   },
   "rainbow-width": {
     "label": "Rainbow width",
-    "text": "Sets how wide the iridescent rainbow band reaches inward from the edge.",
-    "tip": "10 px for a subtle rim; 25 px for a bold holographic border."
+    "text": "Width of the rainbow band. Raise it to spread the colour farther in from the edge.",
+    "tip": "Try 10 for a slim band."
   },
   "shadow-darkness": {
     "label": "Shadow darkness",
-    "text": "Controls how dark the drop shadow beneath the glass appears.",
-    "tip": "0.15–0.25 for subtle lift; 0 for no shadow."
+    "text": "Strength of the drop shadow. Raise it for a darker shadow and more separation from the backdrop.",
+    "tip": "Start at 0.2."
   },
   "shadow-blur": {
     "label": "Shadow blur",
-    "text": "Blurs the edge of the drop shadow, in pixels.",
-    "tip": "24 px for a soft floating card; 8 px for a tight shadow."
+    "text": "Softness of the shadow edge. Raise it to spread the shadow and soften its outline.",
+    "tip": "Try 24 for a floating card."
   },
   "shadow-drop": {
     "label": "Shadow drop",
-    "text": "Shifts the shadow vertically below (positive) or above (negative) the glass.",
-    "tip": "8–12 px matches a top-lit floating panel."
+    "text": "Vertical offset of the shadow. Raise it to move the shadow down and make the glass feel lifted.",
+    "tip": "Try 8–12."
   },
   "backdrop-dim": {
     "label": "Backdrop dim",
-    "text": "Darkens what is behind and around the glass so white text and edges stay readable.",
-    "tip": "0 by default; 0.25–0.4 over busy photography."
+    "text": "Darkening around the glass. Raise it to quiet the surrounding image and make the shape stand out.",
+    "tip": "Try 0.25 on a busy photo."
   },
   "dim-spread": {
     "label": "Dim spread",
-    "text": "Sets how far outside the glass shape the background darkening fades out.",
-    "tip": "40 px for a smooth vignette behind the glass."
+    "text": "Reach of the dark halo. Raise it to darken a wider area around the glass.",
+    "tip": "Try 40 for a soft fade."
   },
   "inner-glow": {
     "label": "Inner glow",
-    "text": "Adds a soft light just inside the glass edge.",
-    "tip": "0.25–0.4 adds icy or frosted depth."
+    "text": "Light along the inside edge. Raise it to make that edge glow more strongly.",
+    "tip": "Try 0.25–0.4 for frosted depth."
   },
   "inner-glow-size": {
     "label": "Inner glow size",
-    "text": "Sets how far inward from the edge the inner glow reaches.",
-    "tip": "12–20 px for soft edges."
+    "text": "Width of the glow inside the edge. Raise it to let the glow reach farther toward the middle.",
+    "tip": "Try 12–20 for soft edges."
   },
   "inner-glow-colour": {
     "label": "Inner glow colour",
-    "text": "Sets the colour of the inner glow.",
-    "tip": "#ffffff for frost, #ccf2ff for ice."
+    "text": "Hue of the light inside the edge. Pick another colour to change the glow.",
+    "tip": "Try white for frost or #ccf2ff for ice."
   },
   "inner-glow-blend": {
     "label": "Inner glow blend",
-    "text": "Chooses how the inner glow mixes with the glass (Normal, Screen, Overlay, Soft light, Add, Multiply).",
-    "tip": "Screen or Add to brighten; Overlay for contrast."
+    "text": "How the glow mixes with the glass beneath it. Choose Screen to brighten, Add for more punch or Overlay for contrast.",
+    "tip": "Start with Screen."
   },
   "stroke-width": {
     "label": "Stroke width",
-    "text": "Draws a crisp border line just inside the glass edge (0 = off).",
-    "tip": "1 px for Glassmorphism UI cards; 0 for pure liquid glass."
+    "text": "Thickness of the border inside the outline. Raise it for a bolder edge.",
+    "tip": "Try 1 for a fine line. At 0, it disappears."
   },
   "stroke-fill": {
     "label": "Stroke fill",
-    "text": "Chooses between a solid-colour border or a directional gradient border.",
-    "tip": "Gradient (-45°) gives a realistic top-lit glass rim."
+    "text": "How colour runs along the border. Choose Solid for one colour or Gradient for a fade between two ends.",
+    "tip": "Use Gradient for a lit rim."
   },
   "stroke-colour": {
     "label": "Stroke colour",
-    "text": "Sets the stroke colour (or the start colour of a gradient stroke).",
-    "tip": "#ffffff at 0.7 opacity for crisp UI borders."
+    "text": "Colour of the solid border or the start of its fade. Pick another swatch to change that part of the rim.",
+    "tip": "Try white."
   },
   "stroke-opacity": {
     "label": "Stroke opacity",
-    "text": "Sets the opacity of the stroke (or gradient start).",
-    "tip": "0.7–1.0 for crisp highlights."
+    "text": "Visibility of the solid border or the start of its fade. Raise it to make the line more visible.",
+    "tip": "Try 0.7 for a crisp edge."
   },
   "stroke-end-colour": {
     "label": "Stroke end colour",
-    "text": "Sets the colour the gradient stroke blends toward.",
-    "tip": "#ffffff (fading via End opacity) for natural specular borders."
+    "text": "Colour at the far end of a gradient border. Pick another swatch to change where the border fade ends.",
+    "tip": "Try a cool blue."
   },
   "stroke-end-opacity": {
     "label": "Stroke end opacity",
-    "text": "Sets the opacity at the far end of a gradient stroke.",
-    "tip": "0.1–0.2 lets the rim highlight fade naturally."
+    "text": "Visibility at the far end of a gradient border. Raise it to show more of that end.",
+    "tip": "Try 0.1–0.2 for a soft fade."
   },
   "stroke-angle": {
     "label": "Stroke angle",
-    "text": "Sets the direction of the gradient stroke (0° puts the start colour at the top).",
-    "tip": "-45° to align with the default light direction."
+    "text": "Direction of the gradient along the border. Raise it to rotate the starting colour clockwise.",
+    "tip": "Try −45° for a lit top-left."
   },
   "film-size": {
     "label": "Film size",
-    "text": "Picks a classic film gauge (Super 8 to 4×5) to auto-set realistic grain size.",
-    "tip": "35 mm for balanced texture; Super 8 for chunky grain."
+    "text": "Film format used to size the grain. Choose a smaller format for coarser, more visible grain.",
+    "tip": "Start with 35 mm."
   },
   "grain-amount": {
     "label": "Grain amount",
-    "text": "Adds fine photographic film grain over the glass surface.",
-    "tip": "0.12–0.3 for tactile frosted glass; 0 for digital clarity."
+    "text": "Strength of the speckled texture. Raise it to see more texture across the glass.",
+    "tip": "Try 0.12–0.3 for a tactile finish."
   },
   "grain-size": {
     "label": "Grain size",
-    "text": "Fine-tunes the size of each grain speck in pixels.",
-    "tip": "1.2–1.5 px for subtle organic texture."
+    "text": "Size of the grain specks. Raise it for larger, coarser texture.",
+    "tip": "Try 1.2–1.5 for fine grain."
   },
   "reeded-flutes": {
     "label": "Reeded flutes",
-    "text": "Distorts the background in repeating parallel strips like reeded architectural glass.",
-    "tip": "0 for smooth glass; 0.5–1.0 for ribbed glass panels."
+    "text": "Strength of the ribbed glass pattern. Raise it to make each rib bend the image more strongly.",
+    "tip": "Try 0.5 for a ribbed panel."
   },
   "flute-width": {
     "label": "Flute width",
-    "text": "Sets the width of each reeded glass strip in pixels.",
-    "tip": "24 px for medium ribs; 10 px for fine pinstripes."
+    "text": "Width of each rib. Raise it for wider, fewer bands across the glass.",
+    "tip": "Try 24 for medium ribs or 10 for fine stripes."
   },
   "flute-angle": {
     "label": "Flute angle",
-    "text": "Rotates the reeded glass strips (0° = vertical, 90° = horizontal).",
-    "tip": "0° for classic vertical reeded glass."
+    "text": "Direction of the ribs. Raise the angle to rotate the stripes across the glass.",
+    "tip": "Use 0° for vertical ribs."
   },
   "edge-effects": {
     "label": "Edge effects",
-    "text": "Opens Photoshop Layer Styles (or points to Illustrator Appearance) for outer strokes and shadows.",
-    "tip": "Use for outer strokes that trace the exact vector shape."
+    "text": "Layer styling for the source outline. Open it to add strokes, glows or shadows that follow the shape.",
+    "tip": "Use for exact outlines."
   },
   "wobble": {
     "label": "Wobble",
-    "text": "Adds gentle organic edge undulation over time in video comps.",
-    "tip": "0 for still glass; 10–25 for subtle living liquid."
+    "text": "Amount the outline waves on its own. Raise it to make the edge sway farther in and out.",
+    "tip": "Try 10–25 for gentle motion."
   },
   "wobble-speed": {
     "label": "Wobble speed",
-    "text": "Sets how fast the edge undulation animates.",
-    "tip": "1.0 for calm motion; 2.5 for energetic fluid."
+    "text": "Pace of the edge waves. Raise it to make the outline wobble more often.",
+    "tip": "Try 1.0 for calm motion."
   },
   "liquid-motion": {
     "label": "Liquid motion",
-    "text": "Makes the glass stretch, slosh, and ripple like water when the layer moves.",
-    "tip": "Turn On for kinetic typography or dragged UI demos."
+    "text": "Movement that makes glass act like a drop. Turn it on to see stretching and ripples when the layer moves.",
+    "tip": "Use on animated glass."
   },
   "motion-strength": {
     "label": "Motion strength",
-    "text": "Scales the overall intensity of the liquid motion (100% = normal).",
-    "tip": "100 for natural physics; 150 for exaggerated cartoon slosh."
+    "text": "Overall intensity of liquid motion. Raise it for more visible stretching and sloshing.",
+    "tip": "Start at 100%."
   },
   "thickness-fluid": {
     "label": "Thickness (fluid)",
-    "text": "Controls how thick the fluid feels: high settles smoothly, low wobbles longer.",
-    "tip": "45 for water-like glass; 75 for honey-like settling."
+    "text": "How much the glass resists sloshing. Raise it for smoother settling with less bounce.",
+    "tip": "Try 45 for a water-like feel."
   },
   "spring-back": {
     "label": "Spring back",
-    "text": "Sets how quickly the stretched liquid snaps back into its original shape.",
-    "tip": "50 for balanced bounce; 80 for snappy UI pills."
+    "text": "Speed the glass returns to shape after moving. Raise it for a quicker snap back.",
+    "tip": "Try 50 for a balanced bounce."
   },
   "motion-stretch": {
     "label": "Motion stretch",
-    "text": "Elongates the glass along its movement path and narrows it across.",
-    "tip": "30 for subtle squash-and-stretch."
+    "text": "Elongation along the direction of travel. Raise it to make moving glass longer and narrower.",
+    "tip": "Try 30 for a gentle stretch."
   },
   "trailing-lag": {
     "label": "Trailing lag",
-    "text": "Lets the back edge lag behind the leading edge during fast movement.",
-    "tip": "40 creates a smooth teardrop trail."
+    "text": "How far the back edge trails in motion. Raise it for a longer, drop-shaped tail.",
+    "tip": "Start at 40."
   },
   "edge-ripples": {
     "label": "Edge ripples",
-    "text": "Adds secondary surface waves along the edge as the liquid settles.",
-    "tip": "25 for subtle ripples; 0 for clean elastic motion."
+    "text": "Small waves along the edge as the glass settles. Raise it to make the waves more visible.",
+    "tip": "Try 25 for subtle ripples."
   },
   "rainbow-edge": {
     "label": "Rainbow edge",
-    "text": "Splits refracted light into a subtle prism rainbow along curved edges.",
-    "tip": "20 for realistic glass; 60–80 for crystal/diamond looks."
+    "text": "Colour separation at the curved edge. Raise it to see stronger rainbow fringes around bent details.",
+    "tip": "Start at 20."
   },
   "edge-fresnel": {
     "label": "Edge Fresnel",
-    "text": "Brightens the very outer grazing edge toward white, like real glass at steep angles.",
-    "tip": "0.35–0.6 for Apple-style glass; 0 for classic refraction."
+    "text": "White highlight on the outer rim. Raise it to make the very edge brighter.",
+    "tip": "Try 0.35–0.6 for a luminous rim."
   },
   "clear-rim": {
     "label": "Clear rim",
-    "text": "Keeps the curved rim crystal clear while only the flat middle stays frosted.",
-    "tip": "0.85 (with Frost > 10) recreates Apple's frosted controls."
+    "text": "How much detail stays sharp at a frosted edge. Raise it to see a clearer rim around a blurred centre.",
+    "tip": "Try 0.85 with Frost on."
   },
   "edge-bevel": {
     "label": "Edge bevel",
-    "text": "Shades the curved edge with a bright light side and a dark opposite side.",
-    "tip": "0.32 for classic 3D bevel; 0 for flat Apple-style glass."
+    "text": "Light and dark shading on the curved rim. Raise it to make the edge look more raised.",
+    "tip": "Start at 0.32."
   },
   "rim-line": {
     "label": "Rim line",
-    "text": "Sets the thickness of the crisp bright hairline around the outer edge, in pixels.",
-    "tip": "1.2 px for subtle definition; 0.5 px for delicate edges."
+    "text": "Width of the thin bright outline. Raise it to make the rim line thicker and easier to see.",
+    "tip": "Try 1.2 for a fine edge."
   },
   "refractive-index": {
     "label": "Refractive index",
-    "text": "Sets how strongly the material bends light (1.0 = air, 1.5 = glass, 2.4 = diamond).",
-    "tip": "1.5 for standard glass; 1.9 for dense crystal."
+    "text": "How strongly the glass material bends the image. Raise it for a stronger bend at the rim.",
+    "tip": "Try 1.5 for ordinary glass."
   },
   "surface-sheen": {
     "label": "Surface sheen",
-    "text": "Controls the broad, soft highlight across the curved bevel (1 = default).",
-    "tip": "1.0 for standard polish; 0.3 for subtle matte-edge glass."
+    "text": "Soft reflection across the curved rim. Raise it to make that reflection brighter.",
+    "tip": "Try 0.3 for a matte edge."
   },
   "layer-overrides-layer-1-8": {
     "label": "Layer overrides (Layer 1–8)",
-    "text": "Overrides Bulge, Lens bend, Frost, and Tint per source layer in a multi-layer glass group.",
-    "tip": "Enable Override on a single slot to make one pill frosted while others stay clear."
+    "text": "Separate glass settings for one layer. Enable a slot to give its shape its own bulge, bend, frost or tint.",
+    "tip": "Try frosting one shape."
   },
   "liquid-merge": {
     "label": "Liquid merge",
-    "text": "Joins nearby sources into one glass body using the Merge distance.",
-    "tip": "Turn it off to keep gaps between sources. Your Merge distance is saved."
+    "text": "Joins nearby shapes with a flowing bridge. Turn it on to fuse the glass across small gaps.",
+    "tip": "Use Merge distance for wider gaps."
   },
   "source-override": {
     "label": "Override",
-    "text": "Gives the selected source its own bulge, lens, frost, and tint.",
-    "tip": "Select one source layer and turn this on to make one shape frosted while the others stay clear."
+    "text": "Separate glass settings for the selected shape. Turn it on to change its bulge, bend, frost or tint.",
+    "tip": "Try frosting just one shape."
   },
   "source-bulge": {
     "label": "Bulge",
-    "text": "Curves the glass across this source, from a flat centre to a full bubble.",
-    "tip": "Raise it to pull the backdrop across the whole shape."
+    "text": "Curve of this shape’s glass. Raise it to make the middle swell and bend the backdrop like a drop.",
+    "tip": "Try 0.5."
   },
   "source-lens": {
     "label": "Lens",
-    "text": "Sets how strongly this source bends the backdrop.",
-    "tip": "60–80 for subtle refraction; 0 for a flat window."
+    "text": "Strength of the backdrop bend in this shape. Raise it to pull details farther out of place.",
+    "tip": "Try 60 for a visible bend."
   },
   "source-frost": {
     "label": "Frost",
-    "text": "Softens the backdrop seen through this source.",
-    "tip": "0 px for clear glass; 16–24 px for frosted UI cards."
+    "text": "Blur seen through this shape. Raise it to soften the backdrop here and keep nearby shapes clear.",
+    "tip": "Try 16 for a frosted look."
   },
   "source-tint-colour": {
     "label": "Tint colour",
-    "text": "Sets the tint colour for this source.",
-    "tip": "Pick #ffffff for clear, #bfe6ff for ice, or #1a1d21 for smoked."
+    "text": "Colour mixed into this shape. Pick another swatch to change its tint.",
+    "tip": "Try #bfe6ff for ice."
   },
   "source-tint-amount": {
     "label": "Tint amount",
-    "text": "Sets how much of this source’s tint colour comes through.",
-    "tip": "0 for clear glass; 0.2–0.35 for subtle tinted glass."
+    "text": "Strength of this shape’s tint. Raise it to make the chosen colour more visible here.",
+    "tip": "Try 0.2 for a light tint."
   }
 });
