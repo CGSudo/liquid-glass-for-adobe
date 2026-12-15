@@ -358,7 +358,10 @@ static void OnMessage(const std::wstring& m)
 		gBusy = true;
 		std::thread([] { Install(); gBusy = false; }).detach();
 	} else if (m == L"close") PostMessageW(gWnd, WM_CLOSE, 0, 0);
-	else if (m.rfind(L"open:", 0) == 0) {
+	else if (m == L"theme:dark" || m == L"theme:light") {
+		BOOL dark = m == L"theme:dark";
+		DwmSetWindowAttribute(gWnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof dark);
+	} else if (m.rfind(L"open:", 0) == 0) {
 		std::wstring url = m.substr(5); // only our own pages
 		if (url.rfind(L"https://github.com/CGSudo/", 0) == 0 || url.rfind(L"https://www.linkedin.com/in/cgsudo", 0) == 0 ||
 			url == L"https://cgsudo.github.io/liquid-glass-for-adobe/")
@@ -488,9 +491,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
 	gWnd = CreateWindowExW(0, wc.lpszClassName, (std::wstring(kName) + L" " LG_VERSION L" Setup").c_str(),
 		WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, wa.left + (wa.right - wa.left - cw) / 2,
 		wa.top + (wa.bottom - wa.top - ch) / 2, cw, ch, nullptr, nullptr, inst, nullptr);
-	// Windows 11 glass: light title bar and acrylic backdrop behind the client area.
-	BOOL dark = FALSE;
-	DwmSetWindowAttribute(gWnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof dark);
+	// Windows 11 acrylic backdrop behind the client area.
 	int backdrop = 3; // DWMSBT_TRANSIENTWINDOW (acrylic)
 	DwmSetWindowAttribute(gWnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &backdrop, sizeof backdrop);
 	MARGINS m{ -1 };

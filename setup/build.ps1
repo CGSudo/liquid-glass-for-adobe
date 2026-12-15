@@ -8,6 +8,8 @@ $root = Split-Path $here
 $ver = (Get-Content (Join-Path $root "photoshop\manifest.json") -Raw | ConvertFrom-Json).version
 & node (Join-Path $here 'ui.test.js')
 if ($LASTEXITCODE) { throw 'Setup UI self-check failed' }
+& node (Join-Path $here 'theme.test.js')
+if ($LASTEXITCODE) { throw 'Setup theme self-check failed' }
 
 & powershell -ExecutionPolicy Bypass -File (Join-Path $root "install.ps1") -NoInstall
 if ($LASTEXITCODE) { throw "Photoshop packaging failed" }

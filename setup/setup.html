@@ -5,25 +5,54 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Liquid Glass for Adobe Setup</title>
 <style>
-  :root { font-family: "Segoe UI", sans-serif; color: #101216; color-scheme: light; --muted: #394560; --blue: #0057ff; }
+  :root {
+    font-family: "Segoe UI", sans-serif; color: var(--text); color-scheme: light;
+    --fade: 300ms ease;
+    --text: #101216; --muted: #394560; --link: #143d90; --focus: #1544a2;
+    --blue: #0057ff; --blue-hover: #0048db; --blue-end: #487bff; --blue-shadow: #0057ff45;
+    --white: #fff; --clear: transparent; --drop-end: #a8b7fa;
+    --background: rgba(238, 242, 251, .84); --pane: rgba(255, 255, 255, .36);
+    --pane-edge: rgba(255, 255, 255, .85); --pane-shadow: rgba(20, 40, 120, .18);
+    --orb-1: #548affad; --orb-2: #9c85ffad; --orb-3: #6ce1ffb8; --orb-4: #ffb99ab8;
+    --brand-shadow: #28499e44; --hero-shadow: #28499e55;
+    --dot: #657499; --ok-dot: #16786b; --warn-dot: #a13b24; --ok: #075c54; --warn: #90341e;
+    --chip: #ffffff70; --chip-edge: #ffffffb3; --chip-shadow: #26376d14;
+    --track: #ffffff80; --track-shadow: #34508122;
+    --disabled: #ffffff7a; --control: #ffffff85; --control-edge: #ffffffa0; --control-hover: #ffffffba;
+    --selected: #fff;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --text: #eef2f8; --muted: #b8c1d3; --link: #b5ceff; --focus: #9dbdff;
+    --blue-hover: #246bff; --blue-shadow: #0057ff50;
+    --background: rgb(16 18 22 / .9); --pane: #ffffff0c; --pane-edge: #ffffff2e; --pane-shadow: #00000075;
+    --orb-1: #0057ff42; --orb-2: #8b7bff35; --orb-3: #3d65db22; --orb-4: #6357cd22;
+    --brand-shadow: #00000066; --hero-shadow: #00000080;
+    --dot: #98a5bd; --ok-dot: #5cd5bc; --warn-dot: #ff997e; --ok: #8de3d0; --warn: #ffb09d;
+    --chip: #ffffff0f; --chip-edge: #ffffff1f; --chip-shadow: #00000033;
+    --track: #ffffff1a; --track-shadow: #00000033;
+    --disabled: #ffffff14; --control: #ffffff17; --control-edge: #ffffff26; --control-hover: #ffffff29;
+    --selected: #ffffff30;
+  }
+  @property --orb-color { syntax: "<color>"; inherits: false; initial-value: transparent; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; min-height: 100vh; padding: clamp(12px, 4vw, 46px); display: grid; place-items: center;
-    background: rgba(238, 242, 251, .84); }
+    background: var(--background); }
   .lights { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
-  .lights span { position: absolute; width: 75vmax; height: 65vmax; background: radial-gradient(ellipse, var(--light), transparent 68%);
-    animation: drift 16s ease-in-out infinite alternate; }
-  .lights span:nth-child(1) { --light: #548affad; top: -48%; left: -24%; }
-  .lights span:nth-child(2) { --light: #9c85ffad; top: -37%; right: -36%; animation-delay: -5s; }
-  .lights span:nth-child(3) { --light: #6ce1ffb8; bottom: -55%; left: -31%; animation-delay: -10s; }
-  .lights span:nth-child(4) { --light: #ffb99ab8; bottom: -56%; right: -22%; animation-delay: -13s; }
+  .lights span { position: absolute; width: 75vmax; height: 65vmax; background: radial-gradient(ellipse, var(--orb-color), var(--clear) 68%);
+    animation: drift 16s ease-in-out infinite alternate; transition: --orb-color var(--fade); }
+  .lights span:nth-child(1) { --orb-color: var(--orb-1); top: -48%; left: -24%; }
+  .lights span:nth-child(2) { --orb-color: var(--orb-2); top: -37%; right: -36%; animation-delay: -5s; }
+  .lights span:nth-child(3) { --orb-color: var(--orb-3); bottom: -55%; left: -31%; animation-delay: -10s; }
+  .lights span:nth-child(4) { --orb-color: var(--orb-4); bottom: -56%; right: -22%; animation-delay: -13s; }
   @keyframes drift { to { transform: translate(9vw, 8vh) scale(.91); } }
   .pane { position: relative; width: min(100%, 900px); min-height: min(570px, calc(100vh - 92px)); padding: clamp(18px, 4vw, 36px);
-    display: flex; flex-direction: column; gap: 24px; border-radius: 28px; background: rgba(255, 255, 255, .36);
-    backdrop-filter: blur(40px) saturate(1.8); box-shadow: inset 0 1px rgba(255, 255, 255, .85), 0 24px 65px rgba(20, 40, 120, .18); }
+    display: flex; flex-direction: column; gap: 24px; border-radius: 28px; background: var(--pane);
+    backdrop-filter: blur(40px) saturate(1.8); box-shadow: inset 0 1px var(--pane-edge), 0 24px 65px var(--pane-shadow); }
   header, footer, .brand, nav, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
   header, footer { justify-content: space-between; }
-  .brand img { width: 32px; height: 32px; filter: drop-shadow(0 2px 4px #28499e44); }
+  .brand img { width: 32px; height: 32px; filter: drop-shadow(0 2px 4px var(--brand-shadow)); }
   .brand-name { font-weight: 650; font-size: 14px; }
   #ver, footer { font-size: 12px; color: var(--muted); }
   #ver { font-variant-numeric: tabular-nums; }
@@ -33,10 +62,10 @@
   h1 { font-size: clamp(24px, 4.3vw, 34px); line-height: 1.14; letter-spacing: -.035em; font-weight: 650; }
   .sub, .note, #copyStatus { color: var(--muted); font-size: 14px; line-height: 1.45; }
   .hero { display: none; position: relative; width: 112px; height: 106px; margin: -8px auto -4px;
-    filter: drop-shadow(0 10px 15px #28499e55); }
+    filter: drop-shadow(0 10px 15px var(--hero-shadow)); }
   [data-state="welcome"] .hero { display: block; }
   .hero img { width: 100%; animation: reveal-mark 900ms ease both; }
-  .hero::before, .hero::after { content: ""; position: absolute; background: linear-gradient(135deg, #fff, #a8b7fa); border-radius: 50%;
+  .hero::before, .hero::after { content: ""; position: absolute; background: linear-gradient(135deg, var(--white), var(--drop-end)); border-radius: 50%;
     pointer-events: none; }
   .hero::before { left: 13.3%; top: 29.7%; width: 59.4%; aspect-ratio: 1; animation: fade-drop 900ms ease both; }
   .hero::after { left: 65%; top: 12.7%; width: 25%; aspect-ratio: 1; animation: fuse-drop 900ms ease both; }
@@ -49,31 +78,41 @@
   }
   .apps { display: grid; gap: 11px; width: 100%; }
   .app { display: grid; grid-template-columns: auto minmax(90px, .65fr) minmax(0, 1.35fr); align-items: baseline; gap: 10px; }
-  .dot { align-self: center; width: 8px; height: 8px; border-radius: 50%; background: #657499; }
-  .dot.ok { background: #16786b; } .dot.warn, .dot.bad { background: #a13b24; } .dot.work { background: var(--blue); }
+  .dot { align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
+  .dot.ok { background: var(--ok-dot); } .dot.warn, .dot.bad { background: var(--warn-dot); } .dot.work { background: var(--blue); }
   .nm { font-size: 14px; font-weight: 650; }
   .st { font-size: 13px; color: var(--muted); }
-  .st.ok { color: #075c54; } .st.warn, .st.bad { color: #90341e; }
+  .st.ok { color: var(--ok); } .st.warn, .st.bad { color: var(--warn); }
   [data-state="welcome"] .apps { display: flex; flex-wrap: wrap; justify-content: center; }
   [data-state="welcome"] .app { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 7px;
-    padding: 6px 12px; border-radius: 999px; background: #ffffff70; box-shadow: inset 0 1px #ffffffb3, 0 4px 14px #26376d14; }
-  .progress { width: 100%; height: 8px; border-radius: 999px; overflow: hidden; background: #ffffff80; box-shadow: inset 0 1px 3px #34508122; }
-  .progress span { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #0057ff, #487bff);
+    padding: 6px 12px; border-radius: 999px; background: var(--chip); box-shadow: inset 0 1px var(--chip-edge), 0 4px 14px var(--chip-shadow); }
+  .progress { width: 100%; height: 8px; border-radius: 999px; overflow: hidden; background: var(--track); box-shadow: inset 0 1px 3px var(--track-shadow); }
+  .progress span { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--blue), var(--blue-end));
     transition: width .3s ease; }
   button, summary { font: inherit; cursor: pointer; }
   button { border: 0; }
-  button:focus-visible, summary:focus-visible { outline: 2px solid #1544a2; outline-offset: 3px; }
-  .btn { min-width: 114px; padding: 11px 23px; border-radius: 999px; background: var(--blue); color: #fff; font-size: 14px; font-weight: 650;
-    box-shadow: 0 8px 23px #0057ff45; }
-  .btn:hover:not(:disabled) { background: #0048db; }
-  .btn:disabled { background: #ffffff7a; color: var(--muted); box-shadow: none; cursor: default; }
+  button:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+  .btn { min-width: 114px; padding: 11px 23px; border-radius: 999px; background: var(--blue); color: var(--white); font-size: 14px; font-weight: 650;
+    box-shadow: 0 8px 23px var(--blue-shadow); }
+  .btn:hover:not(:disabled) { background: var(--blue-hover); }
+  .btn:disabled { background: var(--disabled); color: var(--muted); box-shadow: none; cursor: default; }
   [data-state="installing"] .actions { display: none; }
   [data-state="problem"] #go { display: none; }
-  .secondary { background: #ffffff85; color: #143d90; box-shadow: inset 0 1px #ffffffa0; }
-  .secondary:hover:not(:disabled) { background: #ffffffba; }
-  .link, summary { background: none; color: #143d90; font-size: 13px; padding: 4px 0; }
+  .secondary { background: var(--control); color: var(--link); box-shadow: inset 0 1px var(--control-edge); }
+  .secondary:hover:not(:disabled) { background: var(--control-hover); }
+  .link, summary { background: none; color: var(--link); font-size: 13px; padding: 4px 0; }
   .link:hover, summary:hover { text-decoration: underline; }
-  .nav { min-width: 34px; min-height: 34px; border-radius: 50%; background: #ffffff85; color: #143d90; }
+  .nav { min-width: 34px; min-height: 34px; border-radius: 50%; background: var(--control); color: var(--link); }
+  .theme-switch { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px;
+    background: var(--control); color: var(--link); box-shadow: inset 0 1px var(--control-edge); }
+  .theme-switch svg { box-sizing: content-box; padding: 4px; border-radius: 50%;
+    fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .theme-switch[aria-checked="false"] svg:first-child,
+  .theme-switch[aria-checked="true"] svg:last-child { background: var(--selected); }
+  :root, body, .pane, .dot, .app, .progress, button, .theme-switch svg, summary,
+  .sub, .note, .st, #ver, footer, #copyStatus, #lookText, #count {
+    transition: color var(--fade), background-color var(--fade), box-shadow var(--fade), outline-color var(--fade); }
+  .brand img, .hero { transition: filter var(--fade); }
   #tour { width: min(100%, 440px); }
   #view { display: block; width: 100%; border-radius: 18px; margin-block: 8px; touch-action: none; }
   .caption { display: flex; align-items: center; gap: 8px; text-align: left; }
@@ -100,6 +139,10 @@
     <nav aria-label="Links">
       <button class="link" data-url="https://github.com/CGSudo/liquid-glass-for-adobe">GitHub</button>
       <button class="link" data-url="https://www.linkedin.com/in/cgsudo">CGSudo on LinkedIn</button>
+      <button class="theme-switch" id="themeSwitch" type="button" role="switch" aria-label="Dark theme" aria-checked="false">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7 7 0 0 0 10 10Z"/></svg>
+      </button>
     </nav>
   </header>
   <div class="content">
@@ -154,6 +197,26 @@
 const $ = (id) => document.getElementById(id);
 const host = window.chrome && window.chrome.webview;
 const send = (m) => host && host.postMessage(m);
+const themeKey = "sudoLiquidGlass.setupTheme";
+const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+const themeRoot = document.documentElement;
+const themeSwitch = $("themeSwitch");
+let themeOverride;
+try { themeOverride = localStorage.getItem(themeKey); } catch {}
+if (themeOverride !== "light" && themeOverride !== "dark") themeOverride = null;
+function applyTheme() {
+  const theme = themeOverride || (systemTheme.matches ? "dark" : "light");
+  themeRoot.dataset.theme = theme;
+  themeSwitch.setAttribute("aria-checked", String(theme === "dark"));
+  send("theme:" + theme);
+}
+themeSwitch.addEventListener("click", () => {
+  themeOverride = themeRoot.dataset.theme === "dark" ? "light" : "dark";
+  try { localStorage.setItem(themeKey, themeOverride); } catch {}
+  applyTheme();
+});
+systemTheme.addEventListener?.("change", () => { if (!themeOverride) applyTheme(); });
+applyTheme();
 const { LOOKS, icon } = window.SudoLooks;
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 $("prev").innerHTML = icon("left");
