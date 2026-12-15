@@ -12,6 +12,11 @@ const num = (s) => parseFloat(s);
 // Defaults
 const defaults = header.match(/kDefaults\[kCoreCount\] = \{([^}]+)\}/)[1].split(",").map(num);
 assert.deepStrictEqual(defaults, DEFAULTS, "kDefaults differs from looks.js");
+for (const file of ["Source/LiquidGlassPlugin.cpp", "test/dialog_test.cpp"]) {
+  const cpp = fs.readFileSync(path.join(__dirname, "../illustrator", file), "utf8");
+  const values = cpp.match(/kDefaults\[kParamCount\] = \{([^}]+)\}/)[1].split(",").map(num);
+  assert.deepStrictEqual(values, DEFAULTS, `Illustrator ${file} defaults differ from looks.js`);
+}
 
 // Looks, name by name, every value
 const looks = [...header.matchAll(/\{ "([^"]+)", \{((?:\s*\{\d+, [-\d.]+f?\},?)*)\s*\} \}/g)].map((m) => {

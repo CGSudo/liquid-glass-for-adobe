@@ -458,14 +458,14 @@ int main()
 	core[20] = 45;
 	ApplyLook(1, core);
 	CHECK(core[3] == 123 && core[20] == 45);
-	CHECK(core[2] == 90 && core[5] == 0 && core[6] == 30);
+	CHECK(core[2] == 90 && core[5] == 0 && core[6] == 40);
 	ApplyLook(0, core);
-	CHECK(core[2] == 80 && core[3] == 123);
+	CHECK(core[2] == 60 && core[3] == 123);
 
 	// Half resolution halves lengths, not strengths.
 	Settings half = Base(100, 100);
 	ScaleToBuffer(half, 0.5f);
-	CHECK(half.core[3] == 8 && half.core[5] == 1.5f && half.core[14] == 12 && half.core[2] == 80 && half.core[1] == 0.75f);
+	CHECK(half.core[3] == 8 && half.core[5] == 2 && half.core[14] == 12 && half.core[2] == 60 && half.core[1] == 0.75f);
 	CHECK(half.shape[0].w == 25);
 	Settings reach = Base(100, 100);
 	reach.ownLayer = true;

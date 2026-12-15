@@ -1,10 +1,11 @@
 // Liquid Glass as an Illustrator Live Effect (Effect > Stylize > Liquid Glass...).
 //
-// Lives in the Appearance panel like any effect: double-click it there to edit, and Illustrator re-runs it whenever
-// the shape changes or moves. Go: rasterize the art *below* the shape (the backdrop) and the shape itself (the mask),
+// Lives in the Appearance panel. The document notifier catches moves that reuse Illustrator's cached result.
+// Go: rasterize the art *below* the shape (the backdrop) and the shape itself (the mask),
 // run the Rust engine in-process, return [shadow raster, glass raster] in place of the shape.
 #include "GlassLogHost.h"
 #include "LiquidGlass.h"
+#include "GlassRender.h"
 #include <vector>
 #include <cmath>
 #include <cstring>
@@ -16,9 +17,9 @@ using glass_log::Level;
 
 constexpr int kEffectMajor = 1, kEffectMinor = 0;
 
-const float kDefaults[kParamCount] = { -45, 0.75f, 80, 16, 20, 3, 30, 0.06f, 1.2f, 1, 1, 1, 0, 0, 24, 8, 0, 1.5f, 0, 40, 24, 0.32f, 1.2f, 1.5f, 1, 0, 12, 1, 1, 1,
+const float kDefaults[kParamCount] = { -45, 0.75f, 60, 16, 20, 4, 40, 0.02f, 1.15f, 1, 1, 1, 0, 0, 24, 8, 0, 1.5f, 0, 40, 24, 0, 0.9f, 1.5f, 1, 0, 12, 1, 1, 1,
 	0, 0, 1, 0.2f, 0, -45, 1, 1, 1, 1, 1, 1,
-	0, 0.5f, 18, 0, 0, 0,
+	0.85f, 0.35f, 24, 0.4f, 0, 0,
 	0, 10, 1, 1, 1, 1, 1, 1, 0, 0, 24, 0, 0, 135 };
 // Lengths: stored in pt, converted to px at render.
 static const int kLengths[] = { 3, 5, 14, 15, 17, 19, 20, 22, 26, 31, 44, 49, 58, 60 };
@@ -89,9 +90,9 @@ static AIErr Rasterize(AIArtSet set, AIRasterizeType type, AIReal ppi, AIRealRec
 // New RGBA raster (straight alpha) on top inside `group`, placed with matrix `m`. Skipped when fully transparent.
 static AIErr AddRaster(AIArtHandle group, const std::vector<unsigned char>& rgba, int w, int h, const AIRealMatrix& m)
 {
-	bool any = false;
-	for (size_t i = 3; i < rgba.size() && !any; i += 4) any = rgba[i] != 0;
-	if (!any) return kNoErr;
+	const PixelBounds crop = AlphaBounds(rgba.data(), w, h);
+	if (crop.Empty()) return kNoErr;
+	const int width = crop.right - crop.left, height = crop.bottom - crop.top;
 	AIArtHandle ras = nullptr;
 	AIErr e = sAIArt->NewArt(kRasterArt, kPlaceInsideOnTop, group, &ras);
 	if (e) return e;
@@ -99,30 +100,37 @@ static AIErr AddRaster(AIArtHandle group, const std::vector<unsigned char>& rgba
 	rec.colorSpace = kAlphaRGBColorSpace;
 	rec.bitsPerPixel = 32;
 	rec.bounds.left = rec.bounds.top = 0;
-	rec.bounds.right = w;
-	rec.bounds.bottom = h;
-	rec.byteWidth = w * 4;
+	rec.bounds.right = width;
+	rec.bounds.bottom = height;
+	rec.byteWidth = width * 4;
 	e = sAIRaster->SetRasterInfo(ras, &rec);
 	AIRealMatrix mm = m;
+	// Move the new origin by the crop offset in raster coordinates (x right, y down).
+	mm.tx += m.a * crop.left + m.c * crop.top;
+	mm.ty += m.b * crop.left + m.d * crop.top;
 	if (!e) e = sAIRaster->SetRasterMatrix(ras, &mm);
 	if (e) return e;
-	std::vector<unsigned char> argb(rgba.size());
-	for (size_t i = 0; i < rgba.size(); i += 4) {
-		argb[i] = rgba[i + 3];
-		argb[i + 1] = rgba[i];
-		argb[i + 2] = rgba[i + 1];
-		argb[i + 3] = rgba[i + 2];
+	std::vector<unsigned char> argb(size_t(width) * height * 4);
+	for (int y = 0; y < height; ++y) {
+		const unsigned char* src = rgba.data() + (size_t(y + crop.top) * w + crop.left) * 4;
+		unsigned char* dst = argb.data() + size_t(y) * width * 4;
+		for (int x = 0; x < width; ++x, src += 4, dst += 4) {
+			dst[0] = src[3];
+			dst[1] = src[0];
+			dst[2] = src[1];
+			dst[3] = src[2];
+		}
 	}
 	AISlice sl;
 	sl.Init();
-	sl.right = w;
-	sl.bottom = h;
+	sl.right = width;
+	sl.bottom = height;
 	sl.back = 4;
 	AITile t;
 	memset(&t, 0, sizeof t);
 	t.data = argb.data();
 	t.bounds = sl;
-	t.rowBytes = w * 4;
+	t.rowBytes = width * 4;
 	t.colBytes = 4;
 	for (int i = 0; i < 4; i++) t.channelInterleave[i] = (ai::int16)i;
 	return sAIRaster->SetRasterTile(ras, &sl, &t, &sl);
@@ -134,12 +142,6 @@ static bool IsHidden(AIArtHandle a)
 	sAIArt->GetArtUserAttr(a, kArtHidden, &attr);
 	return attr != 0;
 }
-
-// Signature of the art below a glass: newest edit time plus item count (the count catches deletions).
-struct Below {
-	size_t stamp = 0, count = 0;
-	bool operator!=(const Below& o) const { return stamp != o.stamp || count != o.count; }
-};
 
 static void Stamp(AIArtHandle a, Below& sig)
 {
@@ -176,36 +178,46 @@ static void AddArtBelow(AIArtHandle src, AIArtSet set, Below& sig)
 	}
 }
 
-// Glasses rendered in this session, with the signature of the art below them at their last render.
+static SourceBounds ReadSourceBounds(AIArtHandle src)
+{
+	AIRealRect b;
+	// Exclude the rendered effect so cropping or shadow edits cannot change the source position.
+	if (!src || sAIArt->GetArtTransformBounds(src, nullptr, kVisibleBounds | kNoStrokeBounds | kExcludeGuideBounds, &b))
+		return std::nullopt;
+	return std::array<double, 4>{ b.left, b.top, b.right, b.bottom };
+}
+
+// Glasses rendered in this session, with their source and backdrop at their last render.
 struct Tracked {
 	AIDocumentHandle doc;
 	AIArtHandle src;
-	Below below;
+	RenderState state;
 	PanelContext panel;
 };
 static std::vector<Tracked> gGlasses;
 
-static void Track(AIArtHandle src, const Below& below, const PanelContext& panel)
+static void Track(AIArtHandle src, const RenderState& state, const PanelContext& panel)
 {
 	AIDocumentHandle doc = nullptr;
 	sAIDocument->GetDocument(&doc);
 	for (auto& g : gGlasses)
 		if (g.doc == doc && g.src == src) {
-			g.below = below;
+			g.state = state;
 			g.panel = panel;
 			return;
 		}
-	gGlasses.push_back({ doc, src, below, panel });
+	gGlasses.push_back({ doc, src, state, panel });
 }
 
-// Illustrator re-runs an effect when its own art changes, not when the art below it does: re-run those glasses here.
-static void BackdropChanged()
+// Invalidate cached output when the source moves or its backdrop changes.
+static void RefreshChangedGlasses()
 {
 	static bool busy = false;
 	if (busy) return;
 	busy = true;
 	AIDocumentHandle doc = nullptr;
 	sAIDocument->GetDocument(&doc);
+	bool redraw = false;
 	for (size_t i = 0; i < gGlasses.size();) {
 		Tracked& g = gGlasses[i];
 		if (g.doc != doc) { // other documents are checked when they are active again
@@ -216,16 +228,16 @@ static void BackdropChanged()
 			gGlasses.erase(gGlasses.begin() + i);
 			continue;
 		}
-		Below now;
-		AddArtBelow(g.src, nullptr, now);
-		if (now != g.below) {
-			g.below = now;
+		RenderState now{ ReadSourceBounds(g.src), {} };
+		AddArtBelow(g.src, nullptr, now.below);
+		if (now.NeedsRender(g.state) && !sAIArt->MarkDirty(g.src, true)) {
+			redraw = true;
 			glass_log::Record({ "notifier re-run" });
 			glass_log::Write(Level::Debug, "notifier re-run");
-			sAIArt->MarkDirty(g.src, true); // dirty the art style: Illustrator re-runs Go on the next redraw
 		}
 		i++;
 	}
+	if (redraw) sAIDocument->RedrawDocument();
 	busy = false;
 }
 
@@ -246,15 +258,6 @@ static AIErr RenderGlass(AILiveEffectGoMessage* msg)
 	render.artHeightPt = b.top - b.bottom;
 	render.params = kParamCount;
 	glass_log::Record(render);
-	// Room for lens reach, shadow, dim halo and liquid bridges (pt).
-	// Lens reach mirrors glass_core::lens_reach (at the usual 2 px per pt), so the lens never samples past the backdrop.
-	float lensPx = std::min(48.f, p[3] * 2) + std::max(0.f, p[3] * 2 - 48) * 0.25f, lens = std::min(150.f, lensPx * p[2] / 100 * 2);
-	AIReal m = std::max({ p[3], lens, p[14] * 1.5f + std::fabs(p[15]), p[kDim] > 0 ? p[19] * 1.5f : 0.f, p[20] }) + p[kFrost] * 2 + 4;
-	AIRealRect r = { b.left - m, b.top + m, b.right + m, b.bottom - m };
-	AIReal area = (r.right - r.left) * (r.top - r.bottom);
-	AIReal ppi = 144; // 2 px per pt; capped so very large shapes stay fast
-	const AIReal maxPx = 4.0e6;
-	if (area * (ppi / 72) * (ppi / 72) > maxPx) ppi = 72 * std::sqrt(maxPx / area);
 
 	AIArtHandle group = nullptr;
 	e = sAIArt->NewArt(kGroupArt, kPlaceAbove, art, &group);
@@ -270,6 +273,20 @@ static AIErr RenderGlass(AILiveEffectGoMessage* msg)
 		for (sAIArt->GetArtFirstChild(art, &c); c; sAIArt->GetArtSibling(c, &c)) parts.push_back(c);
 	}
 	if (parts.empty()) parts.push_back(art);
+
+	const AIReal width = b.right - b.left, height = b.top - b.bottom;
+	const AIReal radius = std::min(width, height) / 2;
+	AIReal scale = 2; // 2 px per pt, capped to keep large shapes fast
+	AIReal padding = RenderPadding(p, scale, radius, parts.size());
+	constexpr AIReal maxPixels = 4.0e6;
+	for (AIReal area; (area = (width * scale + 2 * padding) * (height * scale + 2 * padding)) > maxPixels;) {
+		scale *= std::sqrt(maxPixels / area) * 0.99f;
+		padding = RenderPadding(p, scale, radius, parts.size());
+	}
+	const AIReal m = padding / scale, ppi = 72 * scale;
+	const AIRealRect r{ b.left - m, b.top + m, b.right + m, b.bottom - m };
+	RenderState state{ ReadSourceBounds(msg->srcArt), {} };
+	PanelContext panel;
 
 	int w = 0, h = 0;
 	AIRealMatrix mat{};
@@ -306,9 +323,7 @@ static AIErr RenderGlass(AILiveEffectGoMessage* msg)
 	if (msg->srcArt) {
 		AIArtSet set = nullptr;
 		sAIArtSet->NewArtSet(&set);
-		Below sig;
-		AddArtBelow(msg->srcArt, set, sig);
-		PanelContext panel;
+		AddArtBelow(msg->srcArt, set, state.below);
 		panel.text = srcType == kTextFrameArt;
 		panel.masks = int(parts.size());
 		size_t n = 0;
@@ -327,7 +342,6 @@ static AIErr RenderGlass(AILiveEffectGoMessage* msg)
 			for (int c = 0; c < 3; c++) panel.rgb[c] = totals[c] / 64;
 		}
 		sAIArtSet->DisposeArtSet(&set);
-		Track(msg->srcArt, sig, panel);
 	}
 
 	float px[kParamCount];
@@ -350,6 +364,7 @@ static AIErr RenderGlass(AILiveEffectGoMessage* msg)
 		sAIArt->DisposeArt(group);
 		return e;
 	}
+	if (msg->srcArt) Track(msg->srcArt, state, panel);
 	sAIArt->DisposeArt(art);
 	msg->art = group;
 	return kNoErr;
@@ -553,7 +568,7 @@ protected:
 
 	ASErr Notify(AINotifierMessage* msg) override
 	{
-		if (msg->notifier == fChanged) BackdropChanged();
+		if (msg->notifier == fChanged) RefreshChangedGlasses();
 		return Plugin::Notify(msg);
 	}
 

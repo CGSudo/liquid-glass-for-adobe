@@ -158,7 +158,7 @@ win.T("setParam(5, 40)");
 assert.strictEqual($("p5").parentNode.className, "param changed");
 $("p5").parentNode.firstChild.dispatchEvent(new win.Event("dblclick"));
 assert.strictEqual($("p5").parentNode.className, "param");
-assert.strictEqual($("n5").value, "3");
+assert.strictEqual($("n5").value, "4");
 win.T("clearTimeout(timer)"); // no document here: skip the pending apply
 for (const i of [30, 34]) assert($("s" + i), "select " + i);
 assert($("t13") && $("t31"), "shadow and stroke toggles");
@@ -182,7 +182,7 @@ assert.strictEqual(cards().length, 14, "saved look added");
 assert.strictEqual(cards()[12].getAttribute("data-name"), "Mine");
 // A glass saved by 0.5.x (21 values) loads with the new settings at their defaults.
 const old21 = win.T("decodeName(\"◆glass[-45,0.6,80,16,20,4,30,0.06,1.2,1,1,1,0,0.25,24,8,0,1.5,0,40,24]\")");
-assert.strictEqual(JSON.stringify(old21.slice(21)), "[0.32,1.2,1.5,1,0,12,1,1,1,0,0,1,0.2,0,-45,1,1,1,1,1,1,0,0.5,18,0,0,0,0,10,1,1,1,1,1,1,0,0,24,0,0,135]");
+assert.strictEqual(JSON.stringify(old21.slice(21)), "[0,0.9,1.5,1,0,12,1,1,1,0,0,1,0.2,0,-45,1,1,1,1,1,1,0.85,0.35,24,0.4,0,0,0,10,1,1,1,1,1,1,0,0,24,0,0,135]");
 // Photoshop layer collections throw on symbol keys other than the iterator (that broke concat in 0.5.3).
 const PSList = (arr) => new Proxy(arr, { get(o, k) { if (typeof k === "symbol" && k !== Symbol.iterator) throw new TypeError("Cannot convert a Symbol value to a string"); return o[k]; } });
 assert.throws(() => [].concat(PSList([1])), /Symbol/, "fake reproduces the Photoshop failure");

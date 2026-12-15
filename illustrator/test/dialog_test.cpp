@@ -1,18 +1,50 @@
 // Runs the settings window without Illustrator: applies the "Ice" preset, saves a screenshot, presses OK, then
 // checks the values that come back. Build and run with run_test.ps1.
+#define NOMINMAX
 #include "../Source/GlassLogHost.h"
+#include "../Source/GlassRender.h"
 #include <windows.h>
 #include <cstdio>
 #include <cstring>
 #include <thread>
 #include <string>
 
-const float kDefaults[kParamCount] = { -45, 0.75f, 80, 16, 20, 3, 30, 0.06f, 1.2f, 1, 1, 1, 0, 0, 24, 8, 0, 1.5f, 0, 40, 24,
-	0.32f, 1.2f, 1.5f, 1, 0, 12, 1, 1, 1,
+const float kDefaults[kParamCount] = { -45, 0.75f, 60, 16, 20, 4, 40, 0.02f, 1.15f, 1, 1, 1, 0, 0, 24, 8, 0, 1.5f, 0, 40, 24,
+	0, 0.9f, 1.5f, 1, 0, 12, 1, 1, 1,
 	0, 0, 1, 0.2f, 0, -45, 1, 1, 1, 1, 1, 1,
-	0, 0.5f, 18, 0, 0, 0,
+	0.85f, 0.35f, 24, 0.4f, 0, 0,
 	0, 10, 1, 1, 1, 1, 1, 1, 0, 0, 24, 0, 0, 135 };
 static int previews = 0;
+
+static bool RenderLogicPasses()
+{
+	const RenderState last{ std::array<double, 4>{ 0, 60, 80, 0 }, { 12, 3 } };
+	const RenderState moved{ std::array<double, 4>{ 10, 50, 90, -10 }, last.below };
+	if (last.NeedsRender(last) || !moved.NeedsRender(last) || moved.NeedsRender(moved)
+		|| !RenderState{ last.source, { 13, 3 } }.NeedsRender(last)
+		|| !RenderState{ last.source, { 12, 2 } }.NeedsRender(last)
+		|| RenderState{ std::nullopt, last.below }.NeedsRender(last)) return false;
+
+	float p[kParamCount];
+	memcpy(p, kDefaults, sizeof p);
+	const float base = RenderPadding(p, 2, 30, 1);
+	p[14] = 80; p[15] = -100; p[19] = 120;
+	if (RenderPadding(p, 2, 30, 1) != base || RenderPadding(p, 2, 30, 2) <= base) return false;
+	p[13] = 0.5f;
+	if (RenderPadding(p, 2, 30, 1) < 440) return false;
+	p[13] = 0; p[18] = 0.5f;
+	if (RenderPadding(p, 2, 30, 1) < 360) return false;
+	p[18] = 0; p[2] = 0; p[5] = 0;
+	if (RenderPadding(p, 2, 30, 1) >= base) return false;
+
+	unsigned char rgba[8 * 6 * 4] = {};
+	rgba[0] = 255; // invisible RGB cannot extend the crop
+	if (!AlphaBounds(rgba, 8, 6).Empty()) return false;
+	rgba[(2 * 8 + 3) * 4 + 3] = 1;
+	rgba[(4 * 8 + 5) * 4 + 3] = 255;
+	const PixelBounds crop = AlphaBounds(rgba, 8, 6);
+	return crop.left == 3 && crop.top == 2 && crop.right == 6 && crop.bottom == 5;
+}
 
 // Screenshot of the window once the page has drawn, to `out` (BMP).
 static void Shoot(const char* out)
@@ -44,6 +76,9 @@ static void Shoot(const char* out)
 
 int main(int argc, char** argv)
 {
+	const bool renderLogic = RenderLogicPasses();
+	puts(renderLogic ? "AI notifier, margin and alpha crop: PASS" : "AI notifier, margin and alpha crop: FAIL");
+	if (!renderLogic) return 1;
 	constexpr auto logger = glass_log::Config();
 	static_assert(logger.tag[0] == 'A' && logger.tag[1] == 'I' && logger.tag[2] == '\0');
 	SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -59,6 +94,9 @@ int main(int argc, char** argv)
 			if ($("letters").style.display === "none" || $("row20").parentNode !== $("context")
 				|| $("suggestion").textContent !== "Try Smoked" || params[12] !== 0) {
 				throw new Error("Panel context did not initialize");
+			}
+			if (params.some((value, i) => i !== 3 && Math.abs(value - DEFAULTS[i]) > 0.0001)) {
+				throw new Error("Illustrator initial values differ from shared defaults");
 			}
 			for (const row of document.querySelectorAll(".row")) {
 				const info = row.querySelector(".row-info");

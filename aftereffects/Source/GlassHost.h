@@ -16,9 +16,9 @@ unsigned lg_param_count();
 const int kCoreCount = 62; // glass_core::Params
 
 // Order = glass_core::Params. Same numbers as photoshop/looks.js DEFAULTS (aftereffects/params.test.js checks it).
-const float kDefaults[kCoreCount] = { -45, 0.75f, 80, 16, 20, 3, 30, 0.06f, 1.2f, 1, 1, 1, 0, 0, 24, 8, 0, 1.5f, 0, 40, 24, 0.32f, 1.2f, 1.5f, 1, 0, 12, 1, 1, 1,
+const float kDefaults[kCoreCount] = { -45, 0.75f, 60, 16, 20, 4, 40, 0.02f, 1.15f, 1, 1, 1, 0, 0, 24, 8, 0, 1.5f, 0, 40, 24, 0, 0.9f, 1.5f, 1, 0, 12, 1, 1, 1,
 	0, 0, 1, 0.2f, 0, -45, 1, 1, 1, 1, 1, 1,
-	0, 0.5f, 18, 0, 0, 0,
+	0.85f, 0.35f, 24, 0.4f, 0, 0,
 	0, 10, 1, 1, 1, 1, 1, 1, 0, 0, 24, 0, 0, 135 };
 // Lengths: authored in full-resolution px, scaled by the host's downsample at render.
 const int kLengths[] = { 3, 5, 14, 15, 17, 19, 20, 22, 26, 31, 44, 49, 58, 60 };
@@ -138,14 +138,14 @@ const Row kRows[] = {
 	{ P_E_SHAPE2, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 
 	{ P_T_QUICK, K_TOPIC_CLOSED, -1, "Quick adjust", 0, 0, 0, 0, nullptr },
-	{ P_FROST, K_FLOAT, 5, "Frost", 0, 200, 3, 0, nullptr },
-	{ P_LENS, K_FLOAT, 2, "Lens", 0, 200, 80, 0, nullptr },
+	{ P_FROST, K_FLOAT, 5, "Frost", 0, 200, 4, 0, nullptr },
+	{ P_LENS, K_FLOAT, 2, "Lens", 0, 200, 60, 0, nullptr },
 	{ P_EDGE, K_FLOAT, 3, "Edge width", 1, 300, 30, 0, nullptr }, // starts stronger than the panel (params.test.js): on a video frame 16 barely shows
 	{ P_SHINE, K_FLOAT, 1, "Shine", 0, 1, 0.75f, 2, nullptr },
 	{ P_E_QUICK, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 
 	{ P_T_LENS, K_TOPIC_CLOSED, -1, "Lens", 0, 0, 0, 0, nullptr },
-	{ P_SOFT, K_FLOAT, 6, "Edge softness", 0, 100, 30, 0, nullptr },
+	{ P_SOFT, K_FLOAT, 6, "Edge softness", 0, 100, 40, 0, nullptr },
 	{ P_DISP, K_FLOAT, 4, "Dispersion", 0, 100, 20, 0, nullptr },
 	{ P_MERGE, K_FLOAT, 20, "Merge", 0, 200, 24, 0, nullptr },
 	{ P_LIQUID_LETTERS, K_CHECK, -1, "Liquid letters", 0, 1, 0, 0, nullptr },
@@ -157,8 +157,8 @@ const Row kRows[] = {
 	{ P_E_LIGHT, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 
 	{ P_T_COLOUR, K_TOPIC_CLOSED, -1, "Colour", 0, 0, 0, 0, nullptr },
-	{ P_BRIGHT, K_FLOAT, 7, "Brightness", -1, 1, 0.06f, 2, nullptr },
-	{ P_VIVID, K_FLOAT, 8, "Vividness", 0, 2, 1.2f, 2, nullptr },
+	{ P_BRIGHT, K_FLOAT, 7, "Brightness", -1, 1, 0.02f, 2, nullptr },
+	{ P_VIVID, K_FLOAT, 8, "Vividness", 0, 2, 1.15f, 2, nullptr },
 	{ P_TINT, K_COLOR, 9, "Tint colour", 0, 0, 0, 0, nullptr },
 	{ P_TINT_AMT, K_FLOAT, 12, "Tint amount", 0, 1, 0, 2, nullptr },
 	{ P_E_COLOUR, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
@@ -197,8 +197,8 @@ const Row kRows[] = {
 	{ P_E_GRAIN, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 
 	{ P_T_ADV, K_TOPIC_CLOSED, -1, "Advanced", 0, 0, 0, 0, nullptr },
-	{ P_EMBOSS, K_FLOAT, 21, "Emboss", 0, 1, 0.32f, 2, nullptr },
-	{ P_RIM, K_FLOAT, 22, "Rim line", 0.2f, 8, 1.2f, 1, nullptr },
+	{ P_EMBOSS, K_FLOAT, 21, "Emboss", 0, 1, 0, 2, nullptr },
+	{ P_RIM, K_FLOAT, 22, "Rim line", 0.2f, 8, 0.9f, 1, nullptr },
 	{ P_IOR, K_FLOAT, 23, "Glass type", 1, 2.4f, 1.5f, 2, nullptr },
 	{ P_SHEEN, K_FLOAT, 24, "Sheen", 0, 2, 1, 2, nullptr },
 	{ P_E_ADV, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
@@ -226,10 +226,10 @@ const Row kRows[] = {
 	{ P_E_LIQUID, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 	// Apple glass (core 42..47): edge glare, Fresnel, sharp rim, dome. Appended, so saved projects keep their indices.
 	{ P_T_APPLE, K_TOPIC_CLOSED, -1, "Apple glass", 0, 0, 0, 0, nullptr },
-	{ P_GLARE, K_FLOAT, 42, "Edge glare", 0, 1, 0, 2, nullptr },
-	{ P_GLARE_FOCUS, K_FLOAT, 43, "Glare focus", 0, 1, 0.5f, 2, nullptr },
-	{ P_GLARE_SIZE, K_FLOAT, 44, "Glare size", 1, 100, 18, 0, nullptr },
-	{ P_FRESNEL, K_FLOAT, 45, "Fresnel", 0, 1, 0, 2, nullptr },
+	{ P_GLARE, K_FLOAT, 42, "Edge glare", 0, 1, 0.85f, 2, nullptr },
+	{ P_GLARE_FOCUS, K_FLOAT, 43, "Glare focus", 0, 1, 0.35f, 2, nullptr },
+	{ P_GLARE_SIZE, K_FLOAT, 44, "Glare size", 1, 100, 24, 0, nullptr },
+	{ P_FRESNEL, K_FLOAT, 45, "Fresnel", 0, 1, 0.4f, 2, nullptr },
 	{ P_SHARP_RIM, K_FLOAT, 46, "Sharp rim", 0, 1, 0, 2, nullptr },
 	{ P_DOME, K_FLOAT, 47, "Dome", 0, 1, 0, 2, nullptr },
 	{ P_E_APPLE, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },

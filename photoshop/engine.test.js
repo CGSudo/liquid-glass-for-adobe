@@ -3,6 +3,7 @@ const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const { createWasmEngine } = require("./engine.js");
+const { DEFAULTS } = require("./looks.js");
 
 const eng = createWasmEngine(fs.readFileSync(path.join(__dirname, "glass_core.wasm")));
 const w = 64, h = 64;
@@ -16,6 +17,15 @@ const c = (32 * w + 32) * 4;
 assert.deepStrictEqual([...glass.slice(c, c + 4)], [bd[c], bd[c + 1], bd[c + 2], 255]);
 assert.strictEqual(glass[3], 0);
 assert.strictEqual(under.length, w * h * 4);
+const defaultMask = disk(32, 24);
+const defaults = Float32Array.from(DEFAULTS);
+const flatBackdrop = new Uint8Array(w * h * 4).fill(96);
+const fresh = eng.render(defaults, flatBackdrop, defaultMask, w, h);
+defaults[42] = defaults[45] = 0;
+const withoutEdgeLight = eng.render(defaults, flatBackdrop, defaultMask, w, h).glass;
+assert.ok(fresh.glass.some((v, i) => i % 4 !== 3 && v > withoutEdgeLight[i]), "default edge light brightens the glass");
+assert.ok(defaultMask.every((v, i) => fresh.glass[i * 4 + 3] === v), "default glass keeps the shape alpha");
+assert.ok(fresh.under.every((v) => v === 0), "fresh glass has no shadow or dim halo");
 // An outdated caller with too few settings is refused instead of reading past its buffer.
 assert.throws(() => eng.render(neutral.slice(0, 48), bd, disk(32, 24), w, h), /expected 62 settings/);
 
