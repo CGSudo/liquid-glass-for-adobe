@@ -96,7 +96,7 @@ enum ParamId {
 	P_T_OV8, P_OV8_ON, P_OV8_BULGE, P_OV8_LENS, P_OV8_FROST, P_OV8_TINT, P_OV8_TINT_AMT, P_E_OV8,
 };
 
-enum Kind { K_TOPIC, K_TOPIC_CLOSED, K_END, K_FLOAT, K_ANGLE, K_COLOR, K_POPUP, K_CHECK, K_POINT, K_LAYER, K_LOOK };
+enum Kind { K_TOPIC_CLOSED, K_END, K_FLOAT, K_ANGLE, K_COLOR, K_POPUP, K_CHECK, K_POINT, K_LAYER, K_LOOK };
 
 struct Row {
 	int id;
@@ -115,7 +115,7 @@ const char kShapeItems[] = "Rounded rectangle|Ellipse|Pill";
 const Row kRows[] = {
 	{ P_LOOK, K_LOOK, -1, "Look", 0, 0, 0, 0, kLookItems },
 
-	{ P_T_SHAPE, K_TOPIC, -1, "Glass shape", 0, 0, 0, 0, nullptr },
+	{ P_T_SHAPE, K_TOPIC_CLOSED, -1, "Glass shape", 0, 0, 0, 0, nullptr },
 	{ P_TYPE, K_POPUP, -1, "Shape", 0, 0, 1, 0, kShapeItems },
 	{ P_CENTER, K_POINT, -1, "Center", 0, 50, 50, 0, nullptr },
 	{ P_WIDTH, K_FLOAT, -1, "Width", 0, 8000, 800, 0, nullptr },
@@ -137,51 +137,51 @@ const Row kRows[] = {
 	{ P_ROTATION2, K_ANGLE, -1, "Rotation", 0, 0, 0, 0, nullptr },
 	{ P_E_SHAPE2, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 
-	{ P_T_QUICK, K_TOPIC, -1, "Quick adjust", 0, 0, 0, 0, nullptr },
+	{ P_T_QUICK, K_TOPIC_CLOSED, -1, "Quick adjust", 0, 0, 0, 0, nullptr },
 	{ P_FROST, K_FLOAT, 5, "Frost", 0, 200, 3, 0, nullptr },
 	{ P_LENS, K_FLOAT, 2, "Lens", 0, 200, 80, 0, nullptr },
 	{ P_EDGE, K_FLOAT, 3, "Edge width", 1, 300, 30, 0, nullptr }, // starts stronger than the panel (params.test.js): on a video frame 16 barely shows
 	{ P_SHINE, K_FLOAT, 1, "Shine", 0, 1, 0.75f, 2, nullptr },
 	{ P_E_QUICK, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 
-	{ P_T_LENS, K_TOPIC, -1, "Lens", 0, 0, 0, 0, nullptr },
+	{ P_T_LENS, K_TOPIC_CLOSED, -1, "Lens", 0, 0, 0, 0, nullptr },
 	{ P_SOFT, K_FLOAT, 6, "Edge softness", 0, 100, 30, 0, nullptr },
 	{ P_DISP, K_FLOAT, 4, "Dispersion", 0, 100, 20, 0, nullptr },
 	{ P_MERGE, K_FLOAT, 20, "Merge", 0, 200, 24, 0, nullptr },
 	{ P_LIQUID_LETTERS, K_CHECK, -1, "Liquid letters", 0, 1, 0, 0, nullptr },
 	{ P_E_LENS, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 
-	{ P_T_LIGHT, K_TOPIC, -1, "Light", 0, 0, 0, 0, nullptr },
+	{ P_T_LIGHT, K_TOPIC_CLOSED, -1, "Light", 0, 0, 0, 0, nullptr },
 	{ P_ANGLE, K_ANGLE, 0, "Direction", 0, 0, -45, 0, nullptr },
 	{ P_FOLLOW, K_CHECK, -1, "Light follows motion", 0, 0, 0, 0, nullptr },
 	{ P_E_LIGHT, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 
-	{ P_T_COLOUR, K_TOPIC, -1, "Colour", 0, 0, 0, 0, nullptr },
+	{ P_T_COLOUR, K_TOPIC_CLOSED, -1, "Colour", 0, 0, 0, 0, nullptr },
 	{ P_BRIGHT, K_FLOAT, 7, "Brightness", -1, 1, 0.06f, 2, nullptr },
 	{ P_VIVID, K_FLOAT, 8, "Vividness", 0, 2, 1.2f, 2, nullptr },
 	{ P_TINT, K_COLOR, 9, "Tint colour", 0, 0, 0, 0, nullptr },
 	{ P_TINT_AMT, K_FLOAT, 12, "Tint amount", 0, 1, 0, 2, nullptr },
 	{ P_E_COLOUR, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 
-	{ P_T_SHADOW, K_TOPIC, -1, "Drop shadow", 0, 0, 0, 0, nullptr },
+	{ P_T_SHADOW, K_TOPIC_CLOSED, -1, "Drop shadow", 0, 0, 0, 0, nullptr },
 	{ P_SH_DARK, K_FLOAT, 13, "Darkness", 0, 1, 0.25f, 2, nullptr }, // likewise
 	{ P_SH_SOFT, K_FLOAT, 14, "Softness", 0, 100, 24, 0, nullptr },
 	{ P_SH_DROP, K_FLOAT, 15, "Drop", -50, 50, 8, 0, nullptr },
 	{ P_E_SHADOW, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 
-	{ P_T_DIM, K_TOPIC, -1, "Dim background", 0, 0, 0, 0, nullptr },
+	{ P_T_DIM, K_TOPIC_CLOSED, -1, "Dim background", 0, 0, 0, 0, nullptr },
 	{ P_DIM, K_FLOAT, 18, "Amount", 0, 1, 0, 2, nullptr },
 	{ P_DIM_SPREAD, K_FLOAT, 19, "Spread", 0, 200, 40, 0, nullptr },
 	{ P_E_DIM, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 
-	{ P_T_GLOW, K_TOPIC, -1, "Inner glow", 0, 0, 0, 0, nullptr },
+	{ P_T_GLOW, K_TOPIC_CLOSED, -1, "Inner glow", 0, 0, 0, 0, nullptr },
 	{ P_GLOW, K_FLOAT, 25, "Amount", 0, 1, 0, 2, nullptr },
 	{ P_GLOW_SIZE, K_FLOAT, 26, "Size", 1, 100, 12, 0, nullptr },
 	{ P_GLOW_COLOR, K_COLOR, 27, "Glow colour", 0, 0, 0, 0, nullptr },
 	{ P_GLOW_BLEND, K_POPUP, 30, "Blend mode", 0, 0, 1, 0, "Normal|Screen|Overlay|Soft light|Add|Multiply" },
 	{ P_E_GLOW, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 
-	{ P_T_STROKE, K_TOPIC, -1, "Stroke", 0, 0, 0, 0, nullptr },
+	{ P_T_STROKE, K_TOPIC_CLOSED, -1, "Stroke", 0, 0, 0, 0, nullptr },
 	{ P_ST_WIDTH, K_FLOAT, 31, "Width", 0, 50, 0, 1, nullptr },
 	{ P_ST_FILL, K_POPUP, 34, "Fill", 0, 0, 1, 0, "Solid colour|Gradient" },
 	{ P_ST_COLOR, K_COLOR, 36, "Colour", 0, 0, 0, 0, nullptr },
@@ -191,7 +191,7 @@ const Row kRows[] = {
 	{ P_ST_ANGLE, K_ANGLE, 35, "Angle", 0, 0, -45, 0, nullptr },
 	{ P_E_STROKE, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 
-	{ P_T_GRAIN, K_TOPIC, -1, "Film grain", 0, 0, 0, 0, nullptr },
+	{ P_T_GRAIN, K_TOPIC_CLOSED, -1, "Film grain", 0, 0, 0, 0, nullptr },
 	{ P_GRAIN, K_FLOAT, 16, "Amount", 0, 1, 0, 2, nullptr },
 	{ P_GRAIN_SIZE, K_FLOAT, 17, "Size", 0.5f, 12, 1.5f, 1, nullptr },
 	{ P_E_GRAIN, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
@@ -203,19 +203,19 @@ const Row kRows[] = {
 	{ P_SHEEN, K_FLOAT, 24, "Sheen", 0, 2, 1, 2, nullptr },
 	{ P_E_ADV, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 
-	{ P_T_ANIM, K_TOPIC, -1, "Animation", 0, 0, 0, 0, nullptr },
+	{ P_T_ANIM, K_TOPIC_CLOSED, -1, "Animation", 0, 0, 0, 0, nullptr },
 	{ P_WOBBLE, K_FLOAT, -1, "Wobble", 0, 100, 0, 1, nullptr },
 	{ P_WOBBLE_SPEED, K_FLOAT, -1, "Wobble speed", 0, 10, 1, 2, nullptr },
 	{ P_E_ANIM, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 #ifdef LG_BRIGHTNESS
-	{ P_T_LUMA, K_TOPIC, -1, "Brightness shape", 0, 0, 0, 0, nullptr },
+	{ P_T_LUMA, K_TOPIC_CLOSED, -1, "Brightness shape", 0, 0, 0, 0, nullptr },
 	{ P_THRESHOLD, K_FLOAT, -1, "Threshold", 0, 1, 0.5f, 2, nullptr },
 	{ P_MASK_SOFTNESS, K_FLOAT, -1, "Softness", 0, 1, 1, 2, nullptr },
 	{ P_INVERT, K_CHECK, -1, "Invert", 0, 1, 0, 0, nullptr },
 	{ P_E_LUMA, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 #endif
 	// Liquid motion: the glass moves like water when its shape moves. Last, so saved projects keep every earlier index.
-	{ P_T_LIQUID, K_TOPIC, -1, "Liquid motion", 0, 0, 0, 0, nullptr },
+	{ P_T_LIQUID, K_TOPIC_CLOSED, -1, "Liquid motion", 0, 0, 0, 0, nullptr },
 	{ P_LIQUID, K_CHECK, -1, "Liquid", 0, 1, 0, 0, nullptr },
 	{ P_LIQ_AMOUNT, K_FLOAT, -1, "Liquid amount", 0, 200, 100, 0, nullptr },
 	{ P_VISCOSITY, K_FLOAT, -1, "Viscosity", 0, 100, 45, 0, nullptr },
@@ -225,7 +225,7 @@ const Row kRows[] = {
 	{ P_RIPPLES, K_FLOAT, -1, "Ripples", 0, 100, 25, 0, nullptr },
 	{ P_E_LIQUID, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 	// Apple glass (core 42..47): edge glare, Fresnel, sharp rim, dome. Appended, so saved projects keep their indices.
-	{ P_T_APPLE, K_TOPIC, -1, "Apple glass", 0, 0, 0, 0, nullptr },
+	{ P_T_APPLE, K_TOPIC_CLOSED, -1, "Apple glass", 0, 0, 0, 0, nullptr },
 	{ P_GLARE, K_FLOAT, 42, "Edge glare", 0, 1, 0, 2, nullptr },
 	{ P_GLARE_FOCUS, K_FLOAT, 43, "Glare focus", 0, 1, 0.5f, 2, nullptr },
 	{ P_GLARE_SIZE, K_FLOAT, 44, "Glare size", 1, 100, 18, 0, nullptr },
@@ -234,7 +234,7 @@ const Row kRows[] = {
 	{ P_DOME, K_FLOAT, 47, "Dome", 0, 1, 0, 2, nullptr },
 	{ P_E_APPLE, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 	// Liquid layers: with "Shape from layer" as the first, up to 8 layers become one liquid body that merges (Merge).
-	{ P_T_GROUP, K_TOPIC, -1, "Liquid layers", 0, 0, 0, 0, nullptr },
+	{ P_T_GROUP, K_TOPIC_CLOSED, -1, "Liquid layers", 0, 0, 0, 0, nullptr },
 	{ P_SLOT2, K_LAYER, -1, "Layer 2", 0, 0, 0, 0, nullptr },
 	{ P_SLOT3, K_LAYER, -1, "Layer 3", 0, 0, 0, 0, nullptr },
 	{ P_SLOT4, K_LAYER, -1, "Layer 4", 0, 0, 0, 0, nullptr },
@@ -243,7 +243,7 @@ const Row kRows[] = {
 	{ P_SLOT7, K_LAYER, -1, "Layer 7", 0, 0, 0, 0, nullptr },
 	{ P_SLOT8, K_LAYER, -1, "Layer 8", 0, 0, 0, 0, nullptr },
 	{ P_E_GROUP, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
-	{ P_T_EXTRA, K_TOPIC, -1, "Glass extras", 0, 0, 0, 0, nullptr },
+	{ P_T_EXTRA, K_TOPIC_CLOSED, -1, "Glass extras", 0, 0, 0, 0, nullptr },
 	{ P_IRID, K_FLOAT, 48, "Iridescence", 0, 1, 0, 2, nullptr },
 	{ P_IRID_SIZE, K_FLOAT, 49, "Iridescence size", 1, 100, 10, 0, nullptr },
 	{ P_LIGHT_COLOR, K_COLOR, 50, "Main light colour", 0, 0, 0, 0, nullptr },

@@ -1,44 +1,75 @@
-// Included after the host's look action; only PF_Cmd_EVENT accesses this UI state.
+// Included after ApplyLookToParams. Drawbot state is accessed on the UI thread.
 #pragma once
 #include "GlassStudioModel.h"
-#include <shellapi.h>
-#pragma comment(lib, "shell32.lib")
+#include "AE_EffectSuites.h"
+#include <mutex>
+#include <utility>
 
 namespace studio_ui {
-using studio::Box;
-using studio::Hit;
-using studio::Target;
-using studio::None;
-using studio::Blob;
-using studio::LookCard;
-using studio::TabButton;
-using studio::Control;
-using studio::AboutLink;
+using namespace studio;
+constexpr unsigned Ink = 0x101216, Surface = 0x16191f, Text = 0xeef2f8, Muted = 0xa3adbc,
+	Border = 0x313846, Blue = 0x0057ff, BlueLight = 0x6ca8ff;
+
 struct State {
-	int tab = 0;
+	PF_ProgPtr owner = nullptr;
+	int page = 0, openTopic = 0;
+	ULONGLONG nextContextRead = 0;
 	Hit hover;
-	Hit pressed;
-	studio::Skin skin;
-	bool textLayer = false, adjustment = false, savedText = false, savedLiquid = false;
-	int letterWidth = 0, letterHeight = 0;
-	std::vector<unsigned char> letters;
-	float bx[2] = { 0.39f, 0.61f }, by[2] = { 0.5f, 0.5f };
-	float savedCore[kCoreCount] = {}, savedX[2] = {}, savedY[2] = {};
-	int savedWidth = 0;
-	int thumbWidth[kLookCount] = {}, thumbHeight[kLookCount] = {};
-	std::vector<unsigned char> hero, thumbs[kLookCount];
-	std::string status;
+	Context context;
+	CachedPreview preview;
+	int thumbWidth[kLookCount] = {};
+	std::vector<unsigned char> thumbs[kLookCount];
 };
-// shortcut: tabs, hover and demo positions are shared between effect windows, use per-context state if independent windows are needed.
 static State state;
-static const std::vector<studio::Tab> tabs = studio::Tabs();
+
+// Render threads publish only the suggested look. No pixels or Adobe handles are retained.
+struct Sample { PF_ProgPtr owner = nullptr; int look = -1; };
+static std::mutex sampleLock;
+static Sample samples[64];
+static size_t nextSample = 0;
+
+static void PublishSample(PF_ProgPtr owner, int look)
+{
+	std::lock_guard<std::mutex> lock(sampleLock);
+	for (auto& sample : samples) if (sample.owner == owner) {
+		sample = look < 0 ? Sample{} : Sample{ owner, look };
+		return;
+	}
+	if (look >= 0) samples[nextSample++ % _countof(samples)] = { owner, look };
+}
+
+static int SampledLook(PF_ProgPtr owner)
+{
+	std::lock_guard<std::mutex> lock(sampleLock);
+	for (const auto& sample : samples) if (sample.owner == owner) return sample.look;
+	return -1;
+}
+
+static void SampleBackdrop(PF_InData* in, PixFmt fmt, const World& world)
+{
+	if (in->appl_id == kAppID_Premiere) return;
+	int look = -1;
+	switch (fmt) {
+	case FMT_ARGB8: look = SuggestLook<PxARGB8>(world); break;
+	case FMT_ARGB16: look = SuggestLook<PxARGB16>(world); break;
+	case FMT_ARGBF: look = SuggestLook<PxARGBF>(world); break;
+	default: break;
+	}
+	PublishSample(in->effect_ref, look);
+}
 
 static DRAWBOT_ColorRGBA Colour(unsigned hex)
 {
 	return { ((hex >> 16) & 255) / 255.f, ((hex >> 8) & 255) / 255.f, (hex & 255) / 255.f, 1 };
 }
-const unsigned Background = 0x141716, Green = 0x45c891,
-	Text = 0xf2f7f4, Muted = 0xc0d0c8, Border = 0x5b766c;
+
+static std::wstring Wide(const std::string& text)
+{
+	const int size = MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), nullptr, 0);
+	std::wstring result(size, L'\0');
+	if (size) MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), result.data(), size);
+	return result;
+}
 
 struct Canvas {
 	AEFX_DrawbotSuitesScoper scope;
@@ -84,17 +115,16 @@ struct Canvas {
 			DRAWBOT_ErrorToException(s->surface_suiteP->FillPath(surface, brush, path, kDRAWBOT_FillType_Default));
 		}
 	}
-	void Label(const char* text, float x, float y, unsigned hex = Text, float size = studio::kLabelSize, float width = 380)
+	void Label(const char* text, float x, float y, unsigned hex = Text, float size = 12, float width = 380, bool right = false)
 	{
-		std::vector<DRAWBOT_UTF16Char> wide;
-		for (const unsigned char* p = (const unsigned char*)text; *p; p++) wide.push_back(*p);
-		wide.push_back(0);
+		const auto utf16 = Wide(text);
+		const std::vector<DRAWBOT_UTF16Char> wide(utf16.c_str(), utf16.c_str() + utf16.size() + 1);
 		auto c = Colour(hex);
 		DRAWBOT_BrushP brush(s->supplier_suiteP, supplier, &c);
 		DRAWBOT_FontP font(s->supplier_suiteP, supplier, size);
 		DRAWBOT_PointF32 origin = { ox + x, oy + y };
 		DRAWBOT_ErrorToException(s->surface_suiteP->DrawString(surface, brush, font, wide.data(), &origin,
-			kDRAWBOT_TextAlignment_Left, kDRAWBOT_TextTruncation_EndEllipsis, width));
+			right ? kDRAWBOT_TextAlignment_Right : kDRAWBOT_TextAlignment_Left, kDRAWBOT_TextTruncation_EndEllipsis, width));
 	}
 	void Image(const std::vector<unsigned char>& pixels, int w, int h, float x, float y)
 	{
@@ -105,94 +135,6 @@ struct Canvas {
 		owned.Reset(image, false);
 		DRAWBOT_PointF32 origin = { ox + x, oy + y };
 		DRAWBOT_ErrorToException(s->surface_suiteP->DrawImage(surface, image, &origin, 1));
-	}
-	void Help(const std::string& text, Box box)
-	{
-		// Drawbot exposes no text metrics; measure the Windows UI font before wrapping.
-		HDC dc = CreateCompatibleDC(nullptr);
-		if (!dc) throw PF_Err_OUT_OF_MEMORY;
-		auto lines = studio::WrapHelp(text, box.w, [&](const char* line, int size) {
-			HFONT font = CreateFontW(-size, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-				OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Segoe UI");
-			if (!font) return box.w + 1;
-			HGDIOBJ old = SelectObject(dc, font);
-			SIZE extent = {};
-			const bool measured = GetTextExtentPoint32A(dc, line, (int)std::strlen(line), &extent) != 0;
-			SelectObject(dc, old); DeleteObject(font);
-			return measured ? (float)extent.cx : box.w + 1;
-		});
-		DeleteDC(dc);
-		Label(lines.first.c_str(), box.x, box.y + 12, Muted, (float)lines.size, box.w);
-		Label(lines.second.c_str(), box.x, box.y + 28, Muted, (float)lines.size, box.w);
-	}
-	void Glass(Box b, bool active = false)
-	{
-		const auto* skin = state.skin.Find(b, active);
-		if (skin) Image(skin->pixels, (int)std::ceil(b.w), (int)std::ceil(b.h), b.x, b.y);
-	}
-	void Thumb(float x, float y)
-	{
-		const auto* skin = state.skin.Find({ 0, 0, 20, 20 }, true);
-		if (skin) Image(skin->pixels, 20, 20, x - 10, y - 10);
-		Round({ x - 9, y - 9, 18, 18 }, 9, 0xc1f9df, true);
-	}
-	void Line(std::initializer_list<DRAWBOT_PointF32> points, float x, float y, unsigned hex = Muted)
-	{
-		DRAWBOT_PathP path(s->supplier_suiteP, supplier);
-		bool first = true;
-		for (auto p : points) {
-			if (first) { DRAWBOT_ErrorToException(s->path_suiteP->MoveTo(path, ox + x + p.x, oy + y + p.y)); }
-			else { DRAWBOT_ErrorToException(s->path_suiteP->LineTo(path, ox + x + p.x, oy + y + p.y)); }
-			first = false;
-		}
-		auto colour = Colour(hex);
-		DRAWBOT_PenP pen(s->supplier_suiteP, supplier, &colour, 1.35f);
-		DRAWBOT_ErrorToException(s->surface_suiteP->StrokePath(surface, pen, path));
-	}
-	// Coordinates follow the shared 16 px line icons in photoshop/looks.js.
-	void Icon(const char* name, float x, float y, unsigned colour = Muted)
-	{
-		auto is = [&](const char* n) { return !std::strcmp(name, n); };
-		auto line = [&](std::initializer_list<DRAWBOT_PointF32> p) { Line(p, x, y, colour); };
-		auto circle = [&](float cx, float cy, float r) { Round({ x + cx - r, y + cy - r, r * 2, r * 2 }, r, colour, true); };
-		auto rect = [&](float a, float b, float w, float h, float r) { Round({ x + a, y + b, w, h }, r, colour, true); };
-		if (is("presets")) { for (int j : {2, 9}) for (int i : {2, 9}) rect((float)i, (float)j, 5, 5, 1.2f); }
-		else if (is("advanced")) {
-			line({{2,4},{9,4}}); line({{12,4},{14,4}}); line({{2,8},{4,8}}); line({{7,8},{14,8}}); line({{2,12},{11,12}});
-			circle(10.5f,4,1.5f); circle(5.5f,8,1.5f); circle(12.5f,12,1.5f);
-		} else if (is("lens")) { circle(6.8f,6.8f,4.6f); line({{10.2f,10.2f},{14,14}}); line({{4.6f,6.2f},{5.2f,5},{6.4f,4.4f}}); }
-		else if (is("sun")) {
-			circle(8,8,2.6f); line({{8,1.5f},{8,3.1f}}); line({{8,12.9f},{8,14.5f}}); line({{1.5f,8},{3.1f,8}}); line({{12.9f,8},{14.5f,8}});
-			line({{3.4f,3.4f},{4.5f,4.5f}}); line({{11.5f,11.5f},{12.6f,12.6f}}); line({{3.4f,12.6f},{4.5f,11.5f}}); line({{11.5f,4.5f},{12.6f,3.4f}});
-		} else if (is("frost")) {
-			line({{8,1.8f},{8,14.2f}}); line({{2.6f,4.9f},{13.4f,11.1f}}); line({{2.6f,11.1f},{13.4f,4.9f}});
-			line({{6.4f,2.6f},{8,4.2f},{9.6f,2.6f}}); line({{6.4f,13.4f},{8,11.8f},{9.6f,13.4f}});
-		} else if (is("diamond")) {
-			line({{4.5f,2.5f},{11.5f,2.5f},{14.5f,6.1f},{8,14},{1.5f,6.1f},{4.5f,2.5f}});
-			line({{1.5f,6.1f},{14.5f,6.1f}}); line({{6,2.5f},{5,6.1f},{8,14},{11,6.1f},{10,2.5f}});
-		} else if (is("shadow")) { rect(2,2,8.5f,8.5f,2); line({{12.5f,5.5f},{12.5f,12},{12,13},{11,13.5f},{5.5f,13.5f}}); }
-		else if (is("glow") || is("stroke")) { rect(2,2,12,12,3.5f); rect(4.5f,4.5f,7,7,1.8f); }
-		else if (is("film")) {
-			rect(3,1.8f,10,12.4f,1.2f); line({{5.5f,1.8f},{5.5f,14.2f}}); line({{10.5f,1.8f},{10.5f,14.2f}});
-			for (float v : {4.5f,8.f,11.5f}) { line({{3,v},{5.5f,v}}); line({{10.5f,v},{13,v}}); }
-		} else if (is("info")) { circle(8,8,6.2f); line({{8,7.2f},{8,11.2f}}); circle(8,4.9f,0.35f); }
-		else if (is("blend")) { circle(6,8,4.2f); circle(10,8,4.2f); }
-		else if (is("palette")) {
-			// The palette outline is sampled from the shared SVG's circular bowl and paint well.
-			line({{8,2},{5,2.8f},{2.8f,5},{2,8},{2.8f,11},{5,13.2f},{8,14},{8.8f,13.4f},{8.8f,12.4f},{8.5f,11.5f},{9.7f,10.7f},{11,10.7f},{13.1f,9.8f},{14,7.7f},{13.2f,5},{11,2.8f},{8,2}});
-			circle(5,7.5f,0.6f); circle(7.4f,4.8f,0.6f); circle(10.6f,5.4f,0.6f);
-		} else if (is("moon")) { line({{13,10.2f},{11,11},{8.5f,10.8f},{6.5f,9.2f},{5.4f,6.5f},{5.8f,3},{3.4f,4.4f},{2.4f,7.2f},{3,10.2f},{5,12.4f},{8,13.2f},{11,12.4f},{13,10.2f}}); }
-		else { rect(2,3,12,10,3.5f); line({{4.5f,6.5f},{5,5.2f},{6.5f,4.5f}}); }
-	}
-	void Dial(Box b, float angle, bool hover)
-	{
-		float radius = b.w / 2, cx = b.x + radius, cy = b.y + radius;
-		Glass(b);
-		Round(b, radius, hover ? Green : Border, true);
-		const float a = angle * 3.14159265f / 180;
-		Icon("sun", cx - 8, cy - 8, 0xffda91);
-		float x = cx + std::sin(a) * (radius - 3), y = cy - std::cos(a) * (radius - 3);
-		Round({ x - 4, y - 4, 8, 8 }, 4, 0xffe9bd);
 	}
 };
 
@@ -214,14 +156,6 @@ static bool SetValue(const Row& r, PF_ParamDef& p, float v)
 		v = studio::Clamp(v, r.min, r.max);
 		if (v == Value(r, p)) return false;
 		p.u.fs_d.value = v; break;
-	case K_ANGLE: {
-		PF_Fixed angle = FLOAT2FIX(std::remainder(v, 360.f));
-		if (angle == p.u.ad.value) return false;
-		p.u.ad.value = angle; break;
-	}
-	case K_POPUP:
-		if ((A_long)v == p.u.pd.value) return false;
-		p.u.pd.value = (A_long)v; break;
 	case K_CHECK:
 		if ((v != 0) == (p.u.bd.value != 0)) return false;
 		p.u.bd.value = v != 0; break;
@@ -245,334 +179,418 @@ static void Core(PF_ParamDef* params[], float* core)
 	}
 }
 
-// Metadata only: drawing must never acquire a comp frame or enter the renderer.
-static std::string Status(PF_InData* in, PF_OutData* out)
+static bool IsAnimated(AEGP_LayerH layer, const AEGP_StreamSuite6* streams, const AEGP_DynamicStreamSuite4* dynamic)
 {
-	state.textLayer = false;
-	state.adjustment = false;
-	if (in->appl_id == kAppID_Premiere) return "Glass from needs an adjustment layer and hidden source track";
+	const AEGP_LayerStream transforms[] = { AEGP_LayerStream_POSITION, AEGP_LayerStream_SCALE, AEGP_LayerStream_ROTATION,
+		AEGP_LayerStream_ANCHORPOINT, AEGP_LayerStream_ORIENTATION, AEGP_LayerStream_ROTATE_X, AEGP_LayerStream_ROTATE_Y };
+	for (const auto transform : transforms) {
+		AEGP_StreamRefH stream = nullptr;
+		if (streams->AEGP_GetNewLayerStream(gPlugin, layer, transform, &stream) || !stream) continue;
+		A_Boolean active = FALSE, separated = FALSE;
+		streams->AEGP_IsStreamTimevarying(stream, &active);
+		if (!active && transform == AEGP_LayerStream_POSITION && !dynamic->AEGP_AreDimensionsSeparated(stream, &separated) && separated) {
+			for (A_short axis = 0; axis < 3 && !active; axis++) {
+				AEGP_StreamRefH follower = nullptr;
+				if (!dynamic->AEGP_GetSeparationFollower(stream, axis, &follower) && follower) {
+					streams->AEGP_IsStreamTimevarying(follower, &active);
+					streams->AEGP_DisposeStream(follower);
+				}
+			}
+		}
+		streams->AEGP_DisposeStream(stream);
+		if (active) return true;
+	}
+	return false;
+}
+
+// Read stream metadata and resolve layer IDs at the current comp time. Never check out pixels here.
+static Context ReadContext(PF_InData* in, PF_OutData* out)
+{
+	Context context;
+	if (in->appl_id == kAppID_Premiere || !gPlugin) return context;
+	const int suggestion = SampledLook(in->effect_ref);
+	context.sampled = suggestion >= 0;
+	if (context.sampled) context.suggestion = suggestion;
 	AEFX_SuiteScoper<AEGP_PFInterfaceSuite1> pfi(in, kAEGPPFInterfaceSuite, kAEGPPFInterfaceSuiteVersion1, out);
 	AEFX_SuiteScoper<AEGP_LayerSuite9> ls(in, kAEGPLayerSuite, kAEGPLayerSuiteVersion9, out);
-	AEFX_SuiteScoper<AEGP_MemorySuite1> mem(in, kAEGPMemorySuite, kAEGPMemorySuiteVersion1, out);
-	AEGP_LayerH layer = nullptr;
-	AEGP_ObjectType type = AEGP_ObjectType_NONE;
-	AEGP_LayerFlags flags = 0;
-	if (pfi->AEGP_GetEffectLayer(in->effect_ref, &layer) || !layer || ls->AEGP_GetLayerObjectType(layer, &type) || ls->AEGP_GetLayerFlags(layer, &flags)) return "Layer status unavailable";
-	state.textLayer = type == AEGP_ObjectType_TEXT;
-	state.adjustment = (flags & AEGP_LayerFlag_ADJUSTMENT_LAYER) != 0;
-	if (flags & AEGP_LayerFlag_ADJUSTMENT_LAYER) return "Adjustment layer - uses input backdrop and Glass shape";
-	if (!OwnLayerType(type, flags) || !HasVideo(in, ls.get(), layer, type)) return "Use a shape, text, footage, solid or pre-comp layer";
+	AEFX_SuiteScoper<AEGP_StreamSuite6> ss(in, kAEGPStreamSuite, kAEGPStreamSuiteVersion6, out);
+	AEFX_SuiteScoper<AEGP_DynamicStreamSuite4> ds(in, kAEGPDynamicStreamSuite, kAEGPDynamicStreamSuiteVersion4, out);
+	AEFX_SuiteScoper<AEGP_EffectSuite5> fx(in, kAEGPEffectSuite, kAEGPEffectSuiteVersion5, out);
+	AEGP_LayerH owner = nullptr;
 	AEGP_CompH comp = nullptr;
-	A_long at = 0, count = 0;
-	if (ls->AEGP_GetLayerParentComp(layer, &comp) || ls->AEGP_GetLayerIndex(layer, &at) || ls->AEGP_GetCompNumLayers(comp, &count)) return "Layer status unavailable";
-	for (A_long i = at + 1; i < count; i++) {
-		AEGP_LayerH below = nullptr;
-		if (!ls->AEGP_GetCompLayerByIndex(comp, i, &below) && below && IsBackdropLayer(ls.get(), mem.get(), below)) return studio::BackdropStatus(true, false);
+	A_Time time = {};
+	if (pfi->AEGP_GetEffectLayer(in->effect_ref, &owner) || !owner || ls->AEGP_GetLayerParentComp(owner, &comp) || !comp ||
+		pfi->AEGP_ConvertEffectToCompTime(in->effect_ref, in->current_time, in->time_scale, &time)) return context;
+	AEGP_EffectRefH effect = nullptr;
+	AEGP_LayerH source[kSlots] = {};
+	if (!pfi->AEGP_GetNewEffectForEffect(gPlugin, in->effect_ref, &effect) && effect) {
+		for (int i = 0; i < kSlots; i++) {
+			AEGP_StreamRefH stream = nullptr;
+			if (ss->AEGP_GetNewEffectStreamByIndex(gPlugin, effect, IndexOf(SlotId(i)), &stream) || !stream) continue;
+			AEGP_StreamValue2 value = {};
+			if (!ss->AEGP_GetNewStreamValue(gPlugin, stream, AEGP_LTimeMode_CompTime, &time, FALSE, &value)) {
+				if (value.val.layer_id && !ls->AEGP_GetLayerFromLayerID(comp, value.val.layer_id, &source[i]) && source[i])
+					context.slots |= 1u << i;
+				ss->AEGP_DisposeStreamValue(&value);
+			}
+			ss->AEGP_DisposeStream(stream);
+		}
+		fx->AEGP_DisposeEffect(effect);
 	}
-	if (!gNewGlass.empty()) {
-		AEFX_SuiteScoper<AEGP_CompSuite12> cs(in, kAEGPCompSuite, kAEGPCompSuiteVersion12, out);
-		AEFX_SuiteScoper<AEGP_ItemSuite9> is(in, kAEGPItemSuite, kAEGPItemSuiteVersion9, out);
-		AEGP_ItemH item = nullptr;
-		AEGP_LayerIDVal id = 0;
-		A_long compID = 0;
-		if (!ls->AEGP_GetLayerID(layer, &id) && !cs->AEGP_GetItemFromComp(comp, &item) && !is->AEGP_GetItemID(item, &compID))
-			for (const NewGlass& g : gNewGlass) if (g.compItem == compID && g.layer == id) return studio::BackdropStatus(false, true);
+	AEGP_LayerFlags flags = 0;
+	if (!source[0] && !ls->AEGP_GetLayerFlags(owner, &flags) && !(flags & AEGP_LayerFlag_ADJUSTMENT_LAYER)) source[0] = owner;
+	for (const auto layer : source) if (layer) {
+		AEGP_ObjectType type = AEGP_ObjectType_NONE;
+		A_Boolean layer3D = FALSE;
+		if (!ls->AEGP_GetLayerObjectType(layer, &type)) context.text |= type == AEGP_ObjectType_TEXT;
+		if (!ls->AEGP_IsLayer3D(layer, &layer3D)) context.projection |= layer3D != FALSE;
+		if (!context.motion) context.motion = IsAnimated(layer, ss.get(), ds.get());
 	}
-	return studio::BackdropStatus(false, false);
+	return context;
 }
-static Hit HitTest(float x, float y, float w)
+
+static const Row& RowFor(int id) { return kRows[IndexOf(id) - 1]; }
+
+static HWND PopupOwner()
 {
-	Hit hit = studio::HitTest(x, y, w, tabs, state.tab, state.bx, state.by);
-	return state.textLayer && hit.type == Blob ? Hit{} : hit;
+	// The Effect Controls window can be docked or floating.
+	const HWND active = GetActiveWindow();
+	return active ? active : GetForegroundWindow();
 }
-static PF_Err Refresh(PF_InData* in, PF_OutData* out, PF_EventExtra* e, bool changed)
+
+static void Info(const std::string& title, const std::string& body)
+{
+	MessageBoxW(PopupOwner(), Wide(body).c_str(), Wide(title).c_str(), MB_OK | MB_ICONINFORMATION);
+}
+
+struct Popup {
+	HMENU menu = CreatePopupMenu();
+	~Popup() { if (menu) DestroyMenu(menu); }
+	int show() const
+	{
+		POINT cursor = {};
+		const HWND owner = PopupOwner();
+		return menu && owner && GetCursorPos(&cursor) ? TrackPopupMenu(menu,
+			TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, cursor.x, cursor.y, 0, owner, nullptr) : 0;
+	}
+	static void item(HMENU menu, int id, const std::string& label, bool checked = false)
+	{
+		AppendMenuW(menu, MF_STRING | (checked ? MF_CHECKED : 0), id, Wide(label).c_str());
+	}
+};
+
+// Display the existing topics simple first without moving their saved stream indices.
+constexpr int kTopicOrder[] = { P_T_QUICK, P_T_SHAPE, P_T_SHAPE2, P_T_LENS, P_T_LIGHT, P_T_COLOUR,
+	P_T_SHADOW, P_T_DIM, P_T_GLOW, P_T_STROKE, P_T_GRAIN, P_T_LUMA, P_T_GROUP,
+	P_T_ANIM, P_T_LIQUID, P_T_OV1, P_T_OV2, P_T_OV3, P_T_OV4, P_T_OV5, P_T_OV6, P_T_OV7, P_T_OV8,
+	P_T_APPLE, P_T_EXTRA, P_T_ADV };
+
+static void NativeHelp()
+{
+	Popup popup;
+	Popup::item(popup.menu, P_LOOK, "Look");
+	for (const int topic : kTopicOrder) {
+		const int start = IndexOf(topic);
+		if (start < 0) continue;
+		const HMENU submenu = CreatePopupMenu();
+		if (!submenu) continue;
+		if (!AppendMenuW(popup.menu, MF_POPUP, (UINT_PTR)submenu, Wide(kRows[start - 1].label).c_str())) {
+			DestroyMenu(submenu);
+			continue;
+		}
+		for (int i = start; i < kRowCount && kRows[i].kind != K_END; i++)
+			Popup::item(submenu, kRows[i].id, "\xe2\x93\x98 " + HelpLabel(kRows[i]));
+	}
+	const int id = popup.show();
+	const auto entry = SettingHelp(id);
+	if (entry.description) Info(HelpLabel(RowFor(id)), std::string(entry.description) + "\n\n" + entry.tip);
+}
+
+static void SelectTopic(int id, bool premiere)
+{
+	if (premiere) { Info("Effect Controls", std::string("Expand ") + RowFor(id).label + " below Glass Studio."); return; }
+	state.openTopic = id;
+}
+
+// Names and twirl state are cosmetic in this selector. Registration keeps the original stream names.
+static PF_Err UpdateNativeUI(PF_InData* in, PF_OutData* out, PF_ParamDef* params[])
+{
+	if (in->appl_id == kAppID_Premiere) return PF_Err_NONE;
+	int topic = 0;
+	if (state.owner == in->effect_ref) {
+		topic = std::exchange(state.openTopic, 0);
+		state.nextContextRead = 0;
+	}
+	AEFX_SuiteScoper<PF_ParamUtilsSuite3> ui(in, kPFParamUtilsSuite, kPFParamUtilsSuiteVersion3, out);
+	PF_Err err = PF_Err_NONE;
+	for (int i = 0; i < kRowCount && !err; i++) {
+		const Row& row = kRows[i];
+		const auto help = SettingHelp(row.id);
+		const bool rename = help.rename && std::strcmp(params[i + 1]->PF_DEF_NAME, help.name);
+		if (!rename && row.id != topic) continue;
+		PF_ParamDef def = *params[i + 1];
+		if (rename) strcpy_s(def.PF_DEF_NAME, help.name);
+		if (row.id == topic) def.flags &= ~PF_ParamFlag_COLLAPSE_TWIRLY;
+		err = ui->PF_UpdateParamUI(in->effect_ref, i + 1, &def);
+	}
+	return err;
+}
+
+static PF_Err Refresh(PF_InData* in, PF_OutData* out, PF_EventExtra* e, bool changed, bool openTopic = false)
 {
 	AEFX_SuiteScoper<PFAppSuite4> app(in, kPFAppSuite, kPFAppSuiteVersion4, out);
 	PF_Rect rect = e->effect_win.current_frame;
 	e->evt_out_flags |= PF_EO_HANDLED_EVENT | PF_EO_UPDATE_NOW;
-	if (changed) out->out_flags |= PF_OutFlag_REFRESH_UI | PF_OutFlag_FORCE_RERENDER;
-	else e->evt_out_flags |= PF_EO_NEVER_UPDATE;
+	if (changed || openTopic) out->out_flags |= PF_OutFlag_REFRESH_UI;
+	if (changed) out->out_flags |= PF_OutFlag_FORCE_RERENDER;
+	if (!changed && !openTopic) e->evt_out_flags |= PF_EO_NEVER_UPDATE;
 	return app->PF_InvalidateRect(e->contextH, &rect);
 }
 
-static const char* TabIcon(const char* label)
+static std::string HoverHelp(Hit hit, const Context& context)
 {
-	const char* labels[] = { "Looks", "Quick adjust", "Lens", "Light", "Colour", "Drop shadow", "Dim background", "Inner glow", "Stroke", "Film grain", "Advanced", "About" };
-	const char* icons[] = { "presets", "advanced", "lens", "sun", "palette", "shadow", "moon", "glow", "stroke", "film", "advanced", "info" };
-	for (int i = 0; i < 12; i++) if (!std::strcmp(label, labels[i])) return icons[i];
-	return "advanced";
+	if (hit.type == Control) return SettingHelp(kSliderIds[hit.index]).description;
+	if (hit.type == LookCard) return SettingHelp(P_LOOK).description;
+	if (hit.type == Suggestion) return context.sampled ? "Suggested from the last available backdrop. Click to apply." : "Clear is the starting suggestion. Click to apply.";
+	if (hit.type == Page) return "Browse all material looks.";
+	if (hit.type == Help) return "Find help for any native setting by group and label.";
+	if (hit.type == More) return "Open a native group below Glass Studio.";
+	if (hit.type == Shortcut) {
+		switch (hit.index) {
+		case Letters: return SettingHelp(P_LIQUID_LETTERS).description;
+		case Layers: return SettingHelp(P_SLOT2).description;
+		case Overrides: return SettingHelp(P_OV1_ON).description;
+		case Motion: return SettingHelp(P_LIQUID).description;
+		case Projection: return "Check the outline through the active camera and adjust Side thickness.";
+		}
+	}
+	return "Hover a control for help. Shift-drag to fine-tune.";
 }
+
 static PF_Err Draw(PF_InData* in, PF_OutData* out, PF_ParamDef* params[], PF_EventExtra* e, float w)
 {
 	Canvas c(in, out, e);
 	DRAWBOT_SaveAndRestoreStateStack restore(c.s->surface_suiteP, c.surface);
-	DRAWBOT_Rect32 clip = { (int)c.ox, (int)c.oy, (int)w, studio::kHeight };
+	DRAWBOT_Rect32 clip = { (int)c.ox, (int)c.oy, (int)w, kHeight };
 	DRAWBOT_ErrorToException(c.s->surface_suiteP->Clip(c.surface, c.supplier, &clip));
-	if (state.skin.Ensure((int)w)) return PF_Err_INTERNAL_STRUCT_DAMAGED;
-	c.Image(state.skin.background, (int)w, studio::kHeight, 0, 0);
-	c.Glass(studio::Header(w), true);
-	c.Label("SUDO", 20, 29, 0xb7e6d1, 12, 44);
-	c.Label("Glass Studio", 76, 30, Text, studio::kTitleSize, w - 92);
-
+	c.Rect({ 0, 0, w, kHeight }, Ink);
 	float core[kCoreCount];
 	Core(params, core);
-	state.status = Status(in, out);
-	const Box hero = studio::Hero(w);
-	const Box renderSize = studio::HeroRenderSize(w);
-	const int hw = (int)renderSize.w, hh = (int)renderSize.h;
-	const int liquidRow = studio::RowByLabel("Liquid letters");
-	const bool liquid = liquidRow >= 0 && Value(kRows[liquidRow], *params[liquidRow + 1]) != 0;
-	if (state.textLayer && (state.letterWidth != hw || state.letterHeight != hh)) {
-		if (!studio::LetterMasks(hw, hh, state.letters)) return PF_Err_INTERNAL_STRUCT_DAMAGED;
-		state.letterWidth = hw; state.letterHeight = hh;
+	const Box hero = Hero();
+	const bool text = state.context.text, liquid = params[IndexOf(P_LIQUID_LETTERS)]->u.bd.value != 0;
+	const float bx[] = { 0.40f, 0.60f }, by[] = { 0.5f, 0.5f };
+	if (!state.preview.Ensure(core, text, liquid))
+		return PF_Err_INTERNAL_STRUCT_DAMAGED;
+	c.Image(state.preview.pixels, kPreviewWidth, kPreviewHeight, hero.x, hero.y);
+	c.Round(hero, 8, Border, true);
+	const auto help = HelpBox(w);
+	c.Label(w < 265 ? "Studio" : "Glass Studio", 148, 29, Text, 13, help.x - 152);
+	c.Round(help, 10, state.hover.type == Help ? Border : Surface);
+	c.Label(w < 320 ? "\xe2\x93\x98" : "\xe2\x93\x98 Help", help.x + 7, help.y + 15, Text, 12, help.w - 12);
+	int active = -1;
+	for (int i = 0; i < kLookCount && active < 0; i++) if (MatchesLook(i, core)) active = i;
+	c.Label(active < 0 ? "Custom" : kLooks[active].name, 148, 45, Muted, 10, w - 164);
+	const auto suggest = SuggestionBox(w);
+	const auto caption = std::string(w >= 320 ? "Try " : "") + kLooks[state.context.suggestion].name;
+	c.Round(suggest, 9, state.hover.type == Suggestion ? Border : Surface);
+	c.Label(caption.c_str(), suggest.x + 7, suggest.y + 16, Text, 10, suggest.w - 13);
+	for (int side : { -1, 1 }) {
+		const auto arrow = Arrow(side, w);
+		const bool enabled = side < 0 ? state.page > 0 : state.page < kLastPage;
+		c.Label(side < 0 ? "\xe2\x80\xb9" : "\xe2\x80\xba", arrow.x + 4, arrow.y + 28, enabled ? Text : Border, 12, 12);
 	}
-	if (state.hero.empty() || state.savedWidth != (int)w || state.savedText != state.textLayer || state.savedLiquid != liquid ||
-		std::memcmp(core, state.savedCore, sizeof core) || std::memcmp(state.bx, state.savedX, sizeof state.bx) || std::memcmp(state.by, state.savedY, sizeof state.by)) {
-		std::vector<unsigned char> rendered;
-		int err = studio::Preview(core, hw, hh, state.bx, state.by, rendered, state.textLayer ? &state.letters : nullptr, liquid);
-		if (err) return PF_Err_INTERNAL_STRUCT_DAMAGED;
-		if (hw == (int)hero.w && hh == (int)hero.h) state.hero = std::move(rendered);
-		else studio::ScaleImage(rendered, hw, hh, (int)hero.w, (int)hero.h, state.hero);
-		std::copy(core, core + kCoreCount, state.savedCore);
-		std::copy(state.bx, state.bx + 2, state.savedX);
-		std::copy(state.by, state.by + 2, state.savedY);
-		state.savedWidth = (int)w; state.savedText = state.textLayer; state.savedLiquid = liquid;
-	}
-	c.Image(state.hero, (int)hero.w, (int)hero.h, hero.x, hero.y);
-	c.Round(hero, 0, Border, true);
-	if (!state.textLayer && state.hover.type == Blob) {
-		int i = state.hover.index;
-		float radius = studio::BlobRadius(hero);
-		c.Round({ hero.x + state.bx[i] * hero.w - radius, hero.y + state.by[i] * hero.h - radius, radius * 2, radius * 2 }, radius,
-			state.pressed.type == Blob ? Text : Green, true);
-	}
-	c.Label(state.textLayer ? "Aa / Material preview" : "Drag the glass / Material preview", 12, 198, Muted, 12, w - 24);
-	c.Help(studio::HelpText(tabs, state.tab, state.hover, state.textLayer, state.adjustment, in->appl_id == kAppID_Premiere), studio::HelpBox(w));
-	if (state.tab == 0) for (int i = 0; i < kLookCount; i++) {
-		Box b = studio::LookBox(i, w);
-		bool active = studio::MatchesLook(i, core), hover = state.hover == Hit{ LookCard, i };
-		c.Glass(b);
-		if (active || hover) c.Round(b, 12, state.pressed == Hit{ LookCard, i } ? Text : active ? Green : Text, true);
-		const Box thumb = studio::Thumbnail(b);
+	for (int i = 0; i < kVisibleLooks && state.page * kVisibleLooks + i < kLookCount; i++) {
+		const int n = kLookOrder[state.page * kVisibleLooks + i];
+		const auto box = LookBox(i, w), thumb = Thumbnail(box);
 		const int tw = (int)thumb.w, th = (int)thumb.h;
-		if (state.thumbs[i].empty() || state.thumbWidth[i] != tw || state.thumbHeight[i] != th) {
+		if (state.thumbWidth[n] != tw) {
 			float look[kCoreCount];
-			std::copy(kDefaults, kDefaults + kCoreCount, look);
-			ApplyLook(i, look);
-			const float bx[] = { 0.4f, 0.6f }, by[] = { 0.5f, 0.5f };
-			if (studio::Preview(look, tw, th, bx, by, state.thumbs[i], nullptr, false, true, i)) return PF_Err_INTERNAL_STRUCT_DAMAGED;
-			state.thumbWidth[i] = tw; state.thumbHeight[i] = th;
+			ApplyLook(n, look);
+			if (Preview(look, tw, th, bx, by, state.thumbs[n], nullptr, false, true, n)) return PF_Err_INTERNAL_STRUCT_DAMAGED;
+			state.thumbWidth[n] = tw;
 		}
-		c.Image(state.thumbs[i], tw, th, thumb.x, thumb.y);
-		static const char* const icons[] = { "glass", "lens", "frost", "glow", "frost", "moon", "diamond", "blend", "film", "sparkle", "frost", "lens" };
-		static_assert(sizeof icons / sizeof icons[0] == kLookCount, "one icon per look: a missing entry read past the array and crashed Effect Controls");
-		c.Round({ b.x + 8, b.y + 8, 24, 24 }, 8, Background);
-		c.Icon(icons[i], b.x + 12, b.y + 12, Text);
-		c.Label(kLooks[i].name, b.x + 8, b.y + 48, Text, 12, b.w - 16);
+		c.Round(box, 7, Surface);
+		c.Image(state.thumbs[n], tw, th, thumb.x, thumb.y);
+		c.Round(box, 7, n == active ? Blue : state.hover == Hit{ LookCard, n } ? Muted : Border, true);
+		c.Label(kLooks[n].name, box.x + 4, box.y + 46, Text, 10, box.w - 8);
 	}
-	for (int i = 0; i < (int)tabs.size(); i++) {
-		Box b = studio::TabBox(i, w);
-		const bool active = state.tab == i, hover = state.hover == Hit{ TabButton, i };
-		c.Glass(b, active);
-		if (active || hover) c.Round(b, 16, state.pressed == Hit{ TabButton, i } ? Text : active ? Green : Text, true);
-		c.Icon(TabIcon(tabs[i].label), b.x + (studio::TabLabels(w) ? 6 : (b.w - 16) / 2), b.y + 8, active ? 0xb1ffdc : Muted);
-		if (studio::TabLabels(w)) c.Label(studio::TabLabel(tabs[i].label), b.x + 28, b.y + 21, active ? Text : Muted, 12, b.w - 32);
+	const char* labels[] = { "Frost", "Lens", "Edge width", "Shine" };
+	for (int i = 0; i < 4; i++) {
+		const int index = IndexOf(kSliderIds[i]);
+		const Row& row = kRows[index - 1];
+		const auto box = RowBox(i, w), track = Track(box);
+		const float value = Value(row, *params[index]), fill = Fraction(row, value) * track.w;
+		const bool modified = std::fabs(value - row.dflt) > 0.0001f;
+		c.Label(labels[i], box.x, box.y + 14, Text, 13, 75);
+		c.Round(track, 2, Border);
+		if (fill >= 1) c.Round({ track.x, track.y, fill, track.h }, 2, Blue);
+		c.Round({ track.x + fill - 4, track.y - 2, 8, 8 }, 4, 0xf7f8fa);
+		char number[36];
+		std::snprintf(number, sizeof number, "%.*f%s", row.prec, value, i == 0 || i == 2 ? " px" : "");
+		c.Label(number, box.x + box.w, box.y + 14, modified ? BlueLight : Muted, 12, 45, true);
 	}
-	const auto& tab = tabs[state.tab];
-	for (int n = 0; n < (int)tab.rows.size(); n++) {
-		const int rowIndex = tab.rows[n];
-		const Row& r = kRows[rowIndex];
-		const PF_ParamDef& p = *params[rowIndex + 1];
-		Box b = studio::RowBox(tab, n, w);
-		bool hover = state.hover == Hit{ Control, n }, pressed = state.pressed == Hit{ Control, n };
-		c.Glass(studio::RowSurface(b));
-		if (hover || pressed) c.Round(studio::RowSurface(b), 12, pressed ? Text : Green, true);
-		const Box label = studio::RowLabel(b, r);
-		c.Label(r.label, label.x, label.y + 12, Text, 12, label.w);
-		float v = Value(r, p);
-		char value[48];
-		std::snprintf(value, sizeof value, "%.*f%s", r.kind == K_ANGLE ? 0 : r.prec, v, r.kind == K_ANGLE ? " deg" : "");
-		if (r.kind == K_FLOAT) {
-			c.Label(value, b.x + b.w - 64, b.y + 16, 0xb1ffdc, 12, 64);
-			Box track = studio::Track(b);
-			c.Glass(track);
-			float fill = studio::Fraction(r, v) * track.w;
-			if (fill > 0) c.Round({ track.x, track.y + 1, std::max(1.f, fill), 4 }, 2, Green);
-			c.Thumb(track.x + fill, track.y + 3);
-		} else if (r.kind == K_ANGLE) {
-			c.Label(value, b.x + b.w - 100, b.y + 16, 0xb1ffdc, 12, 64);
-			c.Dial(studio::DialBox(b), v, hover);
-		} else if (r.kind == K_POPUP) {
-			const auto items = studio::Items(r.items);
-			for (int i = 0; i < (int)items.size(); i++) {
-				Box segment = studio::Segment(b, i, (int)items.size());
-				bool selected = (int)v == i + 1;
-				c.Glass(segment, selected);
-				if (selected) c.Round(segment, 10, Green, true);
-				c.Label(items[i].c_str(), segment.x + 8, segment.y + 17, selected ? Text : Muted, 12, segment.w - 16);
-			}
-		} else if (r.kind == K_COLOR) {
-			unsigned rgb = (p.u.cd.value.red << 16) | (p.u.cd.value.green << 8) | p.u.cd.value.blue;
-			c.Round({ b.x + b.w - 64, b.y + 6, 64, 24 }, 10, rgb);
-			c.Round({ b.x + b.w - 64, b.y + 6, 64, 24 }, 10, hover ? Green : Text, true);
-		} else if (r.kind == K_CHECK) {
-			c.Glass(studio::ToggleBox(b), v != 0);
-			c.Round(studio::ToggleBox(b), 14, v ? Green : Border, true);
-			c.Thumb(b.x + b.w - (v ? 14 : 34), b.y + 18);
-			c.Label(v ? "On" : "Off", b.x + b.w - 76, b.y + 20, v ? Green : Muted, 12, 24);
-		}
+	for (int i = 0; i < kSignalCount; i++) if (state.context.has(Signal(i))) {
+		const auto box = ShortcutBox(Signal(i), w, state.context);
+		const bool fused = i == Letters && liquid;
+		c.Round(box, 8, state.hover == Hit{ Shortcut, i } ? Border : Surface);
+		c.Label(i == Overrides && box.w < 51 ? "Override" : kSignalNames[i], box.x + 4, box.y + 17,
+			fused ? BlueLight : Text, 10, box.w - 6);
 	}
-	if (state.tab == (int)tabs.size() - 1) {
-		float y = studio::BodyTop(w);
-		c.Label("SUDO", 24, y + 38, Green, 32, w - 48);
-		c.Label("Liquid Glass for Adobe", 24, y + 78, Text, 18, w - 48);
-		char version[64]; std::snprintf(version, sizeof version, "%d.%d.%d / by CGSudo", MAJOR, MINOR, BUG);
-		c.Label(version, 24, y + 106, Muted, 12, w - 48);
-		c.Label("Live glass. Your layers stay editable.", 24, y + 130, Text, 12, w - 48);
-		c.Label("Made with the Liquid Glass engine.", 24, y + 150, Muted, 12, w - 48);
-		for (int i = 0; i < 2; i++) {
-			Box b = studio::LinkBox(i, w);
-			c.Glass(b, true);
-			if (state.hover == Hit{ AboutLink, i }) c.Round(b, 12, Green, true);
-			c.Label(i ? "GitHub / Source & updates" : "LinkedIn / CGSudo", b.x + 12, b.y + 28, Text, 12, b.w - 40);
-			c.Line({{0,8},{8,0},{2,0},{8,0},{8,6}}, b.x + b.w - 24, b.y + 18, Green);
-		}
-	}
-	const Box status = studio::StatusBox(w);
-	c.Rect({ status.x, status.y, status.w, 1 }, Border);
-	const bool live = state.status == studio::BackdropStatus(true, false);
-	c.Round({ status.x, status.y + 13, 6, 6 }, 3, live ? Green : 0xffc76a);
-	c.Label(live ? "Live glass / Shape & text stay editable" : state.status.c_str(), status.x + 14, status.y + 20, Muted, 12, status.w - 14);
-	c.Label(state.hover.type == TabButton ? tabs[state.hover.index].label : state.hover.type == Control ?
-		"Shift: fine control / Double-click: reset" : tabs[state.tab].label, status.x, status.y + 40, Text, 12, status.w);
+	const auto more = MoreBox(w), status = StatusBox(w);
+	c.Round(more, 7, state.hover.type == More ? Border : Surface);
+	c.Label("More", more.x + 6, more.y + 17, Text, 10, more.w - 10);
+	c.Rect(status, Surface);
+	c.Rect({ 0, status.y, w, 1 }, Border);
+	c.Label(HoverHelp(state.hover, state.context).c_str(), 16, status.y + 18, Muted, 10, w - 32);
 	e->evt_out_flags |= PF_EO_HANDLED_EVENT;
 	return PF_Err_NONE;
 }
 
+static bool SyncContext(PF_InData* in, PF_OutData* out)
+{
+	if (state.owner != in->effect_ref) {
+		state.owner = in->effect_ref;
+		state.openTopic = 0;
+		state.page = 0;
+		state.hover = {};
+		state.context = {};
+		state.nextContextRead = 0;
+	}
+	const auto now = GetTickCount64();
+	if (now < state.nextContextRead) return false;
+	state.nextContextRead = now + 400;
+	const Context next = ReadContext(in, out);
+	if (state.context == next) return false;
+	state.context = next;
+	state.hover = {};
+	return true;
+}
+
 static PF_Err Event(PF_InData* in, PF_OutData* out, PF_ParamDef* params[], PF_EventExtra* e)
 {
+	const bool premiere = in->appl_id == kAppID_Premiere;
+	if (!e || !params || !e->contextH || !*e->contextH || (*e->contextH)->w_type != PF_Window_EFFECT ||
+		e->effect_win.index != IndexOf(P_LOOK) || e->effect_win.area != PF_EA_CONTROL ||
+		(premiere && !PremiereStudioAvailable(in))) return PF_Err_NONE;
+
 	static constexpr const char* events[] = { "new context", "activate", "click", "drag", "draw", "deactivate",
 		"close context", "idle", "obsolete keydown", "adjust cursor", "keydown", "mouse exited" };
-	static constexpr const char* targets[] = { "none", "blob", "look", "tab", "control", "about link" };
-	static_assert(_countof(events) == PF_Event_NUM_EVENTS);
+	static constexpr const char* targets[] = { "none", "look", "page", "control", "help", "more", "shortcut", "suggestion" };
+	static_assert(_countof(events) == PF_Event_NUM_EVENTS && _countof(targets) == Suggestion + 1);
 	auto crumb = CommandCrumb(PF_Cmd_EVENT, in);
 	crumb.command = "Glass Studio";
-	crumb.event = e && e->e_type >= 0 && e->e_type < PF_Event_NUM_EVENTS ? events[e->e_type] : "unknown";
-	crumb.tab = state.tab >= 0 && state.tab < (int)tabs.size() ? tabs[state.tab].label : "unknown";
-	const auto recordHit = [&](Hit hit) {
-		crumb.hit = hit.type >= 0 && hit.type < _countof(targets) ? targets[hit.type] : "unknown";
+	crumb.event = e->e_type >= 0 && e->e_type < PF_Event_NUM_EVENTS ? events[e->e_type] : "unknown";
+	const auto record = [&](Hit hit) {
+		crumb.hit = targets[hit.type];
 		crumb.hitIndex = hit.index;
 		glass_log::Record(crumb);
 	};
-	recordHit(state.hover);
-	// Premiere uses this control only when all required PF and Drawbot suites are available.
-	if ((in->appl_id == kAppID_Premiere && !PremiereStudioAvailable(in)) || !e || !e->contextH || (*e->contextH)->w_type != PF_Window_EFFECT ||
-		e->effect_win.index != IndexOf(P_LOOK) || e->effect_win.area != PF_EA_CONTROL) return PF_Err_NONE;
-	const float w = studio::PanelWidth((float)e->effect_win.current_frame.right - e->effect_win.current_frame.left);
-	if (e->e_type == PF_Event_DRAW) return Draw(in, out, params, e, w);
+	record(state.hover);
+	const auto frame = e->effect_win.current_frame;
+	const float w = PanelWidth(float(frame.right - frame.left));
+	const auto at = [&](const PF_Point& p) {
+		return HitTest(float(p.h - frame.left), float(p.v - frame.top), w, state.page, state.context);
+	};
+
+	if (e->e_type == PF_Event_DRAW) {
+		SyncContext(in, out);
+		return Draw(in, out, params, e, w);
+	}
 	if (e->e_type == PF_Event_IDLE) {
-		if (Status(in, out) != state.status) return Refresh(in, out, e, false);
+		if (state.owner == in->effect_ref && SyncContext(in, out)) return Refresh(in, out, e, false);
 		return PF_Err_NONE;
+	}
+	if (e->e_type == PF_Event_MOUSE_EXITED && state.owner == in->effect_ref && state.hover.type != None) {
+		state.hover = {};
+		return Refresh(in, out, e, false);
 	}
 	if (e->e_type == PF_Event_ADJUST_CURSOR) {
-		const auto& point = e->u.adjust_cursor.screen_point;
-		Hit h = HitTest(point.h - (float)e->effect_win.current_frame.left, point.v - (float)e->effect_win.current_frame.top, w);
-		recordHit(h);
-		e->u.adjust_cursor.set_cursor = h.type == Blob ? PF_Cursor_PAN : h.type == None ? PF_Cursor_ARROW : PF_Cursor_FINGER_POINTER;
-		if (h.type == Control) {
-			Kind kind = kRows[tabs[state.tab].rows[h.index]].kind;
-			if (kind == K_FLOAT) e->u.adjust_cursor.set_cursor = PF_Cursor_RESIZE_HORIZONTAL;
-			if (kind == K_ANGLE) e->u.adjust_cursor.set_cursor = PF_Cursor_CROSS_ROTATE;
-		}
-		state.pressed = {};
-		if (!(h == state.hover)) { state.hover = h; return Refresh(in, out, e, false); }
+		const bool updated = SyncContext(in, out);
+		Hit hit = at(e->u.adjust_cursor.screen_point);
+		record(hit);
+		e->u.adjust_cursor.set_cursor = hit.type == None ? PF_Cursor_ARROW :
+			hit.type == Control ? PF_Cursor_RESIZE_HORIZONTAL : PF_Cursor_FINGER_POINTER;
 		e->evt_out_flags |= PF_EO_HANDLED_EVENT;
-		return PF_Err_NONE;
+		if (!updated && hit == state.hover) return PF_Err_NONE;
+		state.hover = hit;
+		return Refresh(in, out, e, false);
 	}
 	if (e->e_type != PF_Event_DO_CLICK && e->e_type != PF_Event_DRAG) return PF_Err_NONE;
+
 	auto& click = e->u.do_click;
-	float x = click.screen_point.h - (float)e->effect_win.current_frame.left;
-	float y = click.screen_point.v - (float)e->effect_win.current_frame.top;
-	// AE can deliver a drag as a continued DO_CLICK, as in the SDK's CCU sample.
+	const float x = float(click.screen_point.h - frame.left), y = float(click.screen_point.v - frame.top);
+	// Some hosts deliver continuations as DO_CLICK with send_drag set.
 	const bool first = e->e_type == PF_Event_DO_CLICK && !click.send_drag;
-	Hit hit = first ? HitTest(x, y, w) : Hit{ (Target)click.continue_refcon[0], (int)click.continue_refcon[1] };
-	recordHit(hit);
+	if (first && state.owner != in->effect_ref) SyncContext(in, out);
+	Hit hit = first ? at(click.screen_point) : Hit{ Control, int(click.continue_refcon[0]) - 1 };
+	if (hit.type == None || (hit.type == Control && (hit.index < 0 || hit.index >= _countof(kSliderIds)))) return PF_Err_NONE;
+	record(hit);
 	state.hover = hit;
-	state.pressed = click.last_time ? Hit{} : hit;
-	if (first) {
-		click.continue_refcon[0] = hit.type;
-		click.continue_refcon[1] = hit.index;
-		click.continue_refcon[2] = (A_intptr_t)(x * 65536);
-		click.continue_refcon[3] = (A_intptr_t)(y * 65536);
-	}
-	if (hit.type == None) return PF_Err_NONE;
-	if (hit.type == AboutLink) {
-		if (first) {
-			static const wchar_t* const urls[] = { L"https://www.linkedin.com/in/cgsudo", L"https://github.com/CGSudo/liquid-glass-for-adobe" };
-			if (hit.index >= 0 && hit.index < 2) ShellExecuteW(nullptr, L"open", urls[hit.index], nullptr, nullptr, SW_SHOWNORMAL);
-		}
-		return Refresh(in, out, e, false);
-	}
-	if (hit.type == TabButton) { state.tab = hit.index; state.hover = {}; return Refresh(in, out, e, false); }
-	if (hit.type == LookCard) {
+	switch (hit.type) {
+	case Page:
+		state.page += hit.index;
+		state.hover = {};
+		break;
+	case LookCard:
+	case Suggestion: {
 		float core[kCoreCount];
 		Core(params, core);
-		if (studio::MatchesLook(hit.index, core)) return Refresh(in, out, e, false);
-		PF_Err err = ApplyLookToParams(params, hit.index);
-		return err ? err : Refresh(in, out, e, true);
-	}
-	float lastX = click.continue_refcon[2] / 65536.f, lastY = click.continue_refcon[3] / 65536.f;
-	click.continue_refcon[2] = (A_intptr_t)(x * 65536);
-	click.continue_refcon[3] = (A_intptr_t)(y * 65536);
-	if (hit.type == Blob) {
-		const Box hero = studio::Hero(w);
-		int i = hit.index;
-		float radius = studio::BlobRadius(hero) + 1;
-		state.bx[i] = studio::Clamp(state.bx[i] + (x - lastX) / hero.w, radius / hero.w, 1 - radius / hero.w);
-		state.by[i] = studio::Clamp(state.by[i] + (y - lastY) / hero.h, radius / hero.h, 1 - radius / hero.h);
-		click.send_drag = !click.last_time;
-		return Refresh(in, out, e, false);
-	}
-	const auto& tab = tabs[state.tab];
-	const int rowIndex = tab.rows[hit.index];
-	const Row& r = kRows[rowIndex];
-	PF_ParamDef& p = *params[rowIndex + 1];
-	Box b = studio::RowBox(tab, hit.index, w);
-	bool changed = false, fine = (click.modifiers & PF_Mod_SHIFT_KEY) != 0;
-	if (r.kind == K_FLOAT) {
-		Box track = studio::Track(b);
-		float value = studio::SliderValue(r, Value(r, p), track, x, y, x - lastX, first, fine, first && click.num_clicks == 2);
-		changed = SetValue(r, p, value);
-		click.send_drag = !click.last_time && click.num_clicks != 2;
-	} else if (r.kind == K_ANGLE) {
-		const Box dial = studio::DialBox(b);
-		float cx = dial.x + dial.w / 2, cy = dial.y + dial.h / 2;
-		float angle = studio::AngleAt(x, y, cx, cy);
-		float delta = studio::AngleDelta(angle, studio::AngleAt(lastX, lastY, cx, cy));
-		changed = first && click.num_clicks == 2 ? SetValue(r, p, r.dflt) :
-			!first && delta != 0 && SetValue(r, p, Value(r, p) + delta * (fine ? 0.1f : 1.f));
-		click.send_drag = !click.last_time;
-	} else if (first && r.kind == K_CHECK) {
-		changed = SetValue(r, p, !p.u.bd.value);
-	} else if (first && r.kind == K_POPUP) {
-		int count = (int)studio::Items(r.items).size();
-		for (int i = 0; i < count; i++) if (studio::Segment(b, i, count).contains(x, y)) changed = SetValue(r, p, float(i + 1));
-	} else if (first && r.kind == K_COLOR) {
-		AEFX_SuiteScoper<PFAppSuite4> app(in, kPFAppSuite, kPFAppSuiteVersion4, out);
-		PF_PixelFloat before = { 1, p.u.cd.value.red / 255.f, p.u.cd.value.green / 255.f, p.u.cd.value.blue / 255.f }, after = before;
-		PF_Err err = app->PF_AppColorPickerDialog(r.label, &before, TRUE, &after);
-		if (err == PF_Interrupt_CANCEL) return Refresh(in, out, e, false);
-		if (err) return err;
-		PF_Pixel colour = p.u.cd.value;
-		colour.red = (A_u_char)(studio::Clamp(after.red, 0, 1) * 255 + 0.5f);
-		colour.green = (A_u_char)(studio::Clamp(after.green, 0, 1) * 255 + 0.5f);
-		colour.blue = (A_u_char)(studio::Clamp(after.blue, 0, 1) * 255 + 0.5f);
-		changed = colour.red != p.u.cd.value.red || colour.green != p.u.cd.value.green || colour.blue != p.u.cd.value.blue;
-		if (changed) {
-			p.u.cd.value = colour;
-			p.uu.change_flags |= PF_ChangeFlag_CHANGED_VALUE;
+		if (!MatchesLook(hit.index, core)) {
+			const auto err = ApplyLookToParams(params, hit.index);
+			if (err) return err;
+			return Refresh(in, out, e, true);
 		}
+		break;
 	}
-	return Refresh(in, out, e, changed);
+	case Help:
+		NativeHelp();
+		break;
+	case More: {
+		Popup popup;
+		for (const int topic : kTopicOrder)
+			if (IndexOf(topic) > 0) Popup::item(popup.menu, topic, RowFor(topic).label);
+		if (const int topic = popup.show()) SelectTopic(topic, premiere);
+		break;
+	}
+	case Shortcut:
+		switch (hit.index) {
+		case Letters: {
+			auto& letters = *params[IndexOf(P_LIQUID_LETTERS)];
+			return Refresh(in, out, e, SetValue(RowFor(P_LIQUID_LETTERS), letters, !letters.u.bd.value));
+		}
+		case Layers: SelectTopic(P_T_GROUP, premiere); break;
+		case Overrides: {
+			Popup popup;
+			for (int i = 0; i < kSlots; i++) if (state.context.slots & (1u << i)) {
+				const int topic = P_T_OV1 + i * kOverrideRows, enabled = IndexOf(topic + 1);
+				Popup::item(popup.menu, topic, RowFor(topic).label, params[enabled]->u.bd.value != 0);
+			}
+			if (const int topic = popup.show()) SelectTopic(topic, premiere);
+			break;
+		}
+		case Motion: SelectTopic(P_T_LIQUID, premiere); break;
+		case Projection:
+			Info("3D glass", "Check the outline through the active camera. Side thickness adds visible depth.");
+			SelectTopic(P_T_EXTRA, premiere);
+			break;
+		}
+		break;
+	case Control: {
+		const int index = IndexOf(kSliderIds[hit.index]);
+		const auto& row = kRows[index - 1];
+		const auto track = Track(RowBox(hit.index, w));
+		auto& p = *params[index];
+		const bool reset = first && click.num_clicks == 2, fine = (click.modifiers & PF_Mod_SHIFT_KEY) != 0;
+		const float dx = first ? 0.f : x - click.continue_refcon[1] / 65536.f;
+		const float value = SliderValue(row, Value(row, p), track, x, y, dx, first, fine, reset);
+		click.continue_refcon[0] = hit.index + 1;
+		click.continue_refcon[1] = A_intptr_t(x * 65536);
+		click.send_drag = !click.last_time && !reset;
+		return Refresh(in, out, e, SetValue(row, p, value));
+	}
+	default: break;
+	}
+	return Refresh(in, out, e, false, state.openTopic != 0);
 }
+
 }
