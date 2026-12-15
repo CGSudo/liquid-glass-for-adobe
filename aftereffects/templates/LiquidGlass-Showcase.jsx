@@ -290,13 +290,34 @@
 		"Glass Slabs 3D": function () {
 			var c = comp("Glass Slabs 3D", 1080, 1350);
 			four(c, "pale", [[[150, 150], [0.93, 0.96, 1]], [[950, 150], [0.82, 0.9, 1]], [[150, 1250], [0.78, 0.86, 0.98]], [[950, 1250], [0.9, 0.94, 1]]]);
-			var stairs = curve([[[-345, 146]], [[-135, 146]], [[-135, 16]], [[105, 16]],
-				[[105, -114]], [[345, -114]], [[345, -36]], [[-345, 235]]]);
+			var floor = art(c, "soft floor shadow", 620, 800, -1, [540, 0], [0.20, 0.26, 0.36]);
+			floor.threeDLayer = true;
+			floor.property("Position").setValue([540, 927, -15]);
+			floor.property("ADBE Transform Group").property("ADBE Rotate X").setValue(90);
+			floor.property("Opacity").setValue(27);
+			floor.property("ADBE Effect Parade").addProperty("ADBE Gaussian Blur 2").property(1).setValue(74);
+
+			// Profile coordinates are [depth, height from y=710]. The ledges meet the tread planes.
+			var stairs = curve([[[-349, 130]], [[-120, 130]], [[-120, 0]], [[120, 0]],
+				[[120, -130]], [[349, -130]], [[349, -45]], [[-349, 215]]]);
+			var railWidth = 52;
 			for (var side = 0; side < 2; side++) {
-				var stringer = silhouette(c, "stringer " + (side + 1), stairs, [0.16, 0.24, 0.34]);
-				stringer.threeDLayer = true;
-				stringer.property("Position").setValue([330 + 420 * side, 710, 0]);
-				stringer.property("ADBE Transform Group").property("ADBE Rotate Y").setValue(-90);
+				var x = 300 + 480 * side, name = "stringer " + (side + 1);
+				for (var face = 0; face < 2; face++) {
+					var wall = silhouette(c, name + (face ? " right face" : " left face"), stairs, [0.19, 0.21, 0.25]);
+					wall.threeDLayer = true;
+					wall.property("Position").setValue([x + (face - 0.5) * railWidth, 710, 0]);
+					wall.property("ADBE Transform Group").property("ADBE Rotate Y").setValue(-90);
+				}
+				for (var edge = 0; edge < stairs.v.length; edge++) {
+					var a = stairs.v[edge], b = stairs.v[(edge + 1) % stairs.v.length];
+					var dz = b[0] - a[0], dy = b[1] - a[1];
+					var colour = dy === 0 ? [0.30, 0.33, 0.38] : [0.15, 0.17, 0.21];
+					var cap = art(c, name + " edge " + (edge + 1), railWidth, Math.sqrt(dz * dz + dy * dy), 0, [0, 0], colour);
+					cap.threeDLayer = true;
+					cap.property("Position").setValue([x, 710 + (a[1] + b[1]) / 2, (a[0] + b[0]) / 2]);
+					cap.property("ADBE Transform Group").property("ADBE Rotate X").setValue(Math.atan2(dz, dy) * 180 / Math.PI);
+				}
 			}
 			var cam = c.layers.addCamera("camera", [540, 675]);
 			var treads = [], glasses = [];
@@ -337,8 +358,7 @@
 			controls(c, [["Ribbon sway (%)", 100]]);
 			drift(r1, "Ribbon sway (%)"); drift(r2, "Ribbon sway (%)");
 		},
-		// Ref 9: a thick prismatic mark inside a frosted disc with a rainbow rim. Bold black-and-white stripes drift behind
-		// the mark only (its Backdrop layer, hidden), so bands slide through it and split into colour at its edges.
+		// Ref 9: a prismatic mark inside a frosted disc. Soft pastel bands drift through the mark's hidden backdrop.
 		"Launch Mark": function () {
 			var c = comp("Launch Mark", 1080, 1080);
 			four(c, "studio", [[[540, 100], [0.96, 0.96, 0.97]], [[1000, 540], [0.82, 0.82, 0.84]], [[80, 540], [0.86, 0.86, 0.88]], [[540, 1050], [0.55, 0.55, 0.58]]]);
@@ -347,18 +367,22 @@
 			var support = app.project.items.addFolder("Support Precomps"); support.parentFolder = folder;
 			var pc = app.project.items.addComp("Launch Mark \u2014 Stripe Backdrop", c.width, c.height, 1, c.duration, c.frameRate);
 			pc.parentFolder = support;
-			solid(pc, "stripes base", [0.02, 0.02, 0.03]);
-			// Slide an oversized source inside the precomp so the checkout receives moving pixels across the full frame.
-			var stripes = pc.layers.addSolid([1, 1, 1], "oversized stripes", 2600, 1500, 1, pc.duration);
-			var vb = stripes.property("ADBE Effect Parade").addProperty("ADBE Venetian Blinds");
-			vb.property("ADBE Venetian Blinds-0001").setValue(50); vb.property("ADBE Venetian Blinds-0002").setValue(-30); vb.property("ADBE Venetian Blinds-0003").setValue(150);
+			solid(pc, "light grey stripe base", [0.88, 0.88, 0.90]);
+			var stripes = pc.layers.addShape(); stripes.name = "soft prismatic stripes";
+			var pastel = [[0.99, 0.99, 1], [0.76, 0.88, 0.99], [0.88, 0.81, 0.98], [0.99, 0.85, 0.78]];
+			for (var band = 0; band < 15; band++) {
+				rectangle(shapeGroup(stripes), 180, 2400, 0, pastel[band % pastel.length], [(band - 7) * 180, 0]);
+			}
+			stripes.property("Position").setValue([540, 540]);
+			stripes.property("Rotation").setValue(-30);
+			stripes.property("ADBE Effect Parade").addProperty("ADBE Gaussian Blur 2").property(1).setValue(55);
 			controls(pc, [["Stripe travel (px)", 700]]);
 			bind(stripes.property("Position"), "[value[0] + " + slider("Stripe travel (px)") + " * (time / thisComp.duration - 0.5), value[1]]");
 			var sl = c.layers.add(pc); sl.enabled = false; sl.timeRemapEnabled = true;
 			var mark = text(c, "S", 600, [540, 760], "InterTight-Black", [1, 1, 1], 0); mark.name = "mark"; mark.property("Opacity").setValue(0);
-			var g = group(c, [mark], with_(DOME, { "Dome": 1, "Lens": 170, "Edge width": 90, "Dispersion": 35, "Iridescence": 0.15, "Iridescence size": 20, "Edge glare": 1, "Fresnel": 0.6, "Frost": 0 }), "Liquid Glass mark");
+			var g = group(c, [mark], with_(DOME, { "Dome": 1, "Lens": 110, "Edge width": 90, "Dispersion": 16, "Iridescence": 0.15, "Iridescence size": 20, "Edge glare": 0.65, "Fresnel": 0.6, "Frost": 18 }), "Liquid Glass mark");
 			effect(g).property("Backdrop layer").setValue(sl.index);
-			controls(c, [["Reveal progress (%)", 100, 2.2], ["Settle amount (px)", 96], ["Stripe speed (%)", 100], ["Dispersion", 35]]);
+			controls(c, [["Reveal progress (%)", 100, 2.2], ["Settle amount (px)", 96], ["Stripe speed (%)", 100], ["Dispersion", 16]]);
 			var reveal = slider("Reveal progress (%)");
 			bind(disc.property("Scale"), "var size = ease(" + reveal + ", 0, 72, 2, 100); [size, size]");
 			bind(discGlass.property("Opacity"), "ease(" + reveal + ", 0, 12, 0, 100)");
