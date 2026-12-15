@@ -1,20 +1,27 @@
 # Liquid Glass for Adobe
 
-> Free, open-source plugin by CGSudo that recreates Apple's iOS 26 / macOS Tahoe "Liquid Glass" material in After Effects, Photoshop and Illustrator. Shapes and text become real, refracting glass in one click, and the glass updates live by itself when anything behind it changes; nothing is flattened. Made by Anurag Kumar Singh (CG Sudo). The Photoshop version is also published on Adobe Exchange.
+> Free, open-source MIT plugin by Anurag Kumar Singh (CG Sudo). It turns editable shapes and text into live, refracting glass in Photoshop, Illustrator and After Effects. Glass re-renders when the artwork underneath changes.
 
-- Photoshop: UXP plugin (.ccx), Windows and macOS, Photoshop 2023 (v24.2) or newer. Use: select shape or text layers, Plugins > Liquid Glass for Adobe > Make Glass.
-- Illustrator: native Live Effect (.aip), Windows, Illustrator 2026. Use: Effect > Stylize > Liquid Glass.
-- After Effects 2026: Windows, tested on Windows. Apply Effects > CGSudo > Liquid Glass to a shape, text, image, footage or pre-comp; alpha defines glass and the backdrop is automatic. Glass Studio offers live preview and keyframeable controls. Liquid Glass Brightness uses layer brightness.
-- Premiere Pro: coming, not released. Illustrator for Mac: planned. Photoshop on macOS has not been tested.
-- Windows Setup.exe installs all three apps; Mac users double-click the .ccx. Setup is unsigned and may trigger SmartScreen.
-- 9 looks: Liquid Glass, Clear, Frosted, Glassmorphism, Ice, Smoked, Crystal, Bubble, Film frost. Saved custom looks.
-- Real optics: refraction, dispersion (rainbow edge), frost, tint, rim lights, bevel, inner glow, stroke, drop shadow, liquid merge of nearby shapes.
-- Engine: Rust (WebAssembly in Photoshop, native in Illustrator). License: MIT. Independent; not made by Adobe or Apple.
+Version 0.9.0 targets Windows. Photoshop is tested on Windows. Illustrator and After Effects ship for Windows. macOS is in progress for the next phase, remains untested, and may have bugs. Premiere Pro is planned.
 
-## Links
-- [Download (latest release)](https://github.com/CGSudo/liquid-glass-for-adobe/releases/latest)
-- [Source code and README](https://github.com/CGSudo/liquid-glass-for-adobe)
-- [Project history and design decisions](https://github.com/CGSudo/liquid-glass-for-adobe/blob/main/docs/PROJECT_HISTORY.md)
-- [Author: Anurag Kumar Singh (CG Sudo) on LinkedIn](https://www.linkedin.com/in/cgsudo/)
-- [Author portfolio](https://cgsudo.pages.dev/)
+Photoshop and Illustrator now have Liquid merge and per-shape overrides. After Effects already had liquid groups and adds a layer picker with + Add layer and per-layer Override. The shared Rust engine is delivered as WebAssembly in Photoshop and a native library in Illustrator and After Effects.
+
+## Use and download
+
+- [Settings guide](https://cgsudo.github.io/liquid-glass-for-adobe/guide/settings.html): Every host's controls, defaults, interactions and recipes.
+- [Latest release](https://github.com/CGSudo/liquid-glass-for-adobe/releases/latest): Windows Setup.exe and per-app downloads.
+- [Product site](https://cgsudo.github.io/liquid-glass-for-adobe/): Live demo, story and platform status.
 - [Photoshop version on Adobe Exchange](https://exchange.adobe.com/apps/cc/dc12cc23/liquid-glass-for-photoshop)
+
+## Build or extend
+
+- [Full AI handoff](https://cgsudo.github.io/liquid-glass-for-adobe/llms-full.txt): Host architecture, engine ABI, settings contract, build and test steps.
+- [Source code and README](https://github.com/CGSudo/liquid-glass-for-adobe)
+- [Repository instructions](https://github.com/CGSudo/liquid-glass-for-adobe/blob/main/AGENTS.md)
+- [Project history](https://github.com/CGSudo/liquid-glass-for-adobe/blob/main/docs/PROJECT_HISTORY.md)
+
+## Author
+
+- [Anurag Kumar Singh (CG Sudo) on LinkedIn](https://www.linkedin.com/in/cgsudo/)
+- [CGSudo on GitHub](https://github.com/CGSudo)
+- [Portfolio](https://cgsudo.pages.dev/)

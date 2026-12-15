@@ -1,0 +1,49 @@
+# Liquid Glass for Adobe 0.9.0
+
+> MIT-licensed live refracting glass by Anurag Kumar Singh (CG Sudo). Source shapes remain editable. The effect re-renders from the artwork behind them.
+
+Source: https://github.com/CGSudo/liquid-glass-for-adobe
+Settings reference and recipes: https://cgsudo.github.io/liquid-glass-for-adobe/guide/settings.html
+Release downloads: https://github.com/CGSudo/liquid-glass-for-adobe/releases/latest
+
+## Supported hosts
+
+Windows Setup.exe installs Photoshop, Illustrator and After Effects. Photoshop is tested on Windows. Illustrator and After Effects ship for Windows, with the main effect tested in After Effects 2026. macOS is in progress for the next phase, remains untested, and may have bugs. Premiere Pro is planned.
+
+## Architecture
+
+- core/src/lib.rs: shared Rust renderer. It accepts an RGBA8 backdrop plus A8 masks, optionally blends nearby shapes with a smooth union, then shades the refractive surface. The engine implements frost, dispersion, highlights, tint, shadow, glow, stroke and other optics.
+- photoshop/: UXP panel, WebAssembly bridge (engine.js) and vector path conversion (paths.js). index.js reads masks and the backdrop in a history suspension that it rolls back. It writes glass and shadow into separate generated layers inside the glass group. Source shapes and text stay editable at zero fill.
+- illustrator/: native .aip Live Effect. Rasterizes the source outline and art below, calls the Rust static library, and returns glass and shadow rasters. An edit notifier keeps the backdrop current. ui/panel.html runs in WebView2 and uses the shared Photoshop looks.
+- aftereffects/: native effects. Source/GlassHost.h defines parameters, masks and composition, and Source/LiquidGlassAE.cpp connects the Adobe SDK. The normal route is a full-frame adjustment layer that reads the composite below, with one or more editable member layers supplying the alpha. Older projects and Liquid Glass Brightness can use a backdrop helper. The Brightness mask uses Rec.709 luma multiplied by layer alpha.
+- setup/ and docs/: Windows installer and GitHub Pages site. Both run a browser demo through setup/stage.js and setup/glass-worker.js. The site serves its own checked-in engine assets. npm test checks that the copies match the sources.
+
+## Engine contract and compatibility
+
+- glass_core::Params is repr(C) and holds 62 float32 values in fixed order. JS passes a Float32Array and native callers pass const float*. Check lg_param_count() before crossing the boundary.
+- lg_render(params, backdrop RGBA8, masks A8 × n, n, width, height, out RGBA8, under RGBA8 or null) uses straight alpha. With under supplied, out contains the glass alone and under contains its shadow and dim halo. lg_fill rasterizes path masks. lg_alloc and lg_free support buffer transfer in the WebAssembly bridge.
+- At render time lengths are pixels. Illustrator converts points, and After Effects scales full-resolution lengths for downsampled rendering. Preserve C ABI order and append new parameters. Pad older saved parameter arrays with defaults.
+- The ordered parameter table is in AGENTS.md. photoshop/looks.js DEFAULTS defines the shared panel baseline, and aftereffects/Source/GlassHost.h kRows defines After Effects control defaults. After Effects starts at 30 px Edge width and 0.25 shadow darkness. Photoshop can scale new glass to the source.
+- Keep the UXP ID com.liquidglass.photoshop, localStorage key sudoLiquidGlass.looks and native %APPDATA%\Sudo Liquid Glass paths for upgrade compatibility. The Photoshop manifest must be UTF-8 without BOM.
+
+## Settings and interactions
+
+- Look applies a material preset while retaining Edge width and Merge. Edge width sets the width of the refracting rim. Dome extends curvature toward the center. Lens controls displacement and Frost blurs what the lens samples. Sharp rim keeps the edge clear while the center frosts.
+- Shine, Direction, Edge glare, Glare focus, Glare size, Fresnel, Rim line, Emboss, Sheen and light colours control how the rim responds to light. Brightness, Vividness, Tint colour and Tint amount control the body. Dispersion separates refracted colours. Iridescence adds thin-film colour. Thickness gives a side wall and Flutes gives repeating cylindrical refraction.
+- Shadow and Dim extend outside the shape. Inner glow and Stroke colour the inside edge. Film grain adds texture. Use the settings guide for defaults, angle conventions, host-specific availability and all subordinate controls.
+- Photoshop and Illustrator use the Liquid merge toggle to gate the saved Merge distance. After Effects uses Merge for bridge reach. Add sources through Shape from layer and Layer 2–8 or the layer picker. Liquid letters lets AE text fuse. An enabled override changes the member's Bulge, Lens, Frost and tint. Other settings stay shared, and the local optics blend where members join.
+- After Effects also has built-in geometry, motion-based light, Wobble, Liquid motion, and separate threshold controls in Liquid Glass Brightness. The settings guide explains these controls and the difference between group and member settings.
+
+## Build and verify
+
+1. Install Node.js and Rust. Run npm install, rustup target add wasm32-unknown-unknown, and npm test. The suite covers the Rust core, Photoshop WebAssembly, paths and UI, site asset parity, and After Effects parameter mappings.
+2. Photoshop: cargo build -p glass_core --release --target wasm32-unknown-unknown. Copy target/wasm32-unknown-unknown/release/glass_core.wasm to photoshop/. Package with powershell -ExecutionPolicy Bypass -File install.ps1 -NoInstall.
+3. Illustrator: install Visual Studio C++ Build Tools, Adobe's Illustrator SDK and the Microsoft.Web.WebView2 NuGet package. Follow illustrator/README.md and run powershell -ExecutionPolicy Bypass -File illustrator/build.ps1 -NoInstall.
+4. After Effects: install Visual Studio C++ Build Tools and the After Effects SDK. Follow aftereffects/README.md and run powershell -ExecutionPolicy Bypass -File aftereffects/build.ps1 -NoInstall. Adobe SDKs are downloaded from Adobe Developer Console and are kept out of the repo.
+5. After intentional changes to shared demo sources, run node docs/assets.test.js --sync and then npm test. Run powershell -ExecutionPolicy Bypass -File release.ps1 to build release artifacts in dist/release.
+
+See AGENTS.md for release conventions and docs/PROJECT_HISTORY.md for design decisions. Host tests and real app behaviour are separate from the automated suite. The approximately 10× speedup refers to 1080p Liquid Merge engine benchmarks, with data in docs/research/2026-12-15-render-speed.md.
+
+Made by Anurag Kumar Singh · CG Sudo
+LinkedIn: https://www.linkedin.com/in/cgsudo/
+GitHub: https://github.com/CGSudo

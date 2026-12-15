@@ -2,12 +2,14 @@
 
 **Liquid Glass for Adobe** (by CGSudo; called Sudo Liquid Glass before 0.7.2) recreates Apple's Liquid Glass material inside Adobe apps. It is live and non-destructive: the glass reads what is behind it and re-renders, and it never merges or flattens layers.
 
-- **Today (v0.8.0):**
-  - **Photoshop:** a UXP plugin, Windows and macOS (wasm engine, no platform code; tested on Windows only).
-  - **Illustrator:** a native Live Effect (`.aip`), **Windows only**.
-- **After Effects:** Windows, 2026 tested; Liquid Glass and Liquid Glass Brightness ship in 0.8.0. Premiere Pro is coming, not released.
-- **Goal:** Illustrator on Mac. This is a plan: never describe it as available.
-- **Packaging:** Photoshop `.ccx` (UXP; ZXP is for CEP extensions and doesn't apply). Illustrator `.aip`. Windows users get one `Setup.exe` (`setup/`) that installs all three; Mac users double-click the `.ccx`.
+- **Today (v0.9.0):**
+  - **Photoshop:** UXP plugin, tested on Windows.
+  - **Illustrator:** native Live Effect (`.aip`), Windows.
+  - **After Effects:** Liquid Glass and Liquid Glass Brightness for Windows. The main effect was tested in After Effects 2026.
+  - **macOS:** in progress for the next phase, untested and may have bugs. Illustrator requires a separate Mac build.
+  - **Premiere Pro:** planned.
+- **New in 0.9.0:** Liquid merge and per-shape overrides in Photoshop and Illustrator, a layer picker and per-layer overrides in After Effects, faster rendering, redesigned panels, crash logs, and a new logo and installer. See the [settings guide](docs/guide/settings.md).
+- **Packaging:** Photoshop uses `.ccx` (UXP). Illustrator uses `.aip`. One Windows `Setup.exe` (`setup/`) installs all three.
 - **Name:** never put "Adobe" first in the product name (Adobe's trademark rules); "… for Adobe" is the allowed form. Internal ids stay as they were: UXP id `com.liquidglass.photoshop`, localStorage key `sudoLiquidGlass.looks`, `%APPDATA%\Sudo Liquid Glass` (saved presets and log), so upgrades keep users' data.
 
 **New here with zero context?** Read [docs/PROJECT_HISTORY.md](docs/PROJECT_HISTORY.md) first. It explains:
@@ -52,19 +54,20 @@ package.json             dev tooling only: `npm install` (jsdom), then `npm test
 `glass_core::Params` is `repr(C)`, 62 × f32, in this order. JS passes it as a `Float32Array`; C/C++ passes `const float*`.
 - **Count check:** hosts check the count with `lg_param_count()`, and the wasm bridge throws on a mismatch.
 - **Units:** all lengths are in **pixels** at render time; hosts that work in points convert first.
+- **Defaults below:** the shared Liquid Glass look from `photoshop/looks.js`. Host-specific starting values and size scaling are in the [settings guide](docs/guide/settings.md).
 
 | # | field | default | # | field | default |
 |---|---|---|---|---|---|
 | 0 | light_angle (deg, 0 = top) | -45 | 13 | shadow_opacity (0 = off) | 0 |
 | 1 | light_intensity ("Shine") | 0.75 | 14 | shadow_blur (px) | 24 |
-| 2 | refraction ("Lens strength") | 80 | 15 | shadow_offset_y (px) | 8 |
+| 2 | refraction ("Lens strength") | 60 | 15 | shadow_offset_y (px) | 8 |
 | 3 | depth ("Edge width", px) | 16 | 16 | grain (0 = off) | 0 |
 | 4 | dispersion ("Dispersion", rainbow) | 20 | 17 | grain_size (px) | 1.5 |
-| 5 | frost ("Frost", px; blur radius = half; Make Glass scales it per 200 px of shape) | 3 | 18 | dim (0 = off) | 0 |
-| 6 | splay ("Edge softness") | 30 | 19 | dim_spread (px) | 40 |
-| 7 | brightness | 0.06 | 20 | merge (px) | 24 |
-| 8 | saturation ("Vividness") | 1.2 | 21 | bevel ("Emboss", advanced) | 0.32 |
-| 9 | tint r | 1 | 22 | rim_width ("Rim line", px, advanced) | 1.2 |
+| 5 | frost ("Frost", px; blur radius = half; Make Glass scales it per 200 px of shape) | 4 | 18 | dim (0 = off) | 0 |
+| 6 | splay ("Edge softness") | 40 | 19 | dim_spread (px) | 40 |
+| 7 | brightness | 0.02 | 20 | merge (px) | 24 |
+| 8 | saturation ("Vividness") | 1.15 | 21 | bevel ("Emboss", advanced) | 0 |
+| 9 | tint r | 1 | 22 | rim_width ("Rim line", px, advanced) | 0.9 |
 | 10 | tint g | 1 | 23 | ior ("Glass type", advanced) | 1.5 |
 | 11 | tint b | 1 | 24 | sheen (advanced) | 1 |
 | 12 | tint amount | 0 | 25 | inner_glow (0 = off) | 0 |
@@ -77,10 +80,10 @@ package.json             dev tooling only: `npm install` (jsdom), then `npm test
 | | | | 35 | stroke_angle (deg, 0 = start colour at top) | -45 |
 | | | | 36–38 | stroke_color r, g, b (solid / gradient start) | 1, 1, 1 |
 | | | | 39–41 | stroke_color2 r, g, b (gradient end) | 1, 1, 1 |
-| | | | 42 | glare ("Edge glare": Apple rim highlight, two peaks, lifts colour; 0 = off) | 0 |
-| | | | 43 | glare_focus (0 wash … 1 two tight peaks) | 0.5 |
-| | | | 44 | glare_size (px) | 18 |
-| | | | 45 | fresnel (white lift at the edge, 0 = off) | 0 |
+| | | | 42 | glare ("Edge glare": Apple rim highlight, two peaks, lifts colour; 0 = off) | 0.85 |
+| | | | 43 | glare_focus (0 wash … 1 two tight peaks) | 0.35 |
+| | | | 44 | glare_size (px) | 24 |
+| | | | 45 | fresnel (white lift at the edge, 0 = off) | 0.4 |
 | | | | 46 | sharp_rim (rim refracts the sharp backdrop, only the middle frosted) | 0 |
 | | | | 47 | dome (1 = whole shape is a lens/bubble; no lens-reach cap) | 0 |
 | | | | 48 | iridescence (thin-film rainbow; 0 = off) | 0 |
