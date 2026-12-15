@@ -15,6 +15,7 @@ const float kDefaults[kParamCount] = { -45, 0.75f, 60, 16, 20, 4, 40, 0.02f, 1.1
 	0.85f, 0.35f, 24, 0.4f, 0, 0,
 	0, 10, 1, 1, 1, 1, 1, 1, 0, 0, 24, 0, 0, 135 };
 static int previews = 0;
+static bool previewOff = false, previewRestored = false, cancelPreview = false;
 
 static bool RenderLogicPasses()
 {
@@ -44,6 +45,39 @@ static bool RenderLogicPasses()
 	rgba[(4 * 8 + 5) * 4 + 3] = 255;
 	const PixelBounds crop = AlphaBounds(rgba, 8, 6);
 	return crop.left == 3 && crop.top == 2 && crop.right == 6 && crop.bottom == 5;
+}
+
+static bool LiquidLogicPasses()
+{
+	if (EffectiveMerge(24, {}) != 24 || EffectiveMerge(24, true) != 24 || EffectiveMerge(24, false) != 0) return false;
+	constexpr int w = 15;
+	std::vector<unsigned char> masks(w * 2);
+	masks[2] = 255;
+	masks[w + 8] = 255;
+	std::vector<unsigned char> glass(w * 4, 100);
+	glass[4 * 4 + 3] = 0;
+	float p[kParamCount];
+	std::copy_n(kDefaults, kParamCount, p);
+	p[kMergeDistance] = 0;
+	p[5] = 6;
+	ShapeOverride shape{ true, { 0, 60, 3, 1, 1, 1, 0 } };
+	std::vector<ShapeOverride> shapes(2, shape);
+	int passes = 0;
+	auto render = [&](const float* optics, unsigned char* local) {
+		++passes;
+		if (optics[5] != 14 || optics[2] != 90 || optics[kMergeDistance] != 0) return 1;
+		std::fill_n(local, glass.size(), 200);
+		return 0;
+	};
+	// Identical overrides need no render. Apply the changed override to the second plane only.
+	if (BlendOverrides(p, 2, masks, w, 1, shapes, glass, render) || passes) return false;
+	shapes[1].optics[1] = 90;
+	shapes[1].optics[2] = 7;
+	if (BlendOverrides(p, 2, masks, w, 1, shapes, glass, render) || passes != 1) return false;
+	if (glass[2 * 4] != 100 || glass[4 * 4] != 100 || glass[5 * 4] != 150 || glass[8 * 4] != 200 || glass[13 * 4] != 100) return false;
+	for (int x = 0; x < w; ++x)
+		if (glass[4 * x + 3] != (x == 4 ? 0 : 100)) return false;
+	return true;
 }
 
 // Screenshot of the window once the page has drawn, to `out` (BMP).
@@ -79,6 +113,9 @@ int main(int argc, char** argv)
 	const bool renderLogic = RenderLogicPasses();
 	puts(renderLogic ? "AI notifier, margin and alpha crop: PASS" : "AI notifier, margin and alpha crop: FAIL");
 	if (!renderLogic) return 1;
+	const bool liquidLogic = LiquidLogicPasses();
+	puts(liquidLogic ? "AI merge defaults, override scale and RGB ownership: PASS" : "AI liquid render logic: FAIL");
+	if (!liquidLogic) return 1;
 	constexpr auto logger = glass_log::Config();
 	static_assert(logger.tag[0] == 'A' && logger.tag[1] == 'I' && logger.tag[2] == '\0');
 	SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -87,12 +124,18 @@ int main(int argc, char** argv)
 	p[3] = 40; // a size-scaled edge width: presets must keep it
 	DialogHost h;
 	h.testDataDir = _wgetenv(L"LG_LOG_DIR");
-	h.preview = [](const float*, void*) { previews++; };
+	h.preview = [](const float* p, const LiquidSettings& settings, void*) {
+		previews++;
+		previewOff |= settings.merge == false && p[20] == 31;
+		previewRestored |= !settings.merge && p[20] == 24;
+		cancelPreview |= settings.merge == true && p[20] == 42 && settings.shape && !settings.shape->enabled;
+	};
 	h.panelContext = [](void*) { return PanelContext{ true, 2, { 255, 255, 255 } }; };
 	h.selfTest = LR"JS(
 		try {
 			if ($("letters").style.display === "none" || $("row20").parentNode !== $("context")
-				|| $("suggestion").textContent !== "Try Smoked" || params[12] !== 0) {
+				|| $("suggestion").textContent !== "Try Smoked" || params[12] !== 0
+				|| !$('mergeEnabled').checked || $('liquidMerge').hidden || $('shapeOverride').hidden || !$('shapeOptics').hidden) {
 				throw new Error("Panel context did not initialize");
 			}
 			if (params.some((value, i) => i !== 3 && Math.abs(value - DEFAULTS[i]) > 0.0001)) {
@@ -113,6 +156,22 @@ int main(int argc, char** argv)
 			const blend = effects.nextElementSibling.querySelector('[data-setting="inner-glow-blend"]').closest(".row").querySelector("select");
 			blend.value = "1";
 			blend.dispatchEvent(new Event("change"));
+			const edit = (row, value) => {
+				const input = $(row).querySelector('input[type="text"]');
+				input.value = value;
+				input.dispatchEvent(new Event("change"));
+			};
+			edit("row20", "31");
+			$("mergeEnabled").click();
+			if (!$("row20").hidden || params[20] !== 31) throw new Error("Merge distance was not retained");
+			$("shapeEnabled").click();
+			if ($("shapeOptics").hidden) throw new Error("Shape optics did not open");
+			edit("shapeRow1", "0.75");
+			edit("shapeRow2", "90");
+			edit("shapeRow3", "7");
+			edit("shapeRow4", "#00ff80");
+			edit("shapeRow7", "0.5");
+			setTimeout(() => $("preview").click(), 200);
 			stroke.scrollIntoView();
 			setTimeout(() => $("ok").click(), 4000);
 		} catch (error) {
@@ -120,8 +179,9 @@ int main(int argc, char** argv)
 			throw error;
 		}
 	)JS";
+	LiquidSettings liquid{ {}, ShapeOverride{ false, { 0, 60, 4, 1, 1, 1, 0 } } };
 	std::thread shot(Shoot, argc > 1 ? argv[1] : "panel.bmp");
-	bool ok = RunDialog(p, h);
+	bool ok = RunDialog(p, liquid, h);
 	shot.join();
 	bool opened = false, closed = false, receivedOk = false;
 	glass_log::breadcrumbs.Visit([&](auto, DWORD, const glass_log::Breadcrumb& crumb) {
@@ -133,7 +193,24 @@ int main(int argc, char** argv)
 	printf("ok=%d previews=%d edge=%g tint=%g glow=%g glowSize=%g blend=%g stroke=%g shadow=%g\n", ok, previews, p[3], p[12],
 		p[25], p[26], p[30], p[31], p[13]);
 	bool pass = opened && receivedOk && closed && ok && previews > 0 && p[3] == 40 && p[12] > 0.34f && p[12] < 0.36f && p[25] > 0.39f && p[26] == 14 &&
-		p[30] == 1 && p[31] == 2 && p[13] == 0;
+		p[30] == 1 && p[31] == 2 && p[13] == 0 && previewOff && previewRestored && liquid.merge == false && p[20] == 31 &&
+		liquid.shape && *liquid.shape == ShapeOverride{ true, { 0.75f, 90, 7, 0, 1, 128.f / 255, 0.5f } };
+	if (!pass) {
+		puts("FAIL");
+		return 1;
+	}
+	const auto saved = liquid;
+	h.selfTest = LR"JS(
+		if (!$('mergeEnabled').checked && $('row20').hidden && $('shapeEnabled').checked) {
+			$('mergeEnabled').click();
+			$('shapeEnabled').click();
+			const input = $('row20').querySelector('input[type="text"]');
+			input.value = '42';
+			input.dispatchEvent(new Event('change'));
+		}
+		setTimeout(() => $('cancel').click(), 200);
+	)JS";
+	pass = !RunDialog(p, liquid, h) && cancelPreview && liquid.merge == saved.merge && liquid.shape == saved.shape && p[20] == 31;
 	puts(pass ? "PASS" : "FAIL");
 	return pass ? 0 : 1;
 }

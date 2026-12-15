@@ -21,6 +21,7 @@ struct State {
 	float* p;
 	const DialogHost& host;
 	std::vector<float> orig;
+	LiquidSettings& liquid;
 	HWND wnd = nullptr;
 	ComPtr<ICoreWebView2Controller> controller;
 	ComPtr<ICoreWebView2> view;
@@ -90,33 +91,51 @@ std::wstring Quote(const std::wstring& s)
 	return q + L"\"";
 }
 
-std::wstring Csv(const float* p)
+std::wstring Csv(const float* p, int count = kParamCount)
 {
 	std::wstring s;
-	for (int i = 0; i < kParamCount; i++) {
+	for (int i = 0; i < count; i++) {
 		wchar_t v[32];
-		swprintf(v, 32, L"%s%g", i ? L"," : L"", p[i]);
+		swprintf(v, 32, L"%s%.9g", i ? L"," : L"", p[i]);
 		s += v;
 	}
 	return s;
 }
 
-// "1,2,3" -> exactly kParamCount finite numbers, or false.
-bool ParseCsv(const std::wstring& s, float* out)
+bool ParseCsv(const std::wstring& s, float* out, int count = kParamCount)
 {
 	const wchar_t* c = s.c_str();
-	for (int i = 0; i < kParamCount; i++) {
+	for (int i = 0; i < count; i++) {
 		wchar_t* end = nullptr;
 		float v = wcstof(c, &end);
 		if (end == c || !(v == v) || v > 1e6f || v < -1e6f) return false;
 		out[i] = v;
 		c = end;
-		if (i < kParamCount - 1) {
+		if (i < count - 1) {
 			if (*c != L',') return false;
 			c++;
 		}
 	}
 	return *c == 0;
+}
+
+bool ParseSettings(const std::wstring& body, float* p, LiquidSettings& liquid)
+{
+	const auto split = body.find(L':');
+	if (split == std::wstring::npos || split + 2 >= body.size() || body[split + 2] != L':' ||
+		!ParseCsv(body.substr(0, split), p)) return false;
+	const wchar_t merge = body[split + 1];
+	if (merge != L'-' && merge != L'0' && merge != L'1') return false;
+	liquid.merge = merge == L'-' ? std::optional<bool>{} : std::optional<bool>{ merge == L'1' };
+	if (!liquid.shape) return split + 3 == body.size();
+	float values[8];
+	if (!ParseCsv(body.substr(split + 3), values, 8) || (values[0] != 0 && values[0] != 1)) return false;
+	liquid.shape->enabled = values[0] != 0;
+	for (size_t i = 0; i < liquid.shape->optics.size(); ++i) {
+		if (values[i + 1] < 0 || values[i + 1] > kOverrideLimits[i]) return false;
+		liquid.shape->optics[i] = values[i + 1];
+	}
+	return true;
 }
 
 std::wstring PanelHtml()
@@ -151,24 +170,27 @@ void OnMessage(State& st, const std::wstring& msg)
 	glass_log::Record(crumb);
 	glass_log::Write(glass_log::Level::Debug, "WebView2 message: %s", event);
 	float v[kParamCount];
+	auto liquid = st.liquid;
 	if (kind == L"cancel") {
 		st.done = true;
 	} else if (kind == L"presets") {
 		WriteFile(DataPath(st, L"presets.json"), Narrow(body));
 	} else if (kind == L"link") {
 		if (body.rfind(L"https://www.linkedin.com/", 0) == 0) ShellExecuteW(nullptr, L"open", body.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-	} else if (ParseCsv(body, v)) {
+	} else if (ParseSettings(body, v, liquid)) {
 		memcpy(st.p, v, sizeof v);
 		if (kind == L"ok") {
+			st.liquid = liquid;
 			st.ok = st.done = true;
 		} else if (kind == L"params") {
 			st.previewOn = true;
-			if (st.host.allowPreview && st.host.preview) st.host.preview(st.p, st.host.ctx);
+			if (st.host.allowPreview && st.host.preview) st.host.preview(st.p, liquid, st.host.ctx);
 		} else if (kind == L"preview-off") {
 			st.previewOn = false;
-			if (st.host.allowPreview && st.host.preview) st.host.preview(st.orig.data(), st.host.ctx);
+			if (st.host.allowPreview && st.host.preview) st.host.preview(st.orig.data(), st.liquid, st.host.ctx);
 		} else if (kind == L"refresh" && st.host.refresh) {
-			st.host.refresh(st.previewOn && st.host.allowPreview ? st.p : st.orig.data(), st.host.ctx);
+			const bool preview = st.previewOn && st.host.allowPreview;
+			st.host.refresh(preview ? st.p : st.orig.data(), preview ? liquid : st.liquid, st.host.ctx);
 		}
 		if (kind == L"params" || kind == L"refresh") {
 			const auto script = L"updateContext(" + ContextJson(st) + L");";
@@ -179,8 +201,14 @@ void OnMessage(State& st, const std::wstring& msg)
 
 void Ready(State& st)
 {
+	const wchar_t* merge = st.liquid.merge ? (*st.liquid.merge ? L"true" : L"false") : L"null";
+	std::wstring shape = L"null";
+	if (const auto& ov = st.liquid.shape) {
+		shape = (ov->enabled ? L"[1," : L"[0,") + Csv(ov->optics.data(), int(ov->optics.size())) + L"]";
+	}
 	std::wstring opts = L"{docWidth:" + std::to_wstring(st.host.docWidthPt) + L",version:\"" + Widen(kVersion) +
-		L"\",allowPreview:" + (st.host.allowPreview ? L"true" : L"false") + L",context:" + ContextJson(st) + L"}";
+		L"\",allowPreview:" + (st.host.allowPreview ? L"true" : L"false") + L",context:" + ContextJson(st) +
+		L",merge:" + merge + L",shape:" + shape + L"}";
 	std::wstring script = L"init([" + Csv(st.p) + L"]," + Quote(Widen(ReadFile(DataPath(st, L"presets.json")))) + L"," + opts + L");";
 	if (st.host.selfTest) script += st.host.selfTest;
 	st.view->ExecuteScript(script.c_str(), nullptr);
@@ -271,7 +299,7 @@ LRESULT CALLBACK Proc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
 
 } // namespace
 
-bool RunDialog(float* p, const DialogHost& host)
+bool RunDialog(float* p, LiquidSettings& liquid, const DialogHost& host)
 {
 	// One window at a time: a second click in the Appearance panel brings the open one forward instead.
 	static HWND open = nullptr;
@@ -294,7 +322,7 @@ bool RunDialog(float* p, const DialogHost& host)
 		wc.lpszClassName = L"SudoLiquidGlassPanel";
 		registered = RegisterClassExW(&wc) != 0;
 	}
-	State st{ p, host, std::vector<float>(p, p + kParamCount) };
+	State st{ p, host, std::vector<float>(p, p + kParamCount), liquid };
 	HWND parent = HWND(host.parent);
 
 	// Opens where it was last closed (this session); the first time, centred on Illustrator.

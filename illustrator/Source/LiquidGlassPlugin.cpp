@@ -45,6 +45,139 @@ static void WriteParams(AIDictionaryRef d, const float* p)
 	for (int i = 0; i < kParamCount; i++) sAIDictionary->SetRealEntry(d, ParamKey(i), p[i]);
 }
 
+static AIDictKey MergeKey() { return sAIDictionary->Key("com.cgsudo.liquidglass.mergeEnabled"); }
+static AIDictKey OverrideKey() { return sAIDictionary->Key("com.cgsudo.liquidglass.override"); }
+
+static std::optional<bool> ReadMerge(ConstAIDictionaryRef d)
+{
+	ai::int32 v = 0;
+	if (d && sAIDictionary->IsKnown(d, MergeKey()) && !sAIDictionary->GetIntegerEntry(d, MergeKey(), &v))
+		return v != 0;
+	return {};
+}
+
+static void WriteMerge(AIDictionaryRef d, std::optional<bool> enabled)
+{
+	if (enabled) sAIDictionary->SetIntegerEntry(d, MergeKey(), *enabled);
+	else if (sAIDictionary->IsKnown(d, MergeKey())) sAIDictionary->DeleteEntry(d, MergeKey());
+}
+
+static std::optional<ShapeOverride> ReadOverride(AIArtHandle art)
+{
+	AIDictionaryRef dict = nullptr, record = nullptr;
+	if (!sAIArt->HasDictionary(art) || sAIArt->GetDictionary(art, &dict)) return {};
+	if (sAIDictionary->IsKnown(dict, OverrideKey())) sAIDictionary->GetDictEntry(dict, OverrideKey(), &record);
+	sAIDictionary->Release(dict);
+	if (!record) return {};
+	ShapeOverride shape;
+	ai::int32 version = 0, enabled = 0;
+	bool valid = !sAIDictionary->GetIntegerEntry(record, sAIDictionary->Key("version"), &version) && version == 1 &&
+		!sAIDictionary->GetIntegerEntry(record, sAIDictionary->Key("enabled"), &enabled) && (enabled == 0 || enabled == 1);
+	shape.enabled = enabled != 0;
+	for (size_t i = 0; valid && i < shape.optics.size(); ++i) {
+		AIReal v = 0;
+		valid = !sAIDictionary->GetRealEntry(record, ParamKey(kOverrideParams[i]), &v) && v >= 0 && v <= kOverrideLimits[i];
+		shape.optics[i] = float(v);
+	}
+	sAIDictionary->Release(record);
+	return valid ? std::optional<ShapeOverride>{ shape } : std::nullopt;
+}
+
+static AIErr WriteOverride(AIArtHandle art, const ShapeOverride& shape)
+{
+	AIDictionaryRef record = nullptr, dict = nullptr;
+	AIErr e = sAIDictionary->CreateDictionary(&record);
+	if (e) return e;
+	e = sAIDictionary->SetIntegerEntry(record, sAIDictionary->Key("version"), 1);
+	if (!e) e = sAIDictionary->SetIntegerEntry(record, sAIDictionary->Key("enabled"), shape.enabled);
+	for (size_t i = 0; !e && i < shape.optics.size(); ++i)
+		e = sAIDictionary->SetRealEntry(record, ParamKey(kOverrideParams[i]), shape.optics[i]);
+	if (!e) e = sAIArt->GetDictionary(art, &dict);
+	if (!e) e = sAIDictionary->SetDictEntry(dict, OverrideKey(), record);
+	if (dict) sAIDictionary->Release(dict);
+	sAIDictionary->Release(record);
+	return e;
+}
+
+static short ArtType(AIArtHandle a)
+{
+	short t = kUnknownArt;
+	if (a) sAIArt->GetArtType(a, &t);
+	return t;
+}
+
+static bool IsOrdinaryGroup(AIArtHandle art)
+{
+	AIBoolean clipped = false;
+	return ArtType(art) == kGroupArt && !sAIGroup->GetGroupClipped(art, &clipped) && !clipped &&
+		sAIBlendStyle->GetOpacity(art) == 1 && sAIBlendStyle->GetBlendingMode(art) == kAINormalBlendingMode &&
+		sAIBlendStyle->GetKnockout(art) != kAIKnockoutOn &&
+		sAIBlendStyle->GetInheritedKnockout(art) != kAIKnockoutOn;
+}
+
+static bool CanOverride(AIArtHandle art)
+{
+	const short type = ArtType(art);
+	ai::int32 attr = 0;
+	return (type == kPathArt || type == kCompoundPathArt || type == kTextFrameArt || IsOrdinaryGroup(art)) &&
+		!sAIArt->GetArtUserAttr(art, kArtHidden | kArtIsClipMask, &attr) && !attr;
+}
+
+static AIErr Children(AIArtHandle group, std::vector<AIArtHandle>& parts)
+{
+	AIArtHandle child = nullptr;
+	AIErr e = sAIArt->GetArtFirstChild(group, &child);
+	while (!e && child) {
+		parts.push_back(child);
+		e = sAIArt->GetArtSibling(child, &child);
+	}
+	return e;
+}
+
+static bool SameSourceGeometry(AIArtHandle source, AIArtHandle working)
+{
+	const short type = ArtType(source);
+	if (type != ArtType(working)) return false;
+	AIRealRect a{}, b{};
+	if (sAIArt->GetArtBounds(source, &a) || sAIArt->GetArtBounds(working, &b) ||
+		a.left != b.left || a.top != b.top || a.right != b.right || a.bottom != b.bottom) return false;
+	return type == kPathArt || type == kCompoundPathArt ? sAIArt->ArtsHaveEqualPaths(source, working) :
+		sAIArt->ObjectsAreEquivalent(source, working);
+}
+
+static std::vector<ShapeOverride> MatchOverrides(AIArtHandle source, AIArtHandle working, const std::vector<AIArtHandle>& parts)
+{
+	std::vector<ShapeOverride> result(parts.size());
+	std::vector<AIArtHandle> children;
+	if (!IsOrdinaryGroup(source) || !IsOrdinaryGroup(working) || Children(source, children)) return result;
+	std::vector<ShapeOverride> saved;
+	for (AIArtHandle child : children)
+		saved.push_back(CanOverride(child) ? ReadOverride(child).value_or(ShapeOverride{}) : ShapeOverride{});
+	if (std::none_of(saved.begin(), saved.end(), [](const ShapeOverride& s) { return s.enabled; })) return result;
+	std::vector<ShapeOverride> copied;
+	for (AIArtHandle part : parts)
+		copied.push_back(CanOverride(part) ? ReadOverride(part).value_or(ShapeOverride{}) : ShapeOverride{});
+	for (size_t i = 0; i < parts.size(); ++i) {
+		if (!CanOverride(parts[i])) continue;
+		auto exact = std::find(children.begin(), children.end(), parts[i]);
+		if (exact != children.end()) {
+			result[i] = saved[exact - children.begin()];
+		} else if (parts.size() == children.size() && copied[i].enabled && std::count(saved.begin(), saved.end(), copied[i]) == 1 &&
+			std::count(copied.begin(), copied.end(), copied[i]) == 1) {
+			result[i] = copied[i];
+		} else {
+			// Appearance expansion can strip dictionaries. Only use a unique, two-way geometry match.
+			auto matches = [&](AIArtHandle child) { return SameSourceGeometry(child, parts[i]); };
+			auto first = std::find_if(children.begin(), children.end(), matches);
+			if (first == children.end() || !saved[first - children.begin()].enabled ||
+				std::find_if(first + 1, children.end(), matches) != children.end()) continue;
+			if (std::count_if(parts.begin(), parts.end(), [&](AIArtHandle part) { return SameSourceGeometry(*first, part); }) == 1)
+				result[i] = saved[first - children.begin()];
+		}
+	}
+	return result;
+}
+
 struct Image {
 	int w = 0, h = 0, ch = 0;
 	std::vector<unsigned char> px;
@@ -245,6 +378,7 @@ static AIErr RenderGlass(AILiveEffectGoMessage* msg)
 {
 	float p[kParamCount];
 	ReadParams(msg->parameters, p);
+	p[kMergeDistance] = EffectiveMerge(p[kMergeDistance], ReadMerge(msg->parameters));
 	AIArtHandle art = msg->art;
 	short type = kUnknownArt;
 	sAIArt->GetArtType(art, &type);
@@ -269,19 +403,34 @@ static AIErr RenderGlass(AILiveEffectGoMessage* msg)
 	if (msg->srcArt) sAIArt->GetArtType(msg->srcArt, &srcType);
 	std::vector<AIArtHandle> parts;
 	if (type == kGroupArt && srcType != kTextFrameArt) {
-		AIArtHandle c = nullptr;
-		for (sAIArt->GetArtFirstChild(art, &c); c; sAIArt->GetArtSibling(c, &c)) parts.push_back(c);
+		if ((e = Children(art, parts))) {
+			sAIArt->DisposeArt(group);
+			return e;
+		}
 	}
+	const bool split = !parts.empty();
 	if (parts.empty()) parts.push_back(art);
+	const auto candidates = split ? MatchOverrides(msg->srcArt, art, parts) : std::vector<ShapeOverride>(1);
 
 	const AIReal width = b.right - b.left, height = b.top - b.bottom;
 	const AIReal radius = std::min(width, height) / 2;
 	AIReal scale = 2; // 2 px per pt, capped to keep large shapes fast
-	AIReal padding = RenderPadding(p, scale, radius, parts.size());
+	const auto paddingAt = [&](AIReal actualScale) {
+		float padding = RenderPadding(p, actualScale, radius, parts.size());
+		for (const auto& shape : candidates) {
+			if (!shape.enabled) continue;
+			float optics[kParamCount];
+			std::copy_n(p, kParamCount, optics);
+			ApplyOverride(optics, shape, 1);
+			padding = std::max(padding, RenderPadding(optics, actualScale, radius, parts.size()));
+		}
+		return padding;
+	};
+	AIReal padding = paddingAt(scale);
 	constexpr AIReal maxPixels = 4.0e6;
 	for (AIReal area; (area = (width * scale + 2 * padding) * (height * scale + 2 * padding)) > maxPixels;) {
 		scale *= std::sqrt(maxPixels / area) * 0.99f;
-		padding = RenderPadding(p, scale, radius, parts.size());
+		padding = paddingAt(scale);
 	}
 	const AIReal m = padding / scale, ppi = 72 * scale;
 	const AIRealRect r{ b.left - m, b.top + m, b.right + m, b.bottom - m };
@@ -291,13 +440,15 @@ static AIErr RenderGlass(AILiveEffectGoMessage* msg)
 	int w = 0, h = 0;
 	AIRealMatrix mat{};
 	std::vector<unsigned char> masks;
+	std::vector<ShapeOverride> shapes;
 	Image img;
-	for (AIArtHandle part : parts) {
+	panel.masks = 0;
+	for (size_t i = 0; i < parts.size(); ++i) {
 		AIArtSet set = nullptr;
-		sAIArtSet->NewArtSet(&set);
-		sAIArtSet->AddArtToArtSet(set, part);
-		e = Rasterize(set, kRasterizeARGB, ppi, r, group, img);
-		sAIArtSet->DisposeArtSet(&set);
+		e = sAIArtSet->NewArtSet(&set);
+		if (!e) e = sAIArtSet->AddArtToArtSet(set, parts[i]);
+		if (!e) e = Rasterize(set, kRasterizeARGB, ppi, r, group, img);
+		if (set) sAIArtSet->DisposeArtSet(&set);
 		if (e) break;
 		if (!w) {
 			w = img.w;
@@ -311,9 +462,11 @@ static AIErr RenderGlass(AILiveEffectGoMessage* msg)
 		masks.resize(base + size_t(w) * h, 0);
 		for (int y = 0; y < std::min(h, img.h); y++)
 			for (int x = 0; x < std::min(w, img.w); x++) masks[base + size_t(y) * w + x] = img.px[(size_t(y) * img.w + x) * img.ch];
+		const bool filled = std::any_of(masks.begin() + base, masks.end(), [](unsigned char v) { return v != 0; });
+		panel.masks += filled;
+		shapes.push_back(filled ? candidates[i] : ShapeOverride{});
 	}
-	bool any = std::any_of(masks.begin(), masks.end(), [](unsigned char v) { return v != 0; });
-	if (e || !w || !any) {
+	if (e || !w || !panel.masks) {
 		sAIArt->DisposeArt(group);
 		return e; // no filled shape here (glass needs a fill to know its outline): leave the art as it is
 	}
@@ -325,7 +478,6 @@ static AIErr RenderGlass(AILiveEffectGoMessage* msg)
 		sAIArtSet->NewArtSet(&set);
 		AddArtBelow(msg->srcArt, set, state.below);
 		panel.text = srcType == kTextFrameArt;
-		panel.masks = int(parts.size());
 		size_t n = 0;
 		sAIArtSet->CountArtSet(set, &n);
 		if (n && !Rasterize(set, kRasterizeRGB, ppi, r, group, img)) {
@@ -352,7 +504,18 @@ static AIErr RenderGlass(AILiveEffectGoMessage* msg)
 		render.artWidthPt, render.artHeightPt, w, h, render.params);
 	render.command = "lg_render";
 	glass_log::Record(render);
-	const int renderError = lg_render(px, bd.data(), masks.data(), unsigned(masks.size() / (size_t(w) * h)), w, h, glass.data(), under.data());
+	const auto renderPass = [&](const float* optics, unsigned char* out, unsigned char* shadow) {
+		return lg_render(optics, bd.data(), masks.data(), unsigned(shapes.size()), w, h, out, shadow);
+	};
+	int renderError = renderPass(px, glass.data(), under.data());
+	if (!renderError) {
+		std::vector<unsigned char> scratchUnder;
+		renderError = BlendOverrides(px, float(ppi / 72), masks, w, h, shapes, glass, [&](const float* optics, unsigned char* out) {
+			// The bridge outputs glass-only RGB with a separate under buffer.
+			scratchUnder.resize(under.size());
+			return renderPass(optics, out, scratchUnder.data());
+		});
+	}
 	if (renderError) {
 		glass_log::Write(Level::Error, "lg_render returned %d", renderError);
 		sAIArt->DisposeArt(group);
@@ -412,6 +575,37 @@ static int CountGlass(AIArtHandle art, AILiveEffectHandle effect)
 
 static bool HasGlass(AIArtHandle art, AILiveEffectHandle effect) { return CountGlass(art, effect) > 0; }
 
+static bool IsOverrideChild(AIArtHandle child, AIArtHandle owner, AILiveEffectHandle effect)
+{
+	AIArtHandle parent = nullptr;
+	return child && owner && sAIArt->ValidArt(child, false) && sAIArt->ValidArt(owner, false) &&
+		!sAIArt->GetArtParent(child, &parent) && parent == owner && IsOrdinaryGroup(owner) &&
+		CanOverride(child) && HasGlass(owner, effect);
+}
+
+static AIArtHandle SelectedOverrideChild(AIArtHandle owner, AILiveEffectHandle effect)
+{
+	AIArtHandle** matches = nullptr;
+	ai::int32 count = 0;
+	AIArtHandle child = nullptr;
+	if (!sAIMatchingArt->GetSelectedArt(&matches, &count) && matches) {
+		for (ai::int32 i = 0; i < count; ++i) {
+			AIArtHandle selected = (*matches)[i];
+			if (selected == owner) {
+				ai::int32 attr = 0;
+				if (!sAIArt->GetArtUserAttr(owner, kArtFullySelected, &attr) && !attr) continue;
+			}
+			if (child || !IsOverrideChild(selected, owner, effect)) {
+				child = nullptr;
+				break;
+			}
+			child = selected;
+		}
+	}
+	if (matches) sAIMdMemory->MdMemoryDisposeHandle((AIMdMemoryHandle)matches);
+	return child;
+}
+
 // Opens the settings for `art`'s glass, as a double-click in the Appearance panel would. Going through
 // Illustrator keeps undo and the Appearance panel in step; the re-run also re-reads the background.
 static bool EditGlass(AIArtHandle art, AILiveEffectHandle effect)
@@ -450,21 +644,22 @@ static void Alert(const wchar_t* text, UINT icon = MB_ICONINFORMATION)
 	MessageBoxW(HWND(parent), text, L"Liquid Glass for Adobe", icon | MB_OK);
 }
 
-static short ArtType(AIArtHandle a)
-{
-	short t = kUnknownArt;
-	sAIArt->GetArtType(a, &t);
-	return t;
-}
+struct EditContext {
+	AILiveEffectEditParamMessage* msg;
+	AIArtHandle owner;
+};
 
-static PanelContext SelectedPanelContext(void*)
+static PanelContext SelectedPanelContext(void* ctx)
 {
 	PanelContext panel;
-	AIArtHandle** matches = nullptr;
-	ai::int32 count = 0;
-	if (sAIMatchingArt->GetSelectedArt(&matches, &count) || !matches) return panel;
-	AIArtHandle art = count ? (*matches)[0] : nullptr;
-	sAIMdMemory->MdMemoryDisposeHandle((AIMdMemoryHandle)matches);
+	AIArtHandle art = static_cast<EditContext*>(ctx)->owner;
+	if (!art) {
+		AIArtHandle** matches = nullptr;
+		ai::int32 count = 0;
+		if (sAIMatchingArt->GetSelectedArt(&matches, &count) || !matches) return panel;
+		if (count) art = (*matches)[0];
+		sAIMdMemory->MdMemoryDisposeHandle((AIMdMemoryHandle)matches);
+	}
 	if (!art) return panel;
 
 	AIDocumentHandle doc = nullptr;
@@ -591,8 +786,12 @@ protected:
 		if (msg->menuItem == fRefreshItem) {
 			RefreshAll(fEffect);
 		} else if (msg->menuItem == fEditItem) {
-			if (AIArtHandle glass = SelectedGlass()) EditGlass(glass, fEffect);
-			else Alert(L"Select an object that has Liquid Glass first.\n\nTo add it: Effect > Stylize > Liquid Glass...");
+			if (AIArtHandle glass = SelectedGlass()) {
+				fEditOwner = glass;
+				fEditChild = SelectedOverrideChild(glass, fEffect);
+				EditGlass(glass, fEffect);
+				fEditChild = fEditOwner = nullptr;
+			} else Alert(L"Select an object that has Liquid Glass first.\n\nTo add it: Effect > Stylize > Liquid Glass...");
 		}
 		return kNoErr;
 	}
@@ -631,38 +830,64 @@ protected:
 			AutoSize(p);
 		}
 		memcpy(orig, p, sizeof p);
+		LiquidSettings liquid{ ReadMerge(msg->parameters), {} };
+		const auto owner = fEditOwner, child = fEditChild;
+		if (!msg->isNewInstance && IsOverrideChild(child, owner, fEffect)) {
+			ShapeOverride initial;
+			for (size_t i = 0; i < initial.optics.size(); ++i)
+				initial.optics[i] = std::clamp(p[kOverrideParams[i]], 0.f, kOverrideLimits[i]);
+			liquid.shape = ReadOverride(child).value_or(initial);
+		}
+		const auto originalLiquid = liquid;
 		AIDocumentSetup setup;
 		float docW = sAIDocument->GetDocumentSetup(&setup) ? 612.f : float(setup.width);
 		DialogHost host;
+		EditContext edit{ msg, owner };
 		AIWindowRef parent = nullptr;
 		sAIAppContext->GetPlatformAppWindow(&parent);
 		host.parent = parent;
 		host.docWidthPt = docW;
 		host.allowPreview = msg->allowPreview != 0;
 		host.panelContext = SelectedPanelContext;
-		host.ctx = msg;
-		host.preview = [](const float* q, void* c) {
-			auto m = (AILiveEffectEditParamMessage*)c;
+		host.ctx = &edit;
+		host.preview = [](const float* q, const LiquidSettings& settings, void* c) {
+			auto m = static_cast<EditContext*>(c)->msg;
 			WriteParams(m->parameters, q);
+			WriteMerge(m->parameters, settings.merge);
 			sAILiveEffect->UpdateParameters(m->context);
 			sAIDocument->RedrawDocument();
 		};
 		// A changing counter makes the parameters differ, so Illustrator re-runs the effect even with the same settings.
-		host.refresh = [](const float* q, void* c) {
+		host.refresh = [](const float* q, const LiquidSettings& settings, void* c) {
 			static ai::int32 seq = 0;
-			auto m = (AILiveEffectEditParamMessage*)c;
+			auto m = static_cast<EditContext*>(c)->msg;
 			WriteParams(m->parameters, q);
+			WriteMerge(m->parameters, settings.merge);
 			sAIDictionary->SetIntegerEntry(m->parameters, sAIDictionary->Key("lgRefresh"), ++seq);
 			sAILiveEffect->UpdateParameters(m->context);
 			sAIDocument->RedrawDocument();
 		};
-		bool ok = RunDialog(p, host);
-		WriteParams(msg->parameters, ok ? p : orig);
+		const bool ok = RunDialog(p, liquid, host);
+		AIErr error = ok ? kNoErr : kCanceledErr;
+		const bool shapeChanged = ok && liquid.shape && !(*liquid.shape == *originalLiquid.shape);
+		if (shapeChanged) {
+			if (!IsOverrideChild(child, owner, fEffect)) error = kCanceledErr;
+			else {
+				const ai::UnicodeString label("Edit Liquid Glass Shape");
+				sAIUndo->SetUndoTextUS(label, label);
+				error = WriteOverride(child, *liquid.shape);
+				if (!error) sAIArt->MarkDirty(owner, true);
+			}
+		}
+		WriteParams(msg->parameters, error ? orig : p);
+		WriteMerge(msg->parameters, error ? originalLiquid.merge : liquid.merge);
 		sAILiveEffect->UpdateParameters(msg->context);
-		return ok ? kNoErr : kCanceledErr;
+		if (shapeChanged && !error) sAIDocument->RedrawDocument();
+		return error;
 	}
 
 private:
+	AIArtHandle fEditOwner = nullptr, fEditChild = nullptr;
 	AILiveEffectHandle fEffect = nullptr;
 	AINotifierHandle fChanged = nullptr;
 	AIMenuItemHandle fEditItem = nullptr, fRefreshItem = nullptr;

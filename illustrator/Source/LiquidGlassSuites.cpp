@@ -16,6 +16,9 @@ extern "C" {
 	SPBlocksSuite* sSPBlocks = nullptr;
 	AIArtStyleSuite* sAIArtStyle = nullptr;
 	AIArtStyleParserSuite* sAIArtStyleParser = nullptr;
+	AIGroupSuite* sAIGroup = nullptr;
+	AIBlendStyleSuite* sAIBlendStyle = nullptr;
+	AIUndoSuite* sAIUndo = nullptr;
 }
 
 ImportSuite gImportSuites[] = {
@@ -34,5 +37,8 @@ ImportSuite gImportSuites[] = {
 	kSPBlocksSuite, kSPBlocksSuiteVersion, &sSPBlocks,
 	kAIArtStyleSuite, kAIArtStyleVersion, &sAIArtStyle,
 	kAIArtStyleParserSuite, kAIArtStyleParserVersion, &sAIArtStyleParser,
+	kAIGroupSuite, kAIGroupVersion, &sAIGroup,
+	kAIBlendStyleSuite, kAIBlendStyleVersion, &sAIBlendStyle,
+	kAIUndoSuite, kAIUndoVersion, &sAIUndo,
 	nullptr, 0, nullptr
 };

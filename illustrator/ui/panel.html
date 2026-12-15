@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Liquid Glass for Adobe settings panel for Illustrator. Hosted in WebView2 by LiquidGlassDialog.cpp, which calls
-     init() and receives chrome.webview.postMessage strings: "params:<csv>", "preview-off:<csv>", "ok:<csv>", "cancel",
+     init() and receives chrome.webview.postMessage strings: "params:<csv>:<merge>:<shape csv>", "cancel",
      "refresh:<csv>", "presets:<json>", "link:<url>". Opened in a normal browser it runs in demo mode. -->
 <html lang="en">
 <head>
@@ -16,6 +16,7 @@
   /* Every block has a fixed height except the settings list, which scrolls: nothing jumps while you work. */
   body { display: flex; flex-direction: column; }
   header, .help, footer { flex: none; }
+  [hidden] { display: none !important; }
   button { font: inherit; color: inherit; cursor: pointer; }
   svg.i { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.35;
     stroke-linecap: round; stroke-linejoin: round; }
@@ -170,7 +171,13 @@
 "use strict";
 // Defaults, looks and icons are shared with Photoshop (photoshop/looks.js). Lengths are in points here.
 const { DEFAULTS, KEEP, LOOKS: BUILTIN, icon, pad, applyLook, lookOf, curved, toSlider, fromSlider } = window.SudoLooks;
-const HELP = window.LiquidGlassHelp;
+const HELP = { ...window.LiquidGlassHelp,
+  merge: { label: "Merge distance", text: "Sets how far apart shapes can be and still form a bridge, in points." },
+  "liquid-merge": { label: "Liquid merge", text: "Bridges nearby shapes. Turning it off keeps the saved distance.",
+    tip: "For shape optics, direct-select a child and use Object > Edit Liquid Glass." },
+  "source-override": { label: "Shape override", text: "Sets optics for the selected shape. Changes apply when you click OK." },
+  "source-frost": { label: "Frost", text: "Softens the backdrop seen through this shape. The amount is in points." },
+};
 const { disclosure, info, infoIcon, suggestedLook } = window.LiquidGlassPanel;
 const DEPTH = 3, SHADOW = 13, GRAIN = 16, GRAIN_SIZE = 17, DIM = 18, MERGE = 20, GLOW = 25, STROKE = 31;
 const BLENDS = ["Normal", "Screen", "Overlay", "Soft light", "Add", "Multiply"];
@@ -188,7 +195,7 @@ const QUICK = [
 const GROUPS = [
   { title: "Shape", icon: "glass", items: [
     [6, "Edge softness", 0, 100, 1, "edge-softness", "soft"],
-    [20, "Merge", 0, 200, 1, "merge", "merge"],
+    [20, "Merge distance", 0, 200, 1, "merge", "merge"],
   ] },
   { title: "Light", icon: "sun", items: [
     { dial: 0, label: "Direction", icon: "direction", help: "light-direction" },
@@ -247,6 +254,8 @@ const $ = (id) => document.getElementById(id);
 const host = window.chrome && window.chrome.webview;
 const send = (s) => host && host.postMessage(s);
 let params = DEFAULTS.slice(), userPresets = [], docWidth = 612, active = "Liquid Glass";
+let mergeEnabled = null, shapeOverride = null, masks = 1;
+const payload = () => params.join(",") + ":" + (mergeEnabled === null ? "-" : +mergeEnabled) + ":" + (shapeOverride || []).join(",");
 const refresh = []; // functions that push params into the controls
 const sync = () => {
   refresh.forEach((f) => f());
@@ -254,14 +263,17 @@ const sync = () => {
 };
 
 const fmt = (v) => String(Math.round(v * 100) / 100);
-const hex = (rgb) => "#" + rgb.map((i) => Math.round(Math.min(1, Math.max(0, params[i])) * 255).toString(16).padStart(2, "0")).join("");
+const hex = (rgb, values) => "#" + rgb.map((i) => Math.round(Math.min(1, Math.max(0, values[i])) * 255).toString(16).padStart(2, "0")).join("");
 let timer = 0;
 // Coalesced, so a slider drag sends one preview per frame instead of one per pixel.
+function queuePreview() {
+  clearTimeout(timer);
+  timer = setTimeout(() => $("preview").checked && send("params:" + payload()), 60);
+}
 function changed() {
   active = "";
   markPreset();
-  clearTimeout(timer);
-  timer = setTimeout(() => $("preview").checked && send("params:" + params.join(",")), 60);
+  queuePreview();
 }
 function set(i, v) {
   params[i] = v;
@@ -295,22 +307,28 @@ function row(label, ico, id, ...controls) {
 
 const spacer = () => Object.assign(document.createElement("span"), { className: "grow" });
 
-function slider([i, label, min, max, step, text, ico]) {
+function slider([i, label, min, max, step, text, ico], shape = false) {
   const s = Object.assign(document.createElement("input"), curved(min, max) ? { type: "range", min: 0, max: 1, step: 0.001 } : { type: "range", min, max, step });
   const n = Object.assign(document.createElement("input"), { className: "num", type: "text" });
-  s.addEventListener("input", () => set(i, fromSlider(+s.value, min, max, step)));
+  const read = () => (shape ? shapeOverride : params)?.[i] ?? 0;
+  const write = (v) => {
+    if (shape) { shapeOverride[i] = v; sync(); }
+    else set(i, v);
+  };
+  s.addEventListener("input", () => write(fromSlider(+s.value, min, max, step)));
   n.addEventListener("change", () => {
     const v = parseFloat(n.value);
-    if (Number.isFinite(v)) set(i, Math.min(max, Math.max(min, v)));
-    else n.value = fmt(params[i]);
+    if (Number.isFinite(v)) write(Math.min(max, Math.max(min, v)));
+    else n.value = fmt(read());
   });
   refresh.push(() => {
-    s.value = toSlider(params[i], min, max);
-    const t = (Math.min(max, Math.max(min, params[i])) - min) / (max - min);
+    const value = read();
+    s.value = toSlider(value, min, max);
+    const t = (Math.min(max, Math.max(min, value)) - min) / (max - min);
     s.style.setProperty("--fill", (curved(min, max) ? Math.sqrt(t) : t) * 100 + "%");
-    if (document.activeElement !== n) n.value = fmt(params[i]);
+    if (document.activeElement !== n) n.value = fmt(value);
   });
-  return Object.assign(row(null, ico, text, s, n), { id: "row" + i });
+  return Object.assign(row(shape || i === MERGE ? label : null, ico, text, s, n), { id: (shape ? "shapeRow" : "row") + i });
 }
 
 function dial({ dial: i, label, icon: ico, help: text }) {
@@ -342,23 +360,25 @@ function dial({ dial: i, label, icon: ico, help: text }) {
   return row(null, ico, text, d, spacer(), n);
 }
 
-function color({ color: rgb, label, icon: ico, help: text }) {
+function color({ color: rgb, label, icon: ico, help: text }, shape = false) {
   const c = Object.assign(document.createElement("input"), { type: "color" });
   const n = Object.assign(document.createElement("input"), { className: "num hex", type: "text" });
+  const values = () => shape ? shapeOverride : params;
   const apply = (h) => {
     const m = /^#?([0-9a-f]{6})$/i.exec(h.trim());
-    if (!m) return void (n.value = hex(rgb));
-    rgb.forEach((idx, k) => (params[idx] = parseInt(m[1].slice(k * 2, k * 2 + 2), 16) / 255));
+    if (!m) return void (n.value = hex(rgb, values()));
+    rgb.forEach((idx, k) => (values()[idx] = parseInt(m[1].slice(k * 2, k * 2 + 2), 16) / 255));
     sync();
-    changed();
+    if (!shape) changed();
   };
   c.addEventListener("input", () => apply(c.value));
   n.addEventListener("change", () => apply(n.value));
   refresh.push(() => {
-    c.value = hex(rgb);
-    if (document.activeElement !== n) n.value = hex(rgb);
+    if (!values()) return;
+    c.value = hex(rgb, values());
+    if (document.activeElement !== n) n.value = c.value;
   });
-  return Object.assign(row(null, ico, text, spacer(), c, n), { id: "row" + rgb[0] });
+  return Object.assign(row(shape ? label : null, ico, text, spacer(), c, n), { id: (shape ? "shapeRow" : "row") + rgb[0] });
 }
 
 function choice({ select: i, label, icon: ico, options, help: text }) {
@@ -397,7 +417,36 @@ function build() {
   appendRows($("quick"), QUICK);
   const letters = row("Letters", "glass", "merge-text-letters", "Separate");
   letters.id = "letters";
-  $("context").append(letters);
+  const toggle = (id, label, change) => {
+    const control = document.createElement("label");
+    control.className = "switch";
+    control.innerHTML = '<input type="checkbox"><i></i>';
+    const box = control.firstElementChild;
+    box.id = id;
+    box.setAttribute("aria-label", label);
+    box.addEventListener("change", () => change(box.checked));
+    return control;
+  };
+  const merge = toggle("mergeEnabled", "Liquid merge", (checked) => {
+    mergeEnabled = checked;
+    syncLiquid();
+    queuePreview();
+  });
+  const mark = Object.assign(document.createElement("span"), { className: "note", textContent: "A·Merge" });
+  const groupRow = Object.assign(row("Liquid merge", "merge", "liquid-merge", mark, merge), { id: "liquidMerge" });
+  const override = toggle("shapeEnabled", "Shape override", (checked) => {
+    shapeOverride[0] = +checked;
+    syncLiquid();
+  });
+  const shape = Object.assign(document.createElement("div"), { id: "shapeOverride" });
+  const optics = Object.assign(document.createElement("div"), { id: "shapeOptics" });
+  optics.append(slider([1, "Bulge", 0, 1, 0.01, "source-bulge", "glass"], true),
+    slider([2, "Lens", 0, 200, 1, "source-lens", "lens"], true),
+    slider([3, "Frost", 0, 200, 1, "source-frost", "frost"], true),
+    color({ color: [4, 5, 6], label: "Tint colour", icon: "palette", help: "source-tint-colour" }, true),
+    slider([7, "Tint amount", 0, 1, 0.01, "source-tint-amount", "amount"], true));
+  shape.append(row("Shape override", "glass", "source-override", override), optics);
+  $("context").append(letters, groupRow, shape);
   const more = $("moreFolders");
   $("more").prepend(disclosure("More", "", more, true));
   for (const group of GROUPS) {
@@ -437,11 +486,21 @@ function build() {
 }
 
 let suggestion;
+function syncLiquid() {
+  $("liquidMerge").hidden = masks < 2;
+  $("mergeEnabled").checked = mergeEnabled !== false;
+  $("row20").hidden = masks > 1 && mergeEnabled === false;
+  $("shapeOverride").hidden = !shapeOverride;
+  $("shapeEnabled").checked = !!shapeOverride?.[0];
+  $("shapeOptics").hidden = !shapeOverride?.[0];
+}
 function updateContext(context = {}) {
+  masks = context.masks || 1;
   $("letters").style.display = context.text ? "" : "none";
   const merge = $("row20");
-  const target = context.masks > 1 ? $("context") : $("shapeFolder");
-  if (merge.parentNode !== target) target.append(merge);
+  if (masks > 1 && merge.parentNode !== $("context")) $("shapeOverride").before(merge);
+  if (masks < 2 && merge.parentNode !== $("shapeFolder")) $("shapeFolder").append(merge);
+  syncLiquid();
   suggestion = BUILTIN.find((look) => look.name === suggestedLook(context.rgb));
   $("suggestion").textContent = "Try " + suggestion.name;
 }
@@ -564,6 +623,8 @@ function init(values, presetsJson, opts) {
     userPresets = [];
   }
   docWidth = (opts && opts.docWidth) || docWidth;
+  mergeEnabled = opts?.merge ?? null;
+  shapeOverride = opts?.shape ?? null;
   if (opts && opts.version) $("ver").textContent = "v" + opts.version;
   if (opts && opts.allowPreview === false) {
     $("preview").checked = false;
@@ -592,13 +653,13 @@ $("saveName").addEventListener("keydown", (e) => {
   if (e.key === "Enter") saveCurrent();
   if (e.key === "Escape") e.stopPropagation(), $("save").classList.remove("open");
 });
-$("refresh").addEventListener("click", () => send("refresh:" + params.join(",")));
-$("preview").addEventListener("change", () => send(($("preview").checked ? "params:" : "preview-off:") + params.join(",")));
-$("ok").addEventListener("click", () => send("ok:" + params.join(",")));
+$("refresh").addEventListener("click", () => send("refresh:" + payload()));
+$("preview").addEventListener("change", () => send(($("preview").checked ? "params:" : "preview-off:") + payload()));
+$("ok").addEventListener("click", () => send("ok:" + payload()));
 $("cancel").addEventListener("click", () => send("cancel"));
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("save").classList.contains("open")) send("cancel");
-  if (e.key === "Enter" && e.target.tagName !== "INPUT" && e.target.tagName !== "BUTTON") send("ok:" + params.join(","));
+  if (e.key === "Enter" && e.target.tagName !== "INPUT" && e.target.tagName !== "BUTTON") send("ok:" + payload());
 });
 if (!host) init(DEFAULTS, "[]", {});
 </script>

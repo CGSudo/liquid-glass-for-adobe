@@ -1,5 +1,13 @@
 # Liquid groups in Illustrator
 
+## Status
+
+Implemented the group merge controls and per-shape overrides for ordinary groups. Direct-select one child and choose Object > Edit Liquid Glass to edit that child's optics. Merge previews in the dialog. Child overrides are saved on OK.
+
+The no-install plug-in build, `npm test`, standalone C++ render checks, and panel interaction scripts in jsdom pass. The standalone WebView2 test exits 1 with navigation error 9 before the panel loads. The baseline panel reproduces the same error.
+
+Real Illustrator verification is pending for working-art identity, especially outlined text, expanded appearances and clipping, plus persistence, Undo/Redo, redraw and large-group performance.
+
 Apply one Liquid Glass Live Effect to an ordinary Illustrator group. Each direct child supplies a mask, and the group supplies the Merge distance and all shared optics. Default Liquid merge to on for groups with multiple masks. Off sends zero Merge to the engine and preserves the saved distance. The original group and its children stay editable through the Appearance panel and Direct Selection.
 
 The Illustrator renderer already rasterizes group children separately and sends their masks to `lg_render`. A top-level text frame already uses one mask so Illustrator's temporary letter outlines keep their spacing. Extend that path and use After Effects’ `BlendOverrides` as the reference for the RGB blend.

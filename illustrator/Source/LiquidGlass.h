@@ -33,6 +33,9 @@ extern "C" SPBlocksSuite* sSPBlocks;
 #include "LiquidGlassDialog.h"
 #include "AIArtStyle.h"
 #include "AIArtStyleParser.h"
+#include "AIGroup.h"
+#include "AIMask.h"
+#include "AIUndo.h"
 
 
 // Order = glass_core::Params. Lengths (kLengths) are in pt here, px at render.
@@ -40,6 +43,9 @@ enum { kAngle = 0, kDepth = 3, kFrost = 5, kGrain = 16, kGrainSize = 17, kDim = 
 
 extern "C" AIArtStyleSuite* sAIArtStyle;
 extern "C" AIArtStyleParserSuite* sAIArtStyleParser;
+extern "C" AIGroupSuite* sAIGroup;
+extern "C" AIBlendStyleSuite* sAIBlendStyle;
+extern "C" AIUndoSuite* sAIUndo;
 
 
 extern "C" unsigned lg_param_count();

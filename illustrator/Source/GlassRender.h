@@ -1,9 +1,99 @@
 #pragma once
+#include "LiquidGlassDialog.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <vector>
+
+constexpr int kMergeDistance = 20;
+
+inline float EffectiveMerge(float distance, std::optional<bool> enabled)
+{
+	return enabled.value_or(true) ? distance : 0.f;
+}
+
+inline bool ApplyOverride(float* p, const ShapeOverride& shape, float scale)
+{
+	if (!shape.enabled) return false;
+	bool changed = false;
+	for (std::size_t i = 0; i < shape.optics.size(); ++i) {
+		const int slot = kOverrideParams[i];
+		const float v = shape.optics[i] * (slot == 5 ? scale : 1.f);
+		changed |= p[slot] != v;
+		p[slot] = v;
+	}
+	return changed;
+}
+
+// Unnormalized box filter. Kernel size cancels in the ratio of local to total coverage.
+inline void BoxCoverage(const unsigned char* masks, std::size_t planes, int w, int h, int radius,
+	std::vector<std::int64_t>& coverage)
+{
+	const auto size = std::size_t(w) * h;
+	std::vector<std::int64_t> columns(w);
+	const auto addRow = [&](int y, int sign) {
+		for (std::size_t k = 0; k < planes; ++k) {
+			const auto* row = masks + k * size + std::size_t(y) * w;
+			for (int x = 0; x < w; ++x) columns[x] += sign * row[x];
+		}
+	};
+	for (int y = 0; y < std::min(h, radius + 1); ++y) addRow(y, 1);
+	for (int y = 0; y < h; ++y) {
+		std::int64_t sum = 0;
+		for (int x = 0; x < std::min(w, radius + 1); ++x) sum += columns[x];
+		for (int x = 0; x < w; ++x) {
+			coverage[std::size_t(y) * w + x] = sum;
+			if (x + radius + 1 < w) sum += columns[x + radius + 1];
+			if (x >= radius) sum -= columns[x - radius];
+		}
+		if (y + radius + 1 < h) addRow(y + radius + 1, 1);
+		if (y >= radius) addRow(y - radius, -1);
+	}
+}
+
+template<class Render>
+int BlendOverrides(const float* p, float scale, const std::vector<unsigned char>& masks, int w, int h,
+	const std::vector<ShapeOverride>& shapes, std::vector<unsigned char>& base, Render render)
+{
+	const auto size = std::size_t(w) * h;
+	const int radius = int(std::clamp(std::round(p[kMergeDistance] / 2), 4.f, float(std::max({ 4, w, h }))));
+	std::vector<std::int64_t> total, coverage;
+	std::vector<unsigned char> local;
+	std::vector<float> delta;
+	for (std::size_t plane = 0; plane < shapes.size(); ++plane) {
+		if (!shapes[plane].enabled) continue;
+		float optics[kParamCount];
+		std::copy_n(p, kParamCount, optics);
+		if (!ApplyOverride(optics, shapes[plane], scale)) continue;
+		if (total.empty()) {
+			total.resize(size);
+			coverage.resize(size);
+			local.resize(size * 4);
+			delta.resize(size * 3);
+			BoxCoverage(masks.data(), shapes.size(), w, h, radius, total);
+		}
+		if (const int error = render(optics, local.data())) return error;
+		BoxCoverage(masks.data() + plane * size, 1, w, h, radius, coverage);
+		// The base owns alpha. Blend each RGB pass against that same base and round once.
+		for (std::size_t i = 0; i < size; ++i) {
+			if (!coverage[i] || !base[4 * i + 3]) continue;
+			const float weight = float(coverage[i]) / float(total[i]);
+			for (int c = 0; c < 3; ++c) delta[3 * i + c] += weight * (local[4 * i + c] - base[4 * i + c]);
+		}
+	}
+	if (!delta.empty()) {
+		for (std::size_t i = 0; i < size; ++i) {
+			for (int c = 0; c < 3; ++c) {
+				auto& channel = base[4 * i + c];
+				channel = static_cast<unsigned char>(std::clamp(channel + delta[3 * i + c], 0.f, 255.f) + 0.5f);
+			}
+		}
+	}
+	return 0;
+}
 
 // Newest edit plus item count, which also catches removals from the backdrop.
 struct Below {
