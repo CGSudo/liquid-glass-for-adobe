@@ -402,5 +402,40 @@
     "label": "Layer overrides (Layer 1–8)",
     "text": "Overrides Bulge, Lens bend, Frost, and Tint per source layer in a multi-layer glass group.",
     "tip": "Enable Override on a single slot to make one pill frosted while others stay clear."
+  },
+  "liquid-merge": {
+    "label": "Liquid merge",
+    "text": "Joins nearby sources into one glass body using the Merge distance.",
+    "tip": "Turn it off to keep gaps between sources. Your Merge distance is saved."
+  },
+  "source-override": {
+    "label": "Override",
+    "text": "Gives the selected source its own bulge, lens, frost, and tint.",
+    "tip": "Select one source layer and turn this on to make one shape frosted while the others stay clear."
+  },
+  "source-bulge": {
+    "label": "Bulge",
+    "text": "Curves the glass across this source, from a flat centre to a full bubble.",
+    "tip": "Raise it to pull the backdrop across the whole shape."
+  },
+  "source-lens": {
+    "label": "Lens",
+    "text": "Sets how strongly this source bends the backdrop.",
+    "tip": "60–80 for subtle refraction; 0 for a flat window."
+  },
+  "source-frost": {
+    "label": "Frost",
+    "text": "Softens the backdrop seen through this source.",
+    "tip": "0 px for clear glass; 16–24 px for frosted UI cards."
+  },
+  "source-tint-colour": {
+    "label": "Tint colour",
+    "text": "Sets the tint colour for this source.",
+    "tip": "Pick #ffffff for clear, #bfe6ff for ice, or #1a1d21 for smoked."
+  },
+  "source-tint-amount": {
+    "label": "Tint amount",
+    "text": "Sets how much of this source’s tint colour comes through.",
+    "tip": "0 for clear glass; 0.2–0.35 for subtle tinted glass."
   }
 });
