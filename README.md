@@ -9,7 +9,7 @@
 [![MIT licence](https://img.shields.io/badge/licence-MIT-0057ff?labelColor=101216)](LICENSE)
 
 <!-- promo -->
-![Liquid Glass demo showing editable shapes refracting the artwork behind them](docs/explainer.webp)
+[![Liquid Glass for Adobe: launch film](promo/out/liquid-glass-promo.webp)](https://github.com/CGSudo/liquid-glass-for-adobe/releases/latest)
 
 **[Download](https://github.com/CGSudo/liquid-glass-for-adobe/releases/latest)** · [Website](https://cgsudo.github.io/liquid-glass-for-adobe/) · [Settings guide](docs/guide/settings.md) · [AI handoff](docs/llms-full.txt)
 
