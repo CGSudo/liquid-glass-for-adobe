@@ -23,6 +23,8 @@
   }
 
   function info(label, id, entry, bindHelp) {
+    // The WebView panel supplies local labels alongside the shared glossary.
+    entry = window.LiquidGlassHelp?.[id] || entry;
     if (!entry) throw new Error("Missing help setting: " + id);
     const button = document.createElement("button");
     button.type = "button";

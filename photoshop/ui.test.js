@@ -8,6 +8,10 @@ const help = require("./help.js");
 execFileSync(process.execPath, [path.join(__dirname, "gen_help.js"), "--check"], { stdio: "inherit" });
 // Photoshop looks for name@1x.png / name@2x.png; without the suffix it shows the dummy icon (Adobe rejected a build for this).
 const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "manifest.json"), "utf8"));
+assert(manifest.requiredPermissions.launchProcess.schemes.includes("https"));
+for (const [id, entry] of Object.entries(help)) {
+  assert(entry.text && entry.tip && `${entry.text} ${entry.tip}`.length <= 140, `short, complete help for ${id}`);
+}
 for (const ic of [...manifest.icons, ...manifest.entrypoints.flatMap((e) => e.icons)]) for (const s of ic.scale) {
   const png = fs.readFileSync(path.join(__dirname, ic.path.replace(".png", `@${s}x.png`)));
   assert.deepStrictEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [ic.width * s, ic.height * s], `${ic.path} @${s}x size`);
@@ -75,11 +79,21 @@ const opened = [];
 const modules = new Map();
 const intervals = new Map();
 const consoleLines = [];
+let panelHooks;
+const motionPreference = { matches: false, addEventListener: (type, fn) => { motionPreference[type] = fn; } };
+win.matchMedia = (query) => {
+  assert.strictEqual(query, "(prefers-reduced-motion: reduce)");
+  return motionPreference;
+};
 let fileAPI = { localFileSystem: { getDataFolder: async () => data } };
 win.console.log = (line) => consoleLines.push(line);
 win.require = (m) => {
   if (m === "photoshop") return fakePS;
-  if (m === "uxp") return { host: { version: "27.0.1" }, storage: fileAPI, shell: { openExternal: async (u) => opened.push(u) } };
+  if (m === "uxp") return {
+    host: { version: "27.0.1" }, storage: fileAPI,
+    entrypoints: { setup: ({ panels }) => { panelHooks = panels.glassPanel; } },
+    shell: { openExternal: async (url, consent) => { assert(consent); opened.push(url); return ""; } },
+  };
   if (m === "os") return { platform: () => "win32", release: () => "10.0.26100" };
   if (m === "fs") return { readFileSync: (p, o) => fs.readFileSync(p.replace("plugin:/", ps + "/"), o && o.encoding) };
   if (m.startsWith("./")) {
@@ -91,7 +105,8 @@ win.require = (m) => {
   }
   throw new Error("no module " + m);
 };
-win.setInterval = (fn, ms) => intervals.set(ms, fn);
+win.setInterval = (fn, ms) => { intervals.set(ms, fn); return ms; };
+win.clearInterval = (id) => intervals.delete(id);
 win.eval(panelScript + "\n;window.T = (s) => eval(s);");
 const $ = (id) => win.document.getElementById(id);
 const click = (el) => el.dispatchEvent(new win.Event("click"));
@@ -104,6 +119,12 @@ assert.deepStrictEqual([...$("quick").querySelectorAll('input[type="range"]')].m
   ["p5", "p2", "p3", "p1"], "Frost, Lens, Edge width and Shine are the four primary sliders");
 assert.strictEqual($("mark").getAttribute("src"), "logo-mark.svg", "approved A·Merge mark shown");
 assert.strictEqual($("footVersion").textContent, "v0.8.0");
+assert.strictEqual(win.document.querySelector("footer.credit span").textContent, "by CG Sudo");
+for (const id of ["creditGithub", "creditLinkedin"]) {
+  assert($(id).getAttribute("aria-label"));
+  assert($(id).querySelector('svg[aria-hidden="true"] path[stroke]'));
+  click($(id));
+}
 for (const row of $("panelBody").querySelectorAll(".param")) {
   const buttons = row.querySelectorAll("button.row-info");
   assert.strictEqual(buttons.length, 1, "one help button for " + row.firstChild.textContent);
@@ -118,6 +139,13 @@ for (const row of $("panelBody").querySelectorAll(".param")) {
     button.dispatchEvent(new win.Event("blur"));
   }
 }
+// The Illustrator WebView routes even older host-provided entries to the shared copy.
+win.LiquidGlassHelp = help;
+win.require("./panel.js").info("Merge distance", "merge", { text: "Old host copy" }, (button, text) => {
+  assert.strictEqual(text, help.merge.text);
+  assert.strictEqual(button.title, `${help.merge.text} ${help.merge.tip}`);
+});
+delete win.LiquidGlassHelp;
 click($("brandLink"));
 click($("infoBtn"));
 assert.strictEqual($("about").style.display, "block");
@@ -225,11 +253,46 @@ win.T("backdropSample = {doc: 99, group: window.__group.id, masks: 2, rgb: [255,
 assert.strictEqual($("letters").style.display, "none");
 assert.notStrictEqual($("liquidGroup").style.display, "none");
 assert.strictEqual(mergeRow.parentNode, $("liquidGroup"));
+assert.strictEqual($("p20").getAttribute("aria-label"), "Merge distance");
 assert($("liquidMerge").checked);
 assert.strictEqual($("suggestion").textContent, "Try Smoked");
 assert.strictEqual(win.T("params.join(',')"), beforeSuggestion);
+const drops = $("mergeIcon").querySelector("path");
+const separated = drops.getAttribute("d");
+assert.strictEqual($("mergeIcon").getAttribute("aria-hidden"), "true");
+assert(!intervals.has(750), "animation waits for Photoshop to show the panel");
+panelHooks.show();
+const frame = intervals.get(750);
+frame();
+const approaching = drops.getAttribute("d");
+assert.notStrictEqual(approaching, separated);
+frame();
+assert.notStrictEqual(drops.getAttribute("d"), approaching);
+assert.notStrictEqual(drops.getAttribute("d"), separated);
+frame();
+assert.strictEqual(drops.getAttribute("d"), approaching);
+frame();
+assert.strictEqual(drops.getAttribute("d"), separated);
+panelHooks.hide();
+assert(!intervals.has(750), "hidden panel clears the animation timer");
+panelHooks.show();
+click($("infoBtn"));
+assert(!intervals.has(750), "About hides the merge control");
+click($("back"));
+assert(intervals.has(750));
+motionPreference.matches = true;
+motionPreference.change();
+assert(!intervals.has(750), "reduced motion stops the animation");
+assert.strictEqual(drops.getAttribute("d"), separated);
+motionPreference.matches = false;
+motionPreference.change();
+assert(intervals.has(750));
+panelHooks.destroy();
+assert(!intervals.has(750), "destroy clears the animation timer");
+panelHooks.show();
 win.T("backdropSample = null; updateContext(null)");
 assert.strictEqual($("liquidGroup").style.display, "none");
+assert(!intervals.has(750), "animation stops when the merge control is unavailable");
 
 // Text layers count as glass sources; preview composites backdrop, shadow and glass.
 win.__t = { kind: "text" };
@@ -257,7 +320,9 @@ async function testAsync() {
   await tick();
   assert.strictEqual(calls.filter((c) => c[0] === "batchPlay").length, 0);
   assert.notStrictEqual($("sourceOverride").style.display, "none");
-  assert.deepStrictEqual(opened, ["https://www.linkedin.com/in/cgsudo", "https://github.com/CGSudo/liquid-glass-for-adobe", "https://www.linkedin.com/in/cgsudo"]);
+  const github = "https://github.com/CGSudo/liquid-glass-for-adobe";
+  const linkedin = "https://www.linkedin.com/in/cgsudo/";
+  assert.deepStrictEqual(opened, [github, linkedin, linkedin, github, linkedin]);
 
   const originalName = render.name;
   win.localStorage.setItem("sudoLiquidGlass.logLevel", "warn");
