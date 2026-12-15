@@ -1,0 +1,2 @@
+Liquid Glass for Adobe: select a shape, one click, glass. Free and open source for Photoshop, Illustrator and After Effects (Windows tested, macOS in progress, Premiere Pro planned). v0.9.0 adds liquid merge and about 10x faster rendering.
+github.com/CGSudo/liquid-glass-for-adobe
