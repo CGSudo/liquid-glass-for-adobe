@@ -1,4 +1,4 @@
-# Liquid Glass showcase: exact settings
+# Showcase: exact settings: exact settings
 
 Generated from the saved project, so these are the values the comps really use (Liquid Glass for Adobe by CGSudo, tested in After Effects 2027 on Windows).
 
@@ -12,7 +12,16 @@ How to read it:
 
 1080×1350, 6 s at 30 fps.
 
-### 1. Liquid Glass lower: Adjustment layer (glass)
+### 1. Controls: Solid
+
+- Position: 540, 675, 0
+- Opacity: 0
+
+**Disc drift (%)**
+
+- Slider: 100
+
+### 2. Liquid Glass lower: Adjustment layer (glass)
 
 **Liquid Glass**
 
@@ -24,20 +33,15 @@ How to read it:
 - Dispersion: 25
 - Brightness: 0
 - Vividness: 1.15
-- Emboss: 0
-- Edge glare: 0.9
-- Glare focus: 0.35
-- Glare size: 30
-- Fresnel: 0.4
 
-### 2. disc lower: Shape
+### 3. disc lower: Shape
 
-- Position: animated: 0s → 830, 1180, 0, 6s → 780, 1120, 0
+- Position: animated: 0s → 830, 1180, 0, 6s → 780, 1120, 0 expr
 - Opacity: 0
 - Ellipse Path 1 > Size: 860, 860
 - Fill 1 > Color: #ffffff (1, 1, 1)
 
-### 3. Liquid Glass upper: Adjustment layer (glass)
+### 4. Liquid Glass upper: Adjustment layer (glass)
 
 **Liquid Glass**
 
@@ -55,14 +59,14 @@ How to read it:
 - Glare size: 30
 - Fresnel: 0.4
 
-### 4. disc upper: Shape
+### 5. disc upper: Shape
 
-- Position: animated: 0s → 400, 410, 0, 6s → 450, 450, 0
+- Position: animated: 0s → 400, 410, 0, 6s → 450, 450, 0 expr
 - Opacity: 0
 - Ellipse Path 1 > Size: 940, 940
 - Fill 1 > Color: #ffffff (1, 1, 1)
 
-### 5. vignette: Solid (blending mode Multiply)
+### 6. vignette: Solid (blending mode Multiply)
 
 - Position: 540, 675, 0
 
@@ -76,13 +80,13 @@ How to read it:
 - Ramp Scatter: 0
 - Blend With Original: 0
 
-### 6. light curve: Shape
+### 7. light curve: Shape
 
-- Position: 0, 0, 0
 - Path 1 > Path: path(3 points)
 - Stroke 1 > Color: #6bd975 (0.42, 0.85, 0.46)
 - Stroke 1 > Stroke Width: 70
 - Stroke 1 > Line Cap: 2
+- Position: 0, 0, 0
 
 **Gaussian Blur**
 
@@ -90,7 +94,7 @@ How to read it:
 - Blur Dimensions: 1
 - Repeat Edge Pixels: 1
 
-### 7. field: Solid
+### 8. field: Solid
 
 - Position: 540, 675, 0
 
@@ -113,29 +117,38 @@ How to read it:
 
 1080×1350, 6 s at 30 fps.
 
-### 1. Storm with rain: Text
+### 1. Controls: Solid
+
+- Position: 540, 675, 0
+- Opacity: 0
+
+**Weather drift (deg/s)**
+
+- Slider: 10
+
+### 2. Storm with rain: Text
 
 - Position: 540, 930, 0
 - Opacity: 85
 - Text: font Inter-Regular, size 40, tracking 30, text Storm with rain
 
-### 2. 34°: Text
+### 3. 34°: Text
 
 - Position: 540, 860, 0
 - Text: font InterTight-ExtraLight, size 300, tracking -30, text 34°
 
-### 3. Sunday 1 Jan: Text
+### 4. Sunday 1 Jan: Text
 
 - Position: 540, 525, 0
 - Opacity: 80
 - Text: font Inter-Regular, size 34, tracking 20, text Sunday 1 Jan
 
-### 4. 09:16: Text
+### 5. 09:16: Text
 
 - Position: 540, 470, 0
 - Text: font InterTight-Light, size 132, tracking -20, text 09:16
 
-### 5. Liquid Glass: Adjustment layer (glass)
+### 6. Liquid Glass: Adjustment layer (glass)
 
 **Liquid Glass**
 
@@ -152,7 +165,7 @@ How to read it:
 - Glare size: 30
 - Fresnel: 0.5
 
-### 6. widget: Shape
+### 7. widget: Shape
 
 - Position: 540, 640, 0
 - Opacity: 0
@@ -160,7 +173,7 @@ How to read it:
 - Rectangle Path 1 > Roundness: 90
 - Fill 1 > Color: #ffffff (1, 1, 1)
 
-### 7. vignette: Solid (blending mode Multiply)
+### 8. vignette: Solid (blending mode Multiply)
 
 - Position: 540, 675, 0
 
@@ -174,7 +187,7 @@ How to read it:
 - Ramp Scatter: 0
 - Blend With Original: 0
 
-### 8. foliage: Solid
+### 9. foliage: Solid
 
 - Position: 540, 675, 0
 
@@ -199,7 +212,7 @@ How to read it:
 - Sub Rotation: 0
 - Sub Offset: 0, 0
 - Center Subscale: 0
-- Evolution: animated: 0s → 0, 6s → 60
+- Evolution: 0 (expression)
 - Cycle Evolution: 0
 - Cycle (in Revolutions): 1
 - Random Seed: 0
@@ -223,12 +236,27 @@ How to read it:
 
 1920×1080, 6 s at 30 fps.
 
-### 1. ◁◁      Ⅱ      ▷▷: Text
+### 1. Controls: Solid
+
+- Position: 960, 540, 0
+- Opacity: 0
+
+**Player progress (%)**
+
+- Slider: animated: 0s → 0, 6s → 85
+
+### 2. playhead: Shape
+
+- Position: 400, 560, 0 (expression)
+- Ellipse Path 1 > Size: 16, 16
+- Fill 1 > Color: #ffffff (1, 1, 1)
+
+### 3. ◁◁      Ⅱ      ▷▷: Text
 
 - Position: 700, 660, 0
 - Text: font Inter-Regular, size 40, tracking 0, text ◁◁      Ⅱ      ▷▷
 
-### 2. progress: Shape
+### 4. progress: Shape
 
 - Position: 700, 560, 0
 - Opacity: 60
@@ -236,22 +264,22 @@ How to read it:
 - Rectangle Path 1 > Roundness: 4
 - Fill 1 > Color: #ffffff (1, 1, 1)
 
-### 3. Jack White: Text
+### 5. Jack White: Text
 
 - Position: 520, 474, 0
 - Opacity: 70
 - Text: font Inter-Regular, size 30, tracking 0, text Jack White
 
-### 4. Old Scratch Blues: Text
+### 6. Old Scratch Blues: Text
 
 - Position: 520, 430, 0
 - Text: font InterTight-Medium, size 40, tracking -5, text Old Scratch Blues
 
-### 5. cover art: Solid
+### 7. cover art: Solid
 
 - Position: 420, 440, 0
 
-### 6. Liquid Glass: Adjustment layer (glass)
+### 8. Liquid Glass: Adjustment layer (glass)
 
 **Liquid Glass**
 
@@ -268,7 +296,7 @@ How to read it:
 - Fresnel: 0.35
 - Sharp rim: 0.85
 
-### 7. player: Shape
+### 9. player: Shape
 
 - Position: 700, 540, 0
 - Opacity: 0
@@ -276,7 +304,7 @@ How to read it:
 - Rectangle Path 1 > Roundness: 60
 - Fill 1 > Color: #ffffff (1, 1, 1)
 
-### 8. wave peach: Shape
+### 10. wave peach: Shape
 
 - Position: animated: 0s → 0, 0, 0, 6s → -40, 20, 0
 - Path 1 > Path: path(3 points)
@@ -290,7 +318,7 @@ How to read it:
 - Blur Dimensions: 1
 - Repeat Edge Pixels: 1
 
-### 9. wave blue: Shape
+### 11. wave blue: Shape
 
 - Position: animated: 0s → 0, 0, 0, 6s → 40, -20, 0
 - Path 1 > Path: path(3 points)
@@ -304,7 +332,7 @@ How to read it:
 - Blur Dimensions: 1
 - Repeat Edge Pixels: 1
 
-### 10. sky: Solid
+### 12. sky: Solid
 
 - Position: 960, 540, 0
 
@@ -327,7 +355,16 @@ How to read it:
 
 1920×1080, 6 s at 30 fps.
 
-### 1. Liquid Glass: Adjustment layer (glass)
+### 1. Controls: Solid
+
+- Position: 960, 540, 0
+- Opacity: 0
+
+**Merge cycle speed (%)**
+
+- Slider: 100
+
+### 2. Liquid Glass: Adjustment layer (glass)
 
 **Liquid Glass**
 
@@ -352,28 +389,28 @@ How to read it:
 - Glare size: 30
 - Fresnel: 0.4
 
-### 2. drop c: Shape
+### 3. drop c: Shape
 
-- Position: animated: 0s → 960, 160, 0, 2.2s → 960, 420, 0, 4.4s → 1000, 860, 0
+- Position: animated: 0s → 960, 160, 0, 2.2s → 960, 420, 0, 4.4s → 1000, 860, 0 expr
 - Opacity: 0
 - Ellipse Path 1 > Size: 170, 170
 - Fill 1 > Color: #ffffff (1, 1, 1)
 
-### 3. drop b: Shape
+### 4. drop b: Shape
 
-- Position: animated: 0s → 1400, 500, 0, 2.2s → 1060, 520, 0, 4.4s → 1300, 420, 0
+- Position: animated: 0s → 1400, 500, 0, 2.2s → 1060, 520, 0, 4.4s → 1300, 420, 0 expr
 - Opacity: 0
 - Ellipse Path 1 > Size: 220, 220
 - Fill 1 > Color: #ffffff (1, 1, 1)
 
-### 4. drop a: Shape
+### 5. drop a: Shape
 
-- Position: animated: 0s → 520, 560, 0, 2.2s → 880, 560, 0, 4.4s → 640, 600, 0
+- Position: animated: 0s → 520, 560, 0, 2.2s → 880, 560, 0, 4.4s → 640, 600, 0 expr
 - Opacity: 0
 - Ellipse Path 1 > Size: 300, 300
 - Fill 1 > Color: #ffffff (1, 1, 1)
 
-### 5. light: Shape
+### 6. light: Shape
 
 - Position: 0, 0, 0
 - Path 1 > Path: path(2 points)
@@ -387,7 +424,7 @@ How to read it:
 - Blur Dimensions: 1
 - Repeat Edge Pixels: 1
 
-### 6. field: Solid
+### 7. field: Solid
 
 - Position: 960, 540, 0
 
@@ -410,7 +447,24 @@ How to read it:
 
 1920×1080, 6 s at 30 fps.
 
-### 1. Liquid Glass: Adjustment layer (glass)
+### 1. Controls: Solid
+
+- Position: 960, 540, 0
+- Opacity: 0
+
+**Orbit speed (%)**
+
+- Slider: 100
+
+**Closest approach (px)**
+
+- Slider: 330
+
+**Merge reach (px)**
+
+- Slider: 24
+
+### 2. Liquid Glass: Adjustment layer (glass)
 
 **Liquid Glass**
 
@@ -421,11 +475,10 @@ How to read it:
 - Edge width: 50
 - Shine: 1
 - Dispersion: 25
-- Merge: 110
+- Merge: 24 (expression)
 - Brightness: 0
 - Vividness: 1.15
 - Emboss: 0
-- Liquid: on
 - Edge glare: 0.9
 - Glare focus: 0.35
 - Glare size: 30
@@ -439,21 +492,21 @@ How to read it:
 - Tint colour: #66ccff (0.4, 0.8, 1)
 - Tint amount: 0.3
 
-### 2. small bubble: Shape
+### 3. small bubble: Shape
 
-- Position: animated: 0s → 1400, 420, 0, 3s → 1150, 500, 0, 6s → 1380, 600, 0
+- Position: 1400, 420, 0 (expression)
 - Opacity: 0
 - Ellipse Path 1 > Size: 240, 240
 - Fill 1 > Color: #ffffff (1, 1, 1)
 
-### 3. big bubble: Shape
+### 4. big bubble: Shape
 
 - Position: 820, 540, 0
 - Opacity: 0
 - Ellipse Path 1 > Size: 520, 520
 - Fill 1 > Color: #ffffff (1, 1, 1)
 
-### 4. light: Shape
+### 5. light: Shape
 
 - Position: 0, 0, 0
 - Path 1 > Path: path(2 points)
@@ -463,11 +516,9 @@ How to read it:
 
 **Gaussian Blur**
 
-- Blurriness: 40
-- Blur Dimensions: 1
-- Repeat Edge Pixels: 1
 
-### 5. field: Solid
+
+### 6. field: Solid
 
 - Position: 960, 540, 0
 
@@ -479,12 +530,27 @@ How to read it:
 - Color 2: #f5b3db (0.96, 0.7, 0.86)
 - Point 3: 200, 980
 - Color 3: #fadb99 (0.98, 0.86, 0.6)
+- Point 4: 1750, 1000
+- Color 4: #807afa (0.5, 0.48, 0.98)
+- Blend: 100
+- Jitter: 0
+- Opacity: 100
+- Blending Mode: 1
 
 ## Glass Bubble
 
 1080×1350, 6 s at 30 fps.
 
-### 1. Liquid Glass: Adjustment layer (glass)
+### 1. Controls: Solid
+
+- Position: 540, 675, 0
+- Opacity: 0
+
+**Bubble bob (%)**
+
+- Slider: 100
+
+### 2. Liquid Glass: Adjustment layer (glass)
 
 **Liquid Glass**
 
@@ -496,15 +562,24 @@ How to read it:
 - Dispersion: 25
 - Brightness: 0
 - Vividness: 1.1
+- Emboss: 0
+- Sheen: 0
+- Edge glare: 1
+- Glare focus: 0.7
+- Glare size: 20
+- Fresnel: 0.3
+- Dome: 0.8
+- Iridescence: 0.32
+- Iridescence size: 30
 
-### 2. bubble: Shape
+### 3. bubble: Shape
 
-- Position: animated: 0s → 540, 880, 0, 3s → 560, 840, 0, 6s → 540, 870, 0
+- Position: animated: 0s → 540, 880, 0, 3s → 560, 840, 0, 6s → 540, 870, 0 expr
 - Opacity: 0
 - Ellipse Path 1 > Size: 700, 700
 - Fill 1 > Color: #ffffff (1, 1, 1)
 
-### 3. meadow: Solid
+### 4. meadow: Solid
 
 - Position: 540, 675, 0
 - Masks: 1
@@ -544,7 +619,7 @@ How to read it:
 - Shadows: #0a290f (0.04, 0.16, 0.06)
 - Blend With Original: 0
 
-### 4. sky: Solid
+### 5. sky: Solid
 
 - Position: 540, 675, 0
 
@@ -567,17 +642,39 @@ How to read it:
 
 1080×1080, 6 s at 30 fps.
 
-### 1. Liquid Glass: Adjustment layer (glass)
+### 1. Controls: Solid
+
+- Position: 540, 540, 0
+- Opacity: 0
+
+**Sweep speed (%)**
+
+- Slider: 100
+
+**Sweep travel (px)**
+
+- Slider: 295
+
+**Brightness**
+
+- Slider: 0.05
+
+**Lens strength**
+
+- Slider: 90
+
+### 2. Liquid Glass: Adjustment layer (glass)
 
 **Liquid Glass**
 
 - Shape from layer = mark
+- Backdrop layer = Amber and blue (hidden backdrop)
 - Frost: 0
-- Lens: 90
+- Lens: 90 (expression)
 - Edge width: 70
 - Shine: 0.6
 - Dispersion: 40
-- Brightness: 0.05
+- Brightness: 0.05 (expression)
 - Vividness: 1.1
 - Emboss: 0
 - Sheen: 0.3
@@ -588,43 +685,90 @@ How to read it:
 - Dome: 0.7
 - Main light colour: #ff8c26 (1, 0.55, 0.15)
 - Opposite light colour: #4080ff (0.25, 0.5, 1)
-- Backlight: 0.9
+- Backlight: 0.35
 
-### 2. mark: Text
+### 3. mark: Text
 
 - Position: 540, 800, 0
-- Rotation: animated: 0s → -4, 6s → 4
 - Opacity: 0
 - Text: font InterTight-Black, size 760, tracking 0, text S
 
-### 3. studio: Solid
+### 4. Amber and blue (hidden backdrop): Shape (hidden)
+
+- Group 2 > Contents > Fill 1 > Color: #145cff (0.08, 0.36, 1)
+- Group 3 > Contents > Rectangle Path 1 > Size: 1080, 1080
+- Group 3 > Contents > Rectangle Path 1 > Position: 540, 540
+- Group 3 > Contents > Rectangle Path 1 > Roundness: 0
+- Group 3 > Contents > Fill 1 > Color: #040507 (0.016, 0.018, 0.028)
+- Position: 0, 0, 0
+- Rectangle Path 1 > Size: 200, 1500
+- Rectangle Path 1 > Position: 835, 540 (expression)
+- Rectangle Path 1 > Roundness: 60
+- Fill 1 > Color: #f76113 (0.97, 0.38, 0.075)
+- Group 2 > Contents > Rectangle Path 1 > Size: 200, 1500
+- Group 2 > Contents > Rectangle Path 1 > Position: 245, 540 (expression)
+- Group 2 > Contents > Rectangle Path 1 > Roundness: 60
+
+**Gaussian Blur**
+
+- Blurriness: 65
+- Blur Dimensions: 1
+- Repeat Edge Pixels: 1
+
+### 5. dark studio: Solid
 
 - Position: 540, 540, 0
-
-**4-Color Gradient**
-
-- Point 1: 540, 300
-- Color 1: #0f0f14 (0.06, 0.06, 0.08)
-- Point 2: 900, 540
-- Color 2: #050508 (0.02, 0.02, 0.03)
-- Point 3: 180, 540
-- Color 3: #050508 (0.02, 0.02, 0.03)
-- Point 4: 540, 1000
-- Color 4: #000000 (0, 0, 0)
-- Blend: 100
-- Jitter: 0
-- Opacity: 100
-- Blending Mode: 1
 
 ## Fluted Glass
 
 1080×1350, 6 s at 30 fps.
 
-### 1. Liquid Glass: Adjustment layer (glass)
+### 1. Controls: Solid
+
+- Position: 540, 675, 0
+- Opacity: 0
+
+**Vase travel (px)**
+
+- Slider: 580
+
+**Speed (%)**
+
+- Slider: 100
+
+**Flute width (px)**
+
+- Slider: 54
+
+**Flute strength**
+
+- Slider: 1
+
+### 2. door frame: Shape
+
+- Position: 730, 675, 0
+- Rectangle Path 1 > Size: 566, 20
+- Rectangle Path 1 > Position: 0, -555
+- Rectangle Path 1 > Roundness: 2
+- Fill 1 > Color: #543824 (0.33, 0.22, 0.14)
+- Group 2 > Contents > Rectangle Path 1 > Size: 566, 20
+- Group 2 > Contents > Rectangle Path 1 > Position: 0, 555
+- Group 2 > Contents > Rectangle Path 1 > Roundness: 2
+- Group 2 > Contents > Fill 1 > Color: #543824 (0.33, 0.22, 0.14)
+- Group 3 > Contents > Rectangle Path 1 > Size: 20, 1110
+- Group 3 > Contents > Rectangle Path 1 > Position: -265, 0
+- Group 3 > Contents > Rectangle Path 1 > Roundness: 2
+- Group 3 > Contents > Fill 1 > Color: #543824 (0.33, 0.22, 0.14)
+- Group 4 > Contents > Rectangle Path 1 > Size: 20, 1110
+- Group 4 > Contents > Rectangle Path 1 > Position: 265, 0
+- Group 4 > Contents > Rectangle Path 1 > Roundness: 2
+- Group 4 > Contents > Fill 1 > Color: #543824 (0.33, 0.22, 0.14)
+
+### 3. Liquid Glass: Adjustment layer (glass)
 
 **Liquid Glass**
 
-- Shape from layer = fluted pane
+- Shape from layer = reeded cabinet door
 - Lens: 20
 - Edge width: 4
 - Shine: 0.9
@@ -632,116 +776,77 @@ How to read it:
 - Brightness: 0.04
 - Vividness: 1.08
 - Emboss: 0
-- Flutes: 1
-- Flute width: 64
 
-### 2. fluted pane: Shape
+### 4. reeded cabinet door: Shape
 
-- Position: 540, 675, 0
+- Position: 730, 675, 0
 - Opacity: 0
-- Rectangle Path 1 > Size: 1180, 1450
-- Rectangle Path 1 > Roundness: 0
+- Rectangle Path 1 > Size: 530, 1110
+- Rectangle Path 1 > Roundness: 4
 - Fill 1 > Color: #ffffff (1, 1, 1)
 
-### 3. sphere 5: Solid
+### 5. coral vase: Shape
 
-- Position: 540, 675, 0
+- Position: 185, 815, 0 (expression)
+- Path 1 > Path: path(8 points)
+- Fill 1 > Color: #d94536 (0.85, 0.27, 0.21)
 
-**Circle**
+### 6. cream shelf 3: Shape
 
-- Center: animated: 0s → 860, 1080, 6s → 820, 1110
-- Radius: 150
-- Edge: 1
-- Contextual Slider: 10
-- Feather Outer Edge: 105
-- Feather Inner Edge: 0
-- Invert Circle: 0
-- Color: #f7e040 (0.97, 0.88, 0.25)
-- Opacity: 100
-- Blending Mode: 1
+- Position: 540, 1253, 0
+- Rectangle Path 1 > Size: 1080, 16
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #f5e3bf (0.96, 0.89, 0.75)
 
-### 4. sphere 4: Solid
+### 7. shelf shadow 3: Shape
 
-- Position: 540, 675, 0
+- Position: 540, 1262, 0
+- Rectangle Path 1 > Size: 1080, 38
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #a1805c (0.63, 0.5, 0.36)
 
-**Circle**
+### 8. cream shelf 2: Shape
 
-- Center: animated: 0s → 220, 1040, 6s → 260, 1070
-- Radius: 130
-- Edge: 1
-- Contextual Slider: 10
-- Feather Outer Edge: 91
-- Feather Inner Edge: 0
-- Invert Circle: 0
-- Color: #c7db33 (0.78, 0.86, 0.2)
-- Opacity: 100
-- Blending Mode: 1
+- Position: 540, 823, 0
+- Rectangle Path 1 > Size: 1080, 16
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #f5e3bf (0.96, 0.89, 0.75)
 
-### 5. sphere 3: Solid
+### 9. shelf shadow 2: Shape
 
-- Position: 540, 675, 0
+- Position: 540, 832, 0
+- Rectangle Path 1 > Size: 1080, 38
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #a1805c (0.63, 0.5, 0.36)
 
-**Circle**
+### 10. cream shelf 1: Shape
 
-- Center: animated: 0s → 560, 700, 6s → 520, 730
-- Radius: 190
-- Edge: 1
-- Contextual Slider: 10
-- Feather Outer Edge: 133
-- Feather Inner Edge: 0
-- Invert Circle: 0
-- Color: #f7e040 (0.97, 0.88, 0.25)
-- Opacity: 100
-- Blending Mode: 1
+- Position: 540, 393, 0
+- Rectangle Path 1 > Size: 1080, 16
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #f5e3bf (0.96, 0.89, 0.75)
 
-### 6. sphere 2: Solid
+### 11. shelf shadow 1: Shape
 
-- Position: 540, 675, 0
+- Position: 540, 402, 0
+- Rectangle Path 1 > Size: 1080, 38
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #a1805c (0.63, 0.5, 0.36)
 
-**Circle**
-
-- Center: animated: 0s → 760, 260, 6s → 800, 290
-- Radius: 110
-- Edge: 1
-- Contextual Slider: 10
-- Feather Outer Edge: 77
-- Feather Inner Edge: 0
-- Invert Circle: 0
-- Color: #c7db33 (0.78, 0.86, 0.2)
-- Opacity: 100
-- Blending Mode: 1
-
-### 7. sphere 1: Solid
-
-- Position: 540, 675, 0
-
-**Circle**
-
-- Center: animated: 0s → 260, 320, 6s → 220, 350
-- Radius: 150
-- Edge: 1
-- Contextual Slider: 10
-- Feather Outer Edge: 105
-- Feather Inner Edge: 0
-- Invert Circle: 0
-- Color: #f7e040 (0.97, 0.88, 0.25)
-- Opacity: 100
-- Blending Mode: 1
-
-### 8. haze: Solid
+### 12. cream cabinet: Solid
 
 - Position: 540, 675, 0
 
 **4-Color Gradient**
 
 - Point 1: 100, 100
-- Color 1: #d1dbcc (0.82, 0.86, 0.8)
+- Color 1: #eddbb8 (0.93, 0.86, 0.72)
 - Point 2: 980, 100
-- Color 2: #bdccb8 (0.74, 0.8, 0.72)
+- Color 2: #cfb58f (0.81, 0.71, 0.56)
 - Point 3: 100, 1250
-- Color 3: #b3c79e (0.7, 0.78, 0.62)
+- Color 3: #dec49e (0.87, 0.77, 0.62)
 - Point 4: 980, 1250
-- Color 4: #ccd6c2 (0.8, 0.84, 0.76)
+- Color 4: #b89973 (0.72, 0.6, 0.45)
 - Blend: 100
 - Jitter: 0
 - Opacity: 100
@@ -751,14 +856,37 @@ How to read it:
 
 1080×1350, 6 s at 30 fps.
 
-### 1. Liquid Glass slab 3: Adjustment layer (glass)
+### 1. Controls: Solid
+
+- Position: 540, 675, 0
+- Opacity: 0
+
+**Build progress (%)**
+
+- Slider: animated: 0s → 0, 3.2s → 100
+
+**Tread stagger (%)**
+
+- Slider: 21
+
+**Camera orbit (deg)**
+
+- Slider: 25
+
+**Thickness (px)**
+
+- Slider: 22
+
+### 2. Liquid Glass tread 1: Adjustment layer (glass)
+
+- Opacity: 0 (expression)
 
 **Liquid Glass**
 
-- Shape from layer = slab 3
+- Shape from layer = tread 1
 - Frost: 22
 - Lens: 50
-- Edge width: 40
+- Edge width: 28
 - Shine: 1
 - Brightness: 0.08
 - Tint colour: #99c7ff (0.6, 0.78, 1)
@@ -769,27 +897,27 @@ How to read it:
 - Glare size: 24
 - Fresnel: 0.35
 - Sharp rim: 0.85
-- Thickness: 22
+- Thickness: 22 (expression)
 - Thickness angle: 150
 
-### 2. slab 3: Shape (3D)
+### 3. tread 1: Shape (3D)
 
-- Position: 460, 1120, 120
-- Z Rotation: -30
-- Y Rotation: animated: 0s → -12, 6s → 10
+- Position: 800, 720, -240 (expression)
 - Opacity: 0
-- Rectangle Path 1 > Size: 980, 330
-- Rectangle Path 1 > Roundness: 165
+- Rectangle Path 1 > Size: 620, 218
+- Rectangle Path 1 > Roundness: 12
 - Fill 1 > Color: #ffffff (1, 1, 1)
 
-### 3. Liquid Glass slab 2: Adjustment layer (glass)
+### 4. Liquid Glass tread 2: Adjustment layer (glass)
+
+- Opacity: 0 (expression)
 
 **Liquid Glass**
 
-- Shape from layer = slab 2
+- Shape from layer = tread 2
 - Frost: 22
 - Lens: 50
-- Edge width: 40
+- Edge width: 28
 - Shine: 1
 - Brightness: 0.08
 - Tint colour: #99c7ff (0.6, 0.78, 1)
@@ -800,27 +928,27 @@ How to read it:
 - Glare size: 24
 - Fresnel: 0.35
 - Sharp rim: 0.85
-- Thickness: 22
+- Thickness: 22 (expression)
 - Thickness angle: 150
 
-### 4. slab 2: Shape (3D)
+### 5. tread 2: Shape (3D)
 
-- Position: 640, 820, 60
-- Z Rotation: -30
-- Y Rotation: animated: 0s → -12, 6s → 10
+- Position: 800, 590, 0 (expression)
 - Opacity: 0
-- Rectangle Path 1 > Size: 980, 330
-- Rectangle Path 1 > Roundness: 165
+- Rectangle Path 1 > Size: 620, 218
+- Rectangle Path 1 > Roundness: 12
 - Fill 1 > Color: #ffffff (1, 1, 1)
 
-### 5. Liquid Glass slab 1: Adjustment layer (glass)
+### 6. Liquid Glass tread 3: Adjustment layer (glass)
+
+- Opacity: 0 (expression)
 
 **Liquid Glass**
 
-- Shape from layer = slab 1
+- Shape from layer = tread 3
 - Frost: 22
 - Lens: 50
-- Edge width: 40
+- Edge width: 28
 - Shine: 1
 - Brightness: 0.08
 - Tint colour: #99c7ff (0.6, 0.78, 1)
@@ -831,36 +959,175 @@ How to read it:
 - Glare size: 24
 - Fresnel: 0.35
 - Sharp rim: 0.85
-- Thickness: 22
+- Thickness: 22 (expression)
 - Thickness angle: 150
 
-### 6. slab 1: Shape (3D)
+### 7. tread 3: Shape (3D)
 
-- Position: 420, 520, 0
-- Z Rotation: -30
-- Y Rotation: animated: 0s → -12, 6s → 10
+- Position: 800, 460, 240 (expression)
 - Opacity: 0
-- Rectangle Path 1 > Size: 980, 330
-- Rectangle Path 1 > Roundness: 165
+- Rectangle Path 1 > Size: 620, 218
+- Rectangle Path 1 > Roundness: 12
 - Fill 1 > Color: #ffffff (1, 1, 1)
 
-### 7. camera: Camera
+### 8. camera: Camera
 
-- Position: 0, 0, -1500
+- Position: -40.64, 55, -1437.135 (expression)
 
-### 8. blue shadow: Shape
+### 9. stringer 2 edge 8: Shape (3D)
 
-- Position: 560, 640, 0
-- Ellipse Path 1 > Size: 420, 260
-- Fill 1 > Color: #1f52b3 (0.12, 0.32, 0.7)
+- Position: 780, 882.5, -349
+- Rectangle Path 1 > Size: 52, 85
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #262b36 (0.15, 0.17, 0.21)
+
+### 10. stringer 2 edge 7: Shape (3D)
+
+- Position: 780, 795, 0
+- Rectangle Path 1 > Size: 52, 744.852
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #262b36 (0.15, 0.17, 0.21)
+
+### 11. stringer 2 edge 6: Shape (3D)
+
+- Position: 780, 622.5, 349
+- Rectangle Path 1 > Size: 52, 85
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #262b36 (0.15, 0.17, 0.21)
+
+### 12. stringer 2 edge 5: Shape (3D)
+
+- Position: 780, 580, 234.5
+- Rectangle Path 1 > Size: 52, 229
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #4d5461 (0.3, 0.33, 0.38)
+
+### 13. stringer 2 edge 4: Shape (3D)
+
+- Position: 780, 645, 120
+- Rectangle Path 1 > Size: 52, 130
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #262b36 (0.15, 0.17, 0.21)
+
+### 14. stringer 2 edge 3: Shape (3D)
+
+- Position: 780, 710, 0
+- Rectangle Path 1 > Size: 52, 240
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #4d5461 (0.3, 0.33, 0.38)
+
+### 15. stringer 2 edge 2: Shape (3D)
+
+- Position: 780, 775, -120
+- Rectangle Path 1 > Size: 52, 130
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #262b36 (0.15, 0.17, 0.21)
+
+### 16. stringer 2 edge 1: Shape (3D)
+
+- Position: 780, 840, -234.5
+- Rectangle Path 1 > Size: 52, 229
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #4d5461 (0.3, 0.33, 0.38)
+
+### 17. stringer 2 right face: Shape (3D)
+
+- Position: 806, 710, 0
+- Y Rotation: -90
+- Path 1 > Path: path(8 points)
+- Fill 1 > Color: #303640 (0.19, 0.21, 0.25)
+
+### 18. stringer 2 left face: Shape (3D)
+
+- Position: 754, 710, 0
+- Y Rotation: -90
+- Path 1 > Path: path(8 points)
+- Fill 1 > Color: #303640 (0.19, 0.21, 0.25)
+
+### 19. stringer 1 edge 8: Shape (3D)
+
+- Rectangle Path 1 > Size: 52, 85
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #262b36 (0.15, 0.17, 0.21)
+- Position: 300, 882.5, -349
+
+### 20. stringer 1 edge 7: Shape (3D)
+
+- Position: 300, 795, 0
+- Rectangle Path 1 > Size: 52, 744.852
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #262b36 (0.15, 0.17, 0.21)
+
+### 21. stringer 1 edge 6: Shape (3D)
+
+- Position: 300, 622.5, 349
+- Rectangle Path 1 > Size: 52, 85
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #262b36 (0.15, 0.17, 0.21)
+
+### 22. stringer 1 edge 5: Shape (3D)
+
+- Position: 300, 580, 234.5
+- Rectangle Path 1 > Size: 52, 229
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #4d5461 (0.3, 0.33, 0.38)
+
+### 23. stringer 1 edge 4: Shape (3D)
+
+- Position: 300, 645, 120
+- Rectangle Path 1 > Size: 52, 130
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #262b36 (0.15, 0.17, 0.21)
+
+### 24. stringer 1 edge 3: Shape (3D)
+
+- Position: 300, 710, 0
+- Rectangle Path 1 > Size: 52, 240
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #4d5461 (0.3, 0.33, 0.38)
+
+### 25. stringer 1 edge 2: Shape (3D)
+
+- Position: 300, 775, -120
+- Rectangle Path 1 > Size: 52, 130
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #262b36 (0.15, 0.17, 0.21)
+
+### 26. stringer 1 edge 1: Shape (3D)
+
+- Position: 300, 840, -234.5
+- Rectangle Path 1 > Size: 52, 229
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #4d5461 (0.3, 0.33, 0.38)
+
+### 27. stringer 1 right face: Shape (3D)
+
+- Position: 326, 710, 0
+- Y Rotation: -90
+- Path 1 > Path: path(8 points)
+- Fill 1 > Color: #303640 (0.19, 0.21, 0.25)
+
+### 28. stringer 1 left face: Shape (3D)
+
+- Position: 274, 710, 0
+- Y Rotation: -90
+- Path 1 > Path: path(8 points)
+- Fill 1 > Color: #303640 (0.19, 0.21, 0.25)
+
+### 29. soft floor shadow: Shape (3D)
+
+- Position: 540, 927, -15
+- Opacity: 27
+- Ellipse Path 1 > Size: 620, 800
+- Fill 1 > Color: #33425c (0.2, 0.26, 0.36)
 
 **Gaussian Blur**
 
-- Blurriness: 90
+- Blurriness: 74
 - Blur Dimensions: 1
 - Repeat Edge Pixels: 1
 
-### 9. pale: Solid
+### 30. pale: Solid
 
 - Position: 540, 675, 0
 
@@ -870,16 +1137,21 @@ How to read it:
 - Color 1: #edf5ff (0.93, 0.96, 1)
 - Point 2: 950, 150
 - Color 2: #d1e6ff (0.82, 0.9, 1)
-- Point 3: 150, 1250
-- Color 3: #c7dbfa (0.78, 0.86, 0.98)
-- Point 4: 950, 1250
-- Color 4: #e6f0ff (0.9, 0.94, 1)
 
 ## Glass Ribbons
 
 1080×1350, 6 s at 30 fps.
 
-### 1. Liquid Glass: Adjustment layer (glass)
+### 1. Controls: Solid
+
+- Position: 540, 675, 0
+- Opacity: 0
+
+**Ribbon sway (%)**
+
+- Slider: 100
+
+### 2. Liquid Glass: Adjustment layer (glass)
 
 **Liquid Glass**
 
@@ -901,25 +1173,25 @@ How to read it:
 - Fresnel: 0.5
 - Dome: 0.8
 
-### 2. ribbon b: Shape
+### 3. ribbon b: Shape
 
-- Position: animated: 0s → 0, 0, 0, 6s → -30, 25, 0
+- Position: animated: 0s → 0, 0, 0, 6s → -30, 25, 0 expr
 - Opacity: 0
 - Path 1 > Path: path(3 points)
 - Stroke 1 > Color: #ffffff (1, 1, 1)
 - Stroke 1 > Stroke Width: 90
 - Stroke 1 > Line Cap: 2
 
-### 3. ribbon a: Shape
+### 4. ribbon a: Shape
 
-- Position: animated: 0s → 0, 0, 0, 6s → 30, -20, 0
+- Stroke 1 > Stroke Width: 120
+- Stroke 1 > Line Cap: 2
+- Position: animated: 0s → 0, 0, 0, 6s → 30, -20, 0 expr
 - Opacity: 0
 - Path 1 > Path: path(3 points)
 - Stroke 1 > Color: #ffffff (1, 1, 1)
-- Stroke 1 > Stroke Width: 120
-- Stroke 1 > Line Cap: 2
 
-### 4. glow: Shape
+### 5. glow: Shape
 
 - Position: 0, 0, 0
 - Path 1 > Path: path(3 points)
@@ -933,7 +1205,7 @@ How to read it:
 - Blur Dimensions: 1
 - Repeat Edge Pixels: 1
 
-### 5. mint: Solid
+### 6. mint: Solid
 
 - Position: 540, 675, 0
 
@@ -956,22 +1228,45 @@ How to read it:
 
 1080×1080, 6 s at 30 fps.
 
-### 1. Liquid Glass mark: Adjustment layer (glass)
+### 1. Controls: Solid
+
+- Position: 540, 540, 0
+- Opacity: 0
+
+**Reveal progress (%)**
+
+- Slider: animated: 0s → 0, 2.2s → 100
+
+**Settle amount (px)**
+
+- Slider: 96
+
+**Stripe speed (%)**
+
+- Slider: 100
+
+**Dispersion**
+
+- Slider: 16
+
+### 2. Liquid Glass mark: Adjustment layer (glass)
+
+- Opacity: 0 (expression)
 
 **Liquid Glass**
 
 - Shape from layer = mark
-- Backdrop layer = stripes
-- Frost: 0
-- Lens: 170
+- Backdrop layer = Launch Mark — Stripe Backdrop
+- Frost: 18
+- Lens: 110
 - Edge width: 90
 - Shine: 0.6
-- Dispersion: 35
+- Dispersion: 16 (expression)
 - Brightness: 0.02
 - Vividness: 1.1
 - Emboss: 0
 - Sheen: 0.3
-- Edge glare: 1
+- Edge glare: 0.65
 - Glare focus: 0.6
 - Glare size: 20
 - Fresnel: 0.6
@@ -979,17 +1274,19 @@ How to read it:
 - Iridescence: 0.15
 - Iridescence size: 20
 
-### 2. mark: Text
+### 3. mark: Text
 
-- Position: 540, 760, 0
+- Position: 540, 856, 0 (expression)
 - Opacity: 0
 - Text: font InterTight-Black, size 600, tracking 0, text S
 
-### 3. stripes: Precomp (hidden)
+### 4. Launch Mark — Stripe Backdrop: Precomp (hidden)
 
-- Position: animated: 0s → 440, 540, 0, 6s → 700, 540, 0
+- Position: 540, 540, 0
 
-### 4. Liquid Glass disc: Adjustment layer (glass)
+### 5. Liquid Glass disc: Adjustment layer (glass)
+
+- Opacity: 0 (expression)
 
 **Liquid Glass**
 
@@ -1008,14 +1305,15 @@ How to read it:
 - Iridescence: 0.55
 - Iridescence size: 40
 
-### 5. disc: Shape
+### 6. disc: Shape
 
-- Fill 1 > Color: #ffffff (1, 1, 1)
 - Position: 540, 540, 0
+- Scale: 2, 2, 100 (expression)
 - Opacity: 0
 - Ellipse Path 1 > Size: 860, 860
+- Fill 1 > Color: #ffffff (1, 1, 1)
 
-### 6. studio: Solid
+### 7. studio: Solid
 
 - Position: 540, 540, 0
 
@@ -1033,4 +1331,91 @@ How to read it:
 - Jitter: 0
 - Opacity: 100
 - Blending Mode: 1
+
+## Launch Mark — Stripe Backdrop
+
+1080×1080, 6 s at 30 fps.
+
+### 1. Controls: Solid
+
+- Position: 540, 540, 0
+- Opacity: 0
+
+**Stripe travel (px)**
+
+- Slider: 700
+
+### 2. soft prismatic stripes: Shape
+
+- Group 13 > Contents > Rectangle Path 1 > Size: 180, 2400
+- Group 13 > Contents > Rectangle Path 1 > Position: 900, 0
+- Group 13 > Contents > Rectangle Path 1 > Roundness: 0
+- Group 13 > Contents > Fill 1 > Color: #fcfcff (0.99, 0.99, 1)
+- Group 14 > Contents > Rectangle Path 1 > Size: 180, 2400
+- Group 14 > Contents > Rectangle Path 1 > Position: 1080, 0
+- Group 14 > Contents > Rectangle Path 1 > Roundness: 0
+- Group 14 > Contents > Fill 1 > Color: #c2e0fc (0.76, 0.88, 0.99)
+- Group 15 > Contents > Rectangle Path 1 > Size: 180, 2400
+- Group 15 > Contents > Rectangle Path 1 > Position: 1260, 0
+- Group 15 > Contents > Rectangle Path 1 > Roundness: 0
+- Group 15 > Contents > Fill 1 > Color: #e0cffa (0.88, 0.81, 0.98)
+- Group 7 > Contents > Rectangle Path 1 > Size: 180, 2400
+- Group 7 > Contents > Rectangle Path 1 > Position: -180, 0
+- Group 7 > Contents > Rectangle Path 1 > Roundness: 0
+- Group 7 > Contents > Fill 1 > Color: #e0cffa (0.88, 0.81, 0.98)
+- Group 8 > Contents > Rectangle Path 1 > Size: 180, 2400
+- Group 8 > Contents > Rectangle Path 1 > Roundness: 0
+- Group 8 > Contents > Fill 1 > Color: #fcd9c7 (0.99, 0.85, 0.78)
+- Group 9 > Contents > Rectangle Path 1 > Size: 180, 2400
+- Group 9 > Contents > Rectangle Path 1 > Position: 180, 0
+- Group 9 > Contents > Rectangle Path 1 > Roundness: 0
+- Group 9 > Contents > Fill 1 > Color: #fcfcff (0.99, 0.99, 1)
+- Group 10 > Contents > Rectangle Path 1 > Size: 180, 2400
+- Group 10 > Contents > Rectangle Path 1 > Position: 360, 0
+- Group 10 > Contents > Rectangle Path 1 > Roundness: 0
+- Group 10 > Contents > Fill 1 > Color: #c2e0fc (0.76, 0.88, 0.99)
+- Group 11 > Contents > Rectangle Path 1 > Size: 180, 2400
+- Group 11 > Contents > Rectangle Path 1 > Position: 540, 0
+- Group 11 > Contents > Rectangle Path 1 > Roundness: 0
+- Group 11 > Contents > Fill 1 > Color: #e0cffa (0.88, 0.81, 0.98)
+- Group 12 > Contents > Rectangle Path 1 > Size: 180, 2400
+- Group 12 > Contents > Rectangle Path 1 > Position: 720, 0
+- Group 12 > Contents > Rectangle Path 1 > Roundness: 0
+- Group 12 > Contents > Fill 1 > Color: #fcd9c7 (0.99, 0.85, 0.78)
+- Position: 190, 540, 0 (expression)
+- Rotation: -30
+- Rectangle Path 1 > Size: 180, 2400
+- Rectangle Path 1 > Position: -1260, 0
+- Rectangle Path 1 > Roundness: 0
+- Fill 1 > Color: #fcfcff (0.99, 0.99, 1)
+- Group 2 > Contents > Rectangle Path 1 > Size: 180, 2400
+- Group 2 > Contents > Rectangle Path 1 > Position: -1080, 0
+- Group 2 > Contents > Rectangle Path 1 > Roundness: 0
+- Group 2 > Contents > Fill 1 > Color: #c2e0fc (0.76, 0.88, 0.99)
+- Group 3 > Contents > Rectangle Path 1 > Size: 180, 2400
+- Group 3 > Contents > Rectangle Path 1 > Position: -900, 0
+- Group 3 > Contents > Rectangle Path 1 > Roundness: 0
+- Group 3 > Contents > Fill 1 > Color: #e0cffa (0.88, 0.81, 0.98)
+- Group 4 > Contents > Rectangle Path 1 > Size: 180, 2400
+- Group 4 > Contents > Rectangle Path 1 > Position: -720, 0
+- Group 4 > Contents > Rectangle Path 1 > Roundness: 0
+- Group 4 > Contents > Fill 1 > Color: #fcd9c7 (0.99, 0.85, 0.78)
+- Group 5 > Contents > Rectangle Path 1 > Size: 180, 2400
+- Group 5 > Contents > Rectangle Path 1 > Position: -540, 0
+- Group 5 > Contents > Rectangle Path 1 > Roundness: 0
+- Group 5 > Contents > Fill 1 > Color: #fcfcff (0.99, 0.99, 1)
+- Group 6 > Contents > Rectangle Path 1 > Size: 180, 2400
+- Group 6 > Contents > Rectangle Path 1 > Position: -360, 0
+- Group 6 > Contents > Rectangle Path 1 > Roundness: 0
+- Group 6 > Contents > Fill 1 > Color: #c2e0fc (0.76, 0.88, 0.99)
+
+**Gaussian Blur**
+
+- Blurriness: 55
+- Blur Dimensions: 1
+- Repeat Edge Pixels: 1
+
+### 3. light grey stripe base: Solid
+
+- Position: 540, 540, 0
 
