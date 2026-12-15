@@ -1,6 +1,6 @@
 # Liquid Glass for Adobe
 
-> Free, open-source MIT plugin by Anurag Kumar Singh (CG Sudo). It turns editable shapes and text into live, refracting glass in Photoshop, Illustrator and After Effects. Glass re-renders when the artwork underneath changes.
+> Free, open-source MIT plugin by CG Sudo. It turns editable shapes and text into live, refracting glass in Photoshop, Illustrator and After Effects. Glass re-renders when the artwork underneath changes.
 
 Version 0.9.0 targets Windows. Photoshop is tested on Windows. Illustrator and After Effects ship for Windows. macOS is in progress for the next phase, remains untested, and may have bugs. Premiere Pro is planned.
 
@@ -22,6 +22,6 @@ Photoshop and Illustrator now have Liquid merge and per-shape overrides. After E
 
 ## Author
 
-- [Anurag Kumar Singh (CG Sudo) on LinkedIn](https://www.linkedin.com/in/cgsudo/)
+- [CG Sudo on LinkedIn](https://www.linkedin.com/in/cgsudo/)
 - [CGSudo on GitHub](https://github.com/CGSudo)
 - [Portfolio](https://cgsudo.pages.dev/)

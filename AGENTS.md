@@ -45,7 +45,7 @@ setup/                   Windows Setup.exe: setup.cpp (Win32 + WebView2 on an ac
 docs/                    GitHub Pages site (index.html: live demo, SEO meta + JSON-LD; sitemap, robots, llms.txt), explainer.webp
                          (README animation), PROJECT_HISTORY.md. Pages serves only docs/, so it holds copies of the engine and
                          stage files: docs/assets.test.js (in npm test) fails when they're stale; --sync refreshes them
-release.ps1              builds every release download into dist/release (AIO, per-app, per-app source)
+release.ps1              builds every release download into dist/release (all-in-one Setup.exe, one per app, After Effects examples)
 install.ps1 / install.sh package photoshop/ → dist/LiquidGlass-for-Adobe.ccx and install via Adobe UPIA (Windows / macOS)
 package.json             dev tooling only: `npm install` (jsdom), then `npm test` runs every test
 ```
@@ -173,10 +173,10 @@ powershell -ExecutionPolicy Bypass -File install.ps1 -NoInstall
   4. Build the Illustrator plug-in: `powershell -ExecutionPolicy Bypass -File illustrator/build.ps1 -NoInstall`, and copy `illustrator/build/LiquidGlass.aip` to `dist/`.
   5. Bump `kVersion` (illustrator/Source/LiquidGlassDialog.h), the version in `illustrator/ui/panel.html` and `photoshop/ui.test.js`; update `softwareVersion` in `docs/index.html`.
   6. Commit, then `powershell -ExecutionPolicy Bypass -File release.ps1`. It runs the tests and writes into `dist/release`:
-     - all-in-one: `LiquidGlass-for-Adobe-<ver>-Setup.exe` (Windows, three apps) and `…-AIO-Windows-Mac.zip`;
+     - all-in-one: `LiquidGlass-for-Adobe-<ver>-Setup.exe` (Windows, three apps);
      - each plugin: `LiquidGlass-for-Adobe-Photoshop-<ver>.ccx`, `LiquidGlass-for-Adobe-Illustrator-<ver>-Windows.zip`;
-     - each plugin's source: `…-Photoshop-<ver>-source.zip`, `…-Illustrator-<ver>-source.zip`.
-  7. Push, then attach every file in `dist/release` to the GitHub release (the owner wants all three groups).
+     - After Effects examples: `…-AfterEffects-Examples-<ver>.zip`. Source code is GitHub's own archive; no Mac download until macOS is tested.
+  7. Push, then attach every file in `dist/release` to the GitHub release (keep it to these five files).
 - Be honest in public text: say "tested on Windows", and label engine renders as test renders, not Photoshop screenshots.
 
 ## Roadmap for other hosts (all reuse `lg_render`)

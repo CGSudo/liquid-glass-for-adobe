@@ -1,8 +1,8 @@
-# Builds every release download into dist\release (run after committing: the source zips come from HEAD).
+# Builds every release download into dist\release (run after committing).
 #   powershell -ExecutionPolicy Bypass -File release.ps1
-# 1. All-in-one: Setup.exe (Windows, three apps) and an AIO zip for Windows + Mac.
+# 1. All-in-one: Setup.exe (Windows, three apps). No Mac download until macOS is tested.
 # 2. Each plugin on its own: Photoshop .ccx, Illustrator .aip and the two After Effects .aex files.
-# 3. The source of each plugin on its own (each with the shared engine, so it builds by itself).
+# 3. After Effects example projects. Source code is GitHub's own release archive.
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $ver = (Get-Content (Join-Path $root "photoshop\manifest.json") -Raw | ConvertFrom-Json).version
@@ -29,41 +29,6 @@ try {
     $ccx = "$name-Photoshop-$ver.ccx"
     Copy-Item (Join-Path $root "dist\$setup") (Join-Path $out $setup)
     Copy-Item (Join-Path $root "dist\$name.ccx") (Join-Path $out $ccx)
-
-    # All-in-one zip: Windows Setup + Mac Photoshop plugin.
-    $aio = Join-Path $stage "aio"
-    New-Item -ItemType Directory -Force (Join-Path $aio "Windows"), (Join-Path $aio "Mac") | Out-Null
-    Copy-Item (Join-Path $out $setup) (Join-Path $aio "Windows")
-    Copy-Item (Join-Path $out $ccx) (Join-Path $aio "Mac")
-    Text (Join-Path $aio "READ ME.txt") @"
-Liquid Glass for Adobe $ver by CGSudo
-Live Liquid Glass for Photoshop, Illustrator and After Effects. Free and open source (MIT).
-
-WINDOWS (Photoshop + Illustrator + After Effects 2024+)
-  Close Photoshop, Illustrator, After Effects and background renders, run Windows\$setup and click Install.
-  Setup installs only into apps it finds. After Effects receives Liquid Glass and Liquid Glass Brightness.
-  Windows asks once for permission to update native plug-in folders.
-  Older copies of our plug-ins are replaced. Presets, logs and saved looks are kept.
-  Close Premiere Pro too if an older shared Liquid Glass effect is installed: Setup removes that old copy.
-  This release does not install into Premiere Pro or MediaCore. Tested on Windows.
-  If SmartScreen says "Windows protected your PC", click More info > Run anyway (Setup isn't code-signed yet).
-
-MAC (Photoshop)
-  Double-click Mac\$ccx. The Creative Cloud desktop app installs it.
-  Illustrator for Mac isn't available yet.
-  After Effects for Mac isn't available yet.
-
-THEN
-  Photoshop: Plugins > Liquid Glass for Adobe, select shape or text layers, click Make Glass.
-  Illustrator: select a shape and choose Effect > Stylize > Liquid Glass...
-  After Effects: Effects > CGSudo > Liquid Glass, on a shape or text layer.
-  Liquid Glass Brightness is the second After Effects effect, also under CGSudo.
-
-Website: https://cgsudo.github.io/liquid-glass-for-adobe/
-Source and help: https://github.com/CGSudo/liquid-glass-for-adobe
-Not affiliated with Adobe or Apple. Adobe, Photoshop, Illustrator and After Effects are trademarks of Adobe.
-"@
-    Zip (Join-Path $out "$name-$ver-AIO-Windows-Mac.zip") $aio
 
     # Illustrator on its own.
     $ai = Join-Path $stage "ai"
@@ -108,17 +73,12 @@ https://github.com/CGSudo/liquid-glass-for-adobe
 "@
     Zip (Join-Path $out "$name-AfterEffects-$ver-Windows.zip") $ae
 
-    # Source of each plugin carries the engine and workspace; explicit tracked paths exclude Adobe SDKs.
-    $common = "core", "preview", "Cargo.toml", "Cargo.lock", "LICENSE", "README.md", "AGENTS.md", "tools/crash_report.ps1"
-    git archive --format=zip --prefix="$name-Photoshop-$ver-source/" -o (Join-Path $out "$name-Photoshop-$ver-source.zip") HEAD `
-        @common photoshop install.ps1 install.sh package.json package-lock.json
-    if ($LASTEXITCODE) { throw "Photoshop source archive failed" }
-    git archive --format=zip --prefix="$name-Illustrator-$ver-source/" -o (Join-Path $out "$name-Illustrator-$ver-source.zip") HEAD `
-        @common illustrator native photoshop/looks.js photoshop/logo.png
-    if ($LASTEXITCODE) { throw "git archive failed" }
-    git archive --format=zip --prefix="$name-AfterEffects-$ver-source/" -o (Join-Path $out "$name-AfterEffects-$ver-source.zip") HEAD `
-        @common aftereffects native photoshop/looks.js photoshop/logo.png setup/InstallPaths.h
-    if ($LASTEXITCODE) { throw "After Effects source archive failed" }
+    # After Effects example projects: what the plugin can do, ready to open (source code = GitHub's own archive).
+    $exd = Join-Path $stage 'examples'
+    New-Item -ItemType Directory -Force $exd | Out-Null
+    Copy-Item -LiteralPath (Join-Path $root 'aftereffects\templates\LiquidGlass-Showcase.aep'), (Join-Path $root 'aftereffects\templates\LiquidGlass-Keynote.aep'), (Join-Path $root 'aftereffects\templates\README.md') -Destination $exd
+    Copy-Item -LiteralPath (Join-Path $root 'docs\templates\tutorials') -Destination (Join-Path $exd 'tutorials') -Recurse
+    Zip (Join-Path $out "$name-AfterEffects-Examples-$ver.zip") $exd
 
     Get-ChildItem $out | Select-Object Name, Length | Format-Table -AutoSize
 } finally {

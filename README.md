@@ -37,9 +37,9 @@
 
 ## Why this exists
 
-Anurag built Liquid Glass after a Photoshop job meant rebuilding the same glass effect every time the design moved. His creative director told him to “focus on creating your designs, not on figuring out how to build an effect.” [Read the story](https://cgsudo.github.io/liquid-glass-for-adobe/#story).
+I built Liquid Glass after a Photoshop job meant rebuilding the same glass effect every time the design moved. My creative director told me to “focus on creating your designs, not on figuring out how to build an effect.” So I made the tool I wished we had. [Read the story](https://cgsudo.github.io/liquid-glass-for-adobe/#story).
 
-**Made by Anurag Kumar Singh · CG Sudo** · [LinkedIn](https://www.linkedin.com/in/cgsudo/) · [GitHub](https://github.com/CGSudo)
+**Made by CG Sudo** · [LinkedIn](https://www.linkedin.com/in/cgsudo/) · [GitHub](https://github.com/CGSudo)
 
 <details>
 <summary>Build from source</summary>
