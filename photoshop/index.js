@@ -21,7 +21,7 @@ const { app, core, action, imaging, constants } = require("photoshop");
 const { loadEngine } = require("./engine.js");
 const { pathStream } = require("./paths.js");
 const HELP = require("./help.js");
-const { disclosure, info, suggestedLook } = require("./panel.js");
+const { disclosure, info, infoIcon, suggestedLook } = require("./panel.js");
 // Defaults, built-in looks and icons are shared with the Illustrator plug-in.
 const { DEFAULTS, KEEP, LOOKS, icon, pad, applyLook, lookOf, curved, toSlider, fromSlider } = require("./looks.js");
 
@@ -644,11 +644,14 @@ function showParams() {
   for (const s of SECTIONS) {
     for (const it of s.items) {
       if (Array.isArray(it)) {
-        $("p" + it[0]).value = toSlider(params[it[0]], it[2], it[3]);
+        const slider = $("p" + it[0]);
+        slider.value = toSlider(params[it[0]], it[2], it[3]);
+        const fill = (Number(slider.value) - Number(slider.min)) / (Number(slider.max) - Number(slider.min));
+        slider.style.setProperty?.("--fill", fill * 100 + "%");
         $("n" + it[0]).value = fmt(params[it[0]]);
         // Edge width and merge are sized to the shape, so they always differ from the default: no marker for them.
         const changed = !KEEP.includes(it[0]) && Math.abs(params[it[0]] - DEFAULTS[it[0]]) > 1e-4;
-        $("p" + it[0]).parentNode.className = changed ? "param changed" : "param";
+        slider.parentNode.className = changed ? "param changed" : "param";
       } else if (it.dial !== undefined) {
         const a = (params[it.dial] * Math.PI) / 180;
         $("knob").style.left = 10 + 9 * Math.sin(a) + "px"; // 28 px dial, 6 px knob
@@ -1061,7 +1064,7 @@ function buildUI() {
   letters.id = "letters";
   $("context").appendChild(letters);
   const more = $("moreFolders");
-  $("more").insertBefore(disclosure("More", "", more), more);
+  $("more").insertBefore(disclosure("More", "", more, true), more);
   for (const group of GROUPS) {
     const folder = document.createElement("div");
     folder.className = "section";
@@ -1095,25 +1098,20 @@ function buildUI() {
   $("refresh").addEventListener("click", () => run("Update Liquid Glass"));
   explain($("refresh"), "Refresh", "Re-renders every glass now. Use it after painting with a brush, which Photoshop doesn't report.");
   $("refresh").insertBefore(iconEl("refresh"), $("refresh").firstChild);
-  $("helpIcon").innerHTML = icon("info", "#2fae7c");
+  $("helpIcon").innerHTML = infoIcon;
   explain($("liveBox"), "Live updates", "When on, the glass redraws by itself whenever you change anything in the document.");
   buildBrand();
   buildLooks();
   showParams();
 }
 
-// Brand: logo (logo.png in the plugin folder, else the monogram), version, About page and links.
+// Brand: version, About page and links.
 const LINKS = {
   linkedin: "https://www.linkedin.com/in/cgsudo",
   github: "https://github.com/CGSudo/liquid-glass-for-adobe",
   issues: "https://github.com/CGSudo/liquid-glass-for-adobe/issues",
 };
 function buildBrand() {
-  const fs = require("fs");
-  try {
-    fs.readFileSync("plugin:/logo.png");
-    for (const id of ["mark", "aboutMark"]) $(id).innerHTML = `<img src="logo.png" alt="">`;
-  } catch (e) { /* no logo shipped: keep the monogram */ }
   if (log.version !== "unknown") {
     const v = "v" + log.version;
     $("version").textContent = v;
@@ -1123,6 +1121,7 @@ function buildBrand() {
     $("about").style.display = on ? "block" : "none";
     $("panelBody").style.display = on ? "none" : "block";
   };
+  $("infoBtn").innerHTML = infoIcon;
   $("infoBtn").addEventListener("click", () => about($("about").style.display === "none"));
   $("back").addEventListener("click", () => about(false));
   // Opens in the user's browser; Photoshop asks once for permission (manifest: launchProcess https).

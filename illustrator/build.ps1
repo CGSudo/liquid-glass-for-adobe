@@ -28,9 +28,12 @@ function New-Pipl($name, $out) {
 }
 New-Pipl "LiquidGlass" (Join-Path $here "plugin.pipl")
 
-# Settings panel with the SUDO logo inlined (.NET byte I/O: PowerShell 5.1 text cmdlets corrupt UTF-8).
-$logo = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $here "..\photoshop\logo.png")))
-$html = [IO.File]::ReadAllText((Join-Path $here "ui\panel.html"), [Text.Encoding]::UTF8).Replace("{{LOGO}}", "data:image/png;base64,$logo")
+# Inline the settings panel assets as UTF-8. PowerShell 5.1 text cmdlets can corrupt Unicode.
+$html = [IO.File]::ReadAllText((Join-Path $here "ui\panel.html"), [Text.Encoding]::UTF8)
+$cssTag = '<link rel="stylesheet" href="../../photoshop/panel.css">'
+if (-not $html.Contains($cssTag)) { throw "Missing Illustrator panel stylesheet link" }
+$css = [IO.File]::ReadAllText((Join-Path $here "..\photoshop\panel.css"), [Text.Encoding]::UTF8)
+$html = $html.Replace($cssTag, "<style>`n$css</style>")
 foreach ($name in "looks.js", "help.js", "panel.js") {
     $source = [IO.File]::ReadAllText((Join-Path $here "..\photoshop\$name"), [Text.Encoding]::UTF8)
     $tag = '<script src="../../photoshop/{0}"></script>' -f $name

@@ -1,0 +1,134 @@
+/* Shared Photoshop and Illustrator controls, using the approved panel tokens. */
+:root {
+  --ink: #101216;
+  --ink-2: #16191f;
+  --blue: #0057ff;
+  --pearl: #f7f8fa;
+  --text: #eef2f8;
+  --text-2: rgba(238, 242, 248, 0.68);
+  --text-dim: rgba(238, 242, 248, 0.44);
+  --hairline: rgba(255, 255, 255, 0.06);
+  --font: "Geist", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  --doto: "Doto", ui-monospace, monospace;
+}
+
+.mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--ink-2);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ver {
+  flex: none;
+  color: var(--text-dim);
+  font: 10px/1 var(--doto);
+  white-space: nowrap;
+}
+.row-info, .disclosure {
+  -webkit-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  margin: 0;
+  border: 1px solid transparent;
+  font: inherit;
+  background: transparent;
+}
+.row-info {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--text-dim);
+  cursor: help;
+}
+.row-info:hover, .row-info:focus {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+.row-info:focus, .disclosure:focus, .iconbtn:focus {
+  outline: none;
+  border-color: var(--blue);
+}
+.row-info svg, .help .i, .help .ico svg, .iconbtn svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+#more {
+  margin-top: 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--ink-2);
+}
+.disclosure {
+  position: relative;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 24px 4px 6px;
+  border-radius: 6px;
+  color: var(--text-2);
+  text-align: left;
+  cursor: pointer;
+}
+#more > .disclosure {
+  min-height: 37px;
+  padding: 8px 30px 8px 12px;
+  border-radius: 11px;
+  color: var(--text);
+  font-weight: 500;
+}
+.disclosure:hover, .disclosure:focus { color: var(--text); }
+.disclosure > svg + span { margin-left: 7px; }
+.disclosure .chevron {
+  position: absolute;
+  right: 10px;
+  width: 6px;
+  height: 6px;
+  border-top: 1px solid var(--text-dim);
+  border-right: 1px solid var(--text-dim);
+  transform: rotate(45deg);
+}
+.disclosure[aria-expanded="true"] .chevron { transform: rotate(135deg); }
+#moreFolders {
+  padding: 4px 6px 6px;
+  border-top: 1px solid var(--hairline);
+}
+#moreFolders .disclosure + div { padding: 0 6px 6px; }
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--blue) var(--fill, 0%), rgba(255, 255, 255, 0.14) var(--fill, 0%));
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -6px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pearl);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+input[type="range"]:hover::-webkit-slider-thumb, input[type="range"]:focus::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(0, 87, 255, 0.35);
+}

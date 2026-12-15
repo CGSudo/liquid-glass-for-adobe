@@ -1,49 +1,38 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="panel.css">
   <style>
-    /* Same look as the Illustrator settings window (illustrator/ui/panel.html): dark panel, SUDO green header,
-       cards with a hairline edge, help bar and footer. UXP subset only: flexbox, radius, rgba, linear-gradient. */
+    /* UXP layout uses flexbox and explicit margins for control spacing. */
     html, body { height: 100%; margin: 0; }
     body {
-      display: flex; flex-direction: column; height: 100vh; font-size: 12px;
-      font-family: "Segoe UI Variable Text", "Segoe UI", -apple-system, "Helvetica Neue", sans-serif;
-      color: #eef2f8; background-color: #1b1d1c;
+      display: flex; flex-direction: column; height: 100vh; font: 13px/1.35 var(--font);
+      color: var(--text); background-color: var(--ink);
     }
-    .muted { color: #aab3c1; }
+    .muted { color: var(--text-2); }
     .grow { flex: 1; }
-    .link { cursor: pointer; color: #0057ff; font-size: 11px; }
+    .link { cursor: pointer; color: var(--blue); font-size: 11px; }
     .link:hover { color: #1665ff; }
 
-    /* Header: brand green, logo, name, version pill, About. */
-    .hdr {
-      flex: none; display: flex; align-items: center; gap: 10px; height: 58px; padding: 0 12px 0 14px;
-      background-color: #0d4431; background-image: linear-gradient(135deg, #17694c 0%, #0d4431 55%, #08281d 100%);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    #brandLink { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer; }
-    .mark {
-      width: 34px; height: 34px; border-radius: 9px; flex: none; overflow: hidden;
-      background-color: #08281d; color: #fff; font-weight: bold; font-size: 15px; text-align: center; line-height: 34px;
-    }
-    .mark img { width: 34px; height: 34px; }
-    .name, .tagline { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .name { font-size: 14px; font-weight: bold; }
-    .tagline { font-size: 11px; color: #b7e6d1; }
-    #brandLink:hover .tagline { color: #fff; }
-    .ver { flex: none; font-size: 10px; color: #a6d9c2; background-color: rgba(0, 0, 0, 0.25); padding: 2px 7px; border-radius: 9px; }
+    /* Compact mark, name, version and About. */
+    .hdr { flex: none; display: flex; align-items: center; padding: 14px 14px 0; }
+    #brandLink { display: flex; align-items: center; min-width: 0; cursor: pointer; }
+    #brandLink .mark { margin-right: 8px; }
+    .name { font-size: 15px; font-weight: 600; letter-spacing: -0.015em; }
+    .hdr .ver { margin-left: 8px; margin-right: auto; }
     .iconbtn {
-      flex: none; width: 24px; height: 24px; border-radius: 12px; text-align: center; line-height: 22px; cursor: pointer;
-      border: 1px solid rgba(255, 255, 255, 0.18); color: #d7efe4; font-weight: bold; font-size: 11px;
+      flex: none; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+      padding: 0; border-radius: 50%; border: 1px solid var(--hairline); background-color: transparent;
+      color: var(--text-2); cursor: pointer;
     }
-    .iconbtn:hover { background-color: rgba(0, 0, 0, 0.25); }
-
+    .iconbtn:hover, .iconbtn:focus { color: var(--text); }
     /* Looks: four cards a page, arrows and dots; no scrollbar. */
-    .presets { flex: none; padding: 10px 14px 0; }
+    .presets { flex: none; padding-top: 8px; }
     .looksHead { display: flex; align-items: center; height: 20px; margin-bottom: 6px; }
     .stitle {
       flex: 1; display: flex; align-items: center; font-weight: bold; text-transform: uppercase; font-size: 10px;
-      letter-spacing: 1px; color: #aab3c1;
+      letter-spacing: 1px; color: var(--text-2);
     }
     .looks { display: flex; align-items: center; gap: 4px; }
     .strip { flex: 1; min-width: 0; display: flex; gap: 6px; overflow: hidden; padding: 1px; }
@@ -51,104 +40,84 @@
     .pg:hover { background-color: #1d2129; }
     .card {
       position: relative; flex: 1 1 0; min-width: 0; flex-direction: column; align-items: center; padding: 5px 5px 0; height: 70px;
-      box-sizing: border-box; border-radius: 10px; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.07); background-color: #16191f;
+      box-sizing: border-box; border-radius: 10px; cursor: pointer; border: 1px solid var(--hairline); background-color: var(--ink-2);
     }
-    .card:hover { border-color: rgba(47, 174, 124, 0.6); background-color: #1d2129; }
-    .card.on { border-color: #0057ff; background-color: rgba(47, 174, 124, 0.12); }
-    .thumb { width: 100%; height: 40px; border-radius: 7px; overflow: hidden; background-color: #101216; }
+    .card:hover { border-color: var(--blue); background-color: #1d2129; }
+    .card.on { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue) inset; }
+    .thumb { width: 100%; height: 40px; border-radius: 7px; overflow: hidden; background-color: var(--ink); }
     .thumb img { width: 100%; height: 40px; }
     .thumb.plus { display: flex; align-items: center; justify-content: center; }
-    .cname { font-size: 10px; margin-top: 4px; max-width: 100%; color: #aab3c1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
-    .card.on .cname { color: #eef2f8; }
+    .cname { font-size: 12px; margin-top: 4px; max-width: 100%; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+    .card.on .cname { color: var(--text); }
     .card .x {
       position: absolute; right: 3px; top: 3px; width: 15px; height: 15px; line-height: 14px; text-align: center; border-radius: 8px;
       font-size: 11px; color: #ffb3b3; background-color: rgba(20, 20, 20, 0.75);
     }
     .dots { display: flex; justify-content: center; gap: 5px; height: 8px; margin-top: 4px; }
-    .dot { width: 5px; height: 5px; border-radius: 3px; background-color: #3c4240; }
-    .dot.on { background-color: #0057ff; }
+    .dot { width: 5px; height: 5px; border-radius: 3px; background-color: rgba(255, 255, 255, 0.14); }
+    .dot.on { background-color: var(--blue); }
     .saveBox {
       display: none; gap: 6px; align-items: center; margin-top: 6px; padding: 6px 8px; border-radius: 10px;
-      background-color: #1d2129; border: 1px solid #0057ff;
+      background-color: #1d2129; border: 1px solid var(--blue);
     }
     .saveBox input { flex: 1; min-width: 0; }
 
-    /* Quick adjust, tabs and every settings section share one card style. */
-    #quick, .section { padding: 6px 11px 6px; border-radius: 11px; background-color: #16191f; border: 1px solid rgba(255, 255, 255, 0.07); }
-    #quick { flex: none; margin: 4px 14px 0; }
-    #panelBody, #about { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 9px 14px 12px; }
-    .section { margin-bottom: 8px; }
-    .shead { display: flex; align-items: center; gap: 8px; height: 22px; margin-bottom: 4px; }
-    .arrow { width: 14px; text-align: right; color: #aab3c1; }
+    #quick { margin-top: 8px; }
+    #panelBody, #about { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 12px 14px; }
     .ico { flex: none; display: inline-flex; width: 14px; height: 14px; margin-right: 7px; }
-    .shead .ico { margin-right: 0; }
-    .param { display: flex; align-items: center; gap: 8px; height: 30px; }
-    .label { flex: 0 1 112px; min-width: 52px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; cursor: help; color: #aab3c1; }
-    .param:hover .label { color: #eef2f8; }
-    /* Changed from the default: brighter name and a green dot. Double-click the name to reset it. */
+    .param { display: flex; align-items: center; height: 30px; }
+    .param > * + * { margin-left: 5px; }
+    .label { flex: 0 1 112px; min-width: 52px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; cursor: help; color: var(--text-2); }
+    #quick .label { flex: 0 0 68px; }
+    .param:hover .label { color: var(--text); }
+    /* Changed from the default: brighter name and a blue dot. Double-click the name to reset it. */
     .mod { flex: none; width: 5px; height: 5px; border-radius: 3px; margin-left: 5px; }
-    .param.changed .label { color: #eef2f8; }
-    .param.changed .mod { background-color: #0057ff; }
+    .param.changed .label { color: var(--text); }
+    .param.changed .mod { background-color: var(--blue); }
     /* Range inputs have a built-in width; basis 0 lets them shrink so the number box never falls off a narrow panel. */
     .slider { flex: 1 1 0; width: 0; min-width: 30px; margin: 0; }
     .num, .hex {
-      flex: none; width: 52px; height: 22px; padding: 0 6px; box-sizing: border-box; text-align: right; font-size: 12px;
-      border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.07); background-color: #101216; color: #eef2f8;
+      flex: none; width: 48px; height: 22px; padding: 0 6px; box-sizing: border-box; text-align: right; font: inherit; font-variant-numeric: tabular-nums;
+      border-radius: 6px; border: 1px solid var(--hairline); background-color: var(--ink); color: var(--text);
     }
-    .num:focus, .hex:focus { border-color: #0057ff; }
+    .num:focus, .hex:focus { border-color: var(--blue); }
     .hex { width: 74px; text-align: left; }
     .pick { flex: 1; min-width: 0; }
     .tintbox { flex: 1; display: flex; gap: 6px; align-items: center; }
     .swatch { flex: none; width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.12); }
-    .dial { flex: none; position: relative; width: 28px; height: 28px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.07); cursor: pointer; background-color: #101216; }
+    .dial { flex: none; position: relative; width: 28px; height: 28px; border-radius: 14px; border: 1px solid var(--hairline); cursor: pointer; background-color: var(--ink); }
     .knob { position: absolute; width: 6px; height: 6px; border-radius: 3px; background-color: #1665ff; }
     .wide { width: 100%; margin-top: 4px; }
-    input[type="checkbox"] { margin: 0; }
+    input[type="checkbox"] { margin: 0; accent-color: var(--blue); }
 
-    .about-card { padding: 16px 12px; border-radius: 11px; text-align: center; background-color: #16191f; border: 1px solid rgba(255, 255, 255, 0.07); }
+    .about-card { padding: 16px 12px; border-radius: 11px; text-align: center; background-color: var(--ink-2); border: 1px solid var(--hairline); }
     .about-card .mark { margin: 0 auto 8px; width: 52px; height: 52px; border-radius: 12px; line-height: 52px; font-size: 22px; }
-    .about-card .mark img { width: 52px; height: 52px; }
     .about-card p { margin: 6px 0; line-height: 16px; }
     .links { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
 
     /* Help bar: two lines, fixed height, so hovering a setting never moves the buttons below. */
     .help {
-      flex: none; display: flex; gap: 8px; align-items: flex-start; height: 46px; box-sizing: border-box; padding: 7px 14px;
-      border-top: 1px solid rgba(255, 255, 255, 0.07); background-color: #101216; font-size: 11px; color: #aab3c1;
+      flex: none; display: flex; gap: 8px; align-items: flex-start; height: 46px; box-sizing: border-box; padding: 5px 14px;
+      border-top: 1px solid var(--hairline); background-color: var(--ink); font-size: 13px; color: var(--text-2);
     }
-    .help .ico { margin: 1px 0 0; }
+    .help .ico { margin: 1px 0 0; color: var(--text-dim); }
     .status { overflow: hidden; line-height: 15px; height: 30px; }
-    .status.tip { color: #eef2f8; }
+    .status.tip { color: var(--text); }
     .foot {
-      flex: none; display: flex; align-items: center; gap: 8px; height: 52px; box-sizing: border-box; padding: 0 14px;
-      border-top: 1px solid rgba(255, 255, 255, 0.07); background-color: #16191f;
+      flex: none; display: flex; align-items: center; gap: 8px; height: 42px; box-sizing: border-box; padding: 0 14px;
     }
     .btn {
-      display: flex; align-items: center; height: 30px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; cursor: pointer;
-      border: 1px solid rgba(255, 255, 255, 0.07); background-color: #1d2129; white-space: nowrap;
+      display: flex; align-items: center; height: 30px; box-sizing: border-box; padding: 0 14px; border-radius: 999px; cursor: pointer; font-weight: 500;
+      border: 1px solid var(--hairline); background-color: var(--ink-2); white-space: nowrap;
     }
-    .btn:hover { border-color: rgba(255, 255, 255, 0.2); }
-    .btn.primary { justify-content: center; background-color: #0057ff; border-color: #0057ff; color: #fff; font-weight: bold; }
+    .btn:hover { background-color: #1d2129; }
+    .btn.primary { justify-content: center; background-color: var(--blue); border-color: var(--blue); color: var(--pearl); }
     .btn.primary:hover { background-color: #1665ff; }
-    .check { display: flex; align-items: center; gap: 6px; color: #aab3c1; }
-    #panelBody { padding: 10px 12px; }
-    .hero { height: 112px; border-radius: 10px; overflow: hidden; background-color: #242d50; }
+    .check { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
+    .hero { height: 112px; border-radius: 16px; overflow: hidden; background-color: var(--ink-2); }
     .hero img { width: 100%; height: 100%; object-fit: cover; }
-    #quick { padding: 6px 0; }
     #suggestion { padding: 0; color: #a8c5ff; background-color: transparent; border: 0; }
-    .disclosure {
-      display: flex; align-items: center; gap: 7px; width: 100%; min-height: 30px; padding: 3px 8px;
-      text-align: left; border: 1px solid rgba(255,255,255,0.08); border-radius: 7px;
-      background-color: #16191f; color: #eef2f8; cursor: pointer;
-    }
-    .section { margin-top: 4px; }
     .effect-head { margin-top: 5px; }
-    .row-info {
-      flex: none; width: 24px; height: 24px; padding: 0; color: #a8c5ff; background-color: transparent;
-      border: 1px solid transparent; border-radius: 5px; cursor: help;
-    }
-    .row-info:hover, .row-info:focus, .disclosure:focus, #suggestion:focus { border-color: #749fff; }
-    .param { gap: 5px; min-height: 32px; height: auto; }
     .label { white-space: normal; }
     .status { overflow-y: auto; }
   </style>
@@ -156,14 +125,11 @@
 <body>
   <div class="hdr">
     <div id="brandLink">
-      <div class="mark" id="mark">S</div>
-      <div style="min-width: 0; flex: 1; overflow: hidden">
-        <div class="name">Liquid Glass for Adobe</div>
-        <div class="tagline">by CGSudo · LinkedIn ↗</div>
-      </div>
+      <span class="mark" id="mark" aria-hidden="true">S</span>
+      <span class="name">Liquid Glass</span>
     </div>
     <span class="ver" id="footVersion"></span>
-    <div class="iconbtn" id="infoBtn">i</div>
+    <button type="button" class="iconbtn" id="infoBtn" aria-label="About Liquid Glass"></button>
   </div>
   <main id="panelBody">
   <div class="hero"><img id="heroImage" alt="Preview of the current Liquid Glass settings"></div>

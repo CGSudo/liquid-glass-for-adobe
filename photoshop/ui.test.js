@@ -102,7 +102,7 @@ assert.deepStrictEqual([...$("panelBody").children].map((el) => el.id || el.clas
   ["hero", "presets", "quick", "context", "more"]);
 assert.deepStrictEqual([...$("quick").querySelectorAll('input[type="range"]')].map((el) => el.id),
   ["p5", "p2", "p3", "p1"], "Frost, Lens, Edge width and Shine are the four primary sliders");
-assert(win.document.querySelector("#mark img"), "logo shown");
+assert.strictEqual($("mark").textContent, "S", "compact brand mark shown");
 assert.strictEqual($("footVersion").textContent, "v0.8.0");
 for (const row of $("panelBody").querySelectorAll(".param")) {
   const buttons = row.querySelectorAll("button.row-info");
@@ -110,7 +110,7 @@ for (const row of $("panelBody").querySelectorAll(".param")) {
   const button = buttons[0];
   const id = button.getAttribute("data-setting");
   assert(help[id]?.text, "missing help for " + id);
-  assert.strictEqual(button.textContent, "ⓘ");
+  assert(button.querySelector('svg[aria-hidden="true"]'), "help uses an inline icon");
   assert(button.getAttribute("aria-label").startsWith("Help for "));
   for (const event of ["mouseenter", "focus", "click"]) {
     button.dispatchEvent(new win.Event(event));
@@ -128,16 +128,21 @@ click($("back"));
 assert.strictEqual($("about").style.display, "none");
 assert.strictEqual($("panelBody").style.display, "block");
 
-// More and its folders start collapsed and can be opened independently.
+// More shows the collapsed folders on launch, and each folder opens independently.
 const more = $("more").firstElementChild;
 const folders = [...$("moreFolders").children];
 assert.strictEqual(more.lastElementChild.textContent, "More");
 assert.deepStrictEqual(folders.map((s) => s.firstElementChild.lastElementChild.textContent),
   ["Shape", "Light", "Colour", "Effects", "Advanced"]);
-for (const [button, body] of [[more, $("moreFolders")], ...folders.map((s) => [...s.children])]) {
+assert.strictEqual(more.getAttribute("aria-expanded"), "true");
+assert.strictEqual($("moreFolders").style.display, "block");
+for (const [button, body] of folders.map((s) => [...s.children])) {
   assert.strictEqual(button.getAttribute("aria-expanded"), "false");
   assert.strictEqual(body.style.display, "none");
 }
+click(more);
+assert.strictEqual(more.getAttribute("aria-expanded"), "false");
+assert.strictEqual($("moreFolders").style.display, "none");
 click(more);
 assert.strictEqual(more.getAttribute("aria-expanded"), "true");
 assert.strictEqual($("moreFolders").style.display, "block");
