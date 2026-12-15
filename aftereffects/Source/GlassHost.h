@@ -86,6 +86,14 @@ enum ParamId {
 	P_T_APPLE, P_GLARE, P_GLARE_FOCUS, P_GLARE_SIZE, P_FRESNEL, P_SHARP_RIM, P_DOME, P_E_APPLE,
 	P_T_GROUP, P_SLOT2, P_SLOT3, P_SLOT4, P_SLOT5, P_SLOT6, P_SLOT7, P_SLOT8, P_E_GROUP,
 	P_T_EXTRA, P_IRID, P_IRID_SIZE, P_LIGHT_COLOR, P_LIGHT2_COLOR, P_BACKLIGHT, P_FLUTES, P_FLUTE_WIDTH, P_FLUTE_ANGLE, P_THICKNESS, P_THICK_ANGLE, P_E_EXTRA,
+	P_T_OV1, P_OV1_ON, P_OV1_BULGE, P_OV1_LENS, P_OV1_FROST, P_OV1_TINT, P_OV1_TINT_AMT, P_E_OV1,
+	P_T_OV2, P_OV2_ON, P_OV2_BULGE, P_OV2_LENS, P_OV2_FROST, P_OV2_TINT, P_OV2_TINT_AMT, P_E_OV2,
+	P_T_OV3, P_OV3_ON, P_OV3_BULGE, P_OV3_LENS, P_OV3_FROST, P_OV3_TINT, P_OV3_TINT_AMT, P_E_OV3,
+	P_T_OV4, P_OV4_ON, P_OV4_BULGE, P_OV4_LENS, P_OV4_FROST, P_OV4_TINT, P_OV4_TINT_AMT, P_E_OV4,
+	P_T_OV5, P_OV5_ON, P_OV5_BULGE, P_OV5_LENS, P_OV5_FROST, P_OV5_TINT, P_OV5_TINT_AMT, P_E_OV5,
+	P_T_OV6, P_OV6_ON, P_OV6_BULGE, P_OV6_LENS, P_OV6_FROST, P_OV6_TINT, P_OV6_TINT_AMT, P_E_OV6,
+	P_T_OV7, P_OV7_ON, P_OV7_BULGE, P_OV7_LENS, P_OV7_FROST, P_OV7_TINT, P_OV7_TINT_AMT, P_E_OV7,
+	P_T_OV8, P_OV8_ON, P_OV8_BULGE, P_OV8_LENS, P_OV8_FROST, P_OV8_TINT, P_OV8_TINT_AMT, P_E_OV8,
 };
 
 enum Kind { K_TOPIC, K_TOPIC_CLOSED, K_END, K_FLOAT, K_ANGLE, K_COLOR, K_POPUP, K_CHECK, K_POINT, K_LAYER, K_LOOK };
@@ -247,8 +255,80 @@ const Row kRows[] = {
 	{ P_THICKNESS, K_FLOAT, 60, "Thickness", 0, 100, 0, 0, nullptr },
 	{ P_THICK_ANGLE, K_ANGLE, 61, "Thickness angle", -180, 180, 135, 0, nullptr },
 	{ P_E_EXTRA, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
+	{ P_T_OV1, K_TOPIC_CLOSED, -1, "Override: Shape from layer", 0, 0, 0, 0, nullptr },
+	{ P_OV1_ON, K_CHECK, -1, "Override", 0, 1, 0, 0, nullptr },
+	{ P_OV1_BULGE, K_FLOAT, -1, "Bulge", 0, 1, 0, 2, nullptr },
+	{ P_OV1_LENS, K_FLOAT, -1, "Lens", 0, 200, 80, 0, nullptr },
+	{ P_OV1_FROST, K_FLOAT, -1, "Frost", 0, 200, 3, 0, nullptr },
+	{ P_OV1_TINT, K_COLOR, -1, "Tint colour", 0, 0, 0, 0, nullptr },
+	{ P_OV1_TINT_AMT, K_FLOAT, -1, "Tint amount", 0, 1, 0, 2, nullptr },
+	{ P_E_OV1, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
+
+	{ P_T_OV2, K_TOPIC_CLOSED, -1, "Override: Layer 2", 0, 0, 0, 0, nullptr },
+	{ P_OV2_ON, K_CHECK, -1, "Override", 0, 1, 0, 0, nullptr },
+	{ P_OV2_BULGE, K_FLOAT, -1, "Bulge", 0, 1, 0, 2, nullptr },
+	{ P_OV2_LENS, K_FLOAT, -1, "Lens", 0, 200, 80, 0, nullptr },
+	{ P_OV2_FROST, K_FLOAT, -1, "Frost", 0, 200, 3, 0, nullptr },
+	{ P_OV2_TINT, K_COLOR, -1, "Tint colour", 0, 0, 0, 0, nullptr },
+	{ P_OV2_TINT_AMT, K_FLOAT, -1, "Tint amount", 0, 1, 0, 2, nullptr },
+	{ P_E_OV2, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
+
+	{ P_T_OV3, K_TOPIC_CLOSED, -1, "Override: Layer 3", 0, 0, 0, 0, nullptr },
+	{ P_OV3_ON, K_CHECK, -1, "Override", 0, 1, 0, 0, nullptr },
+	{ P_OV3_BULGE, K_FLOAT, -1, "Bulge", 0, 1, 0, 2, nullptr },
+	{ P_OV3_LENS, K_FLOAT, -1, "Lens", 0, 200, 80, 0, nullptr },
+	{ P_OV3_FROST, K_FLOAT, -1, "Frost", 0, 200, 3, 0, nullptr },
+	{ P_OV3_TINT, K_COLOR, -1, "Tint colour", 0, 0, 0, 0, nullptr },
+	{ P_OV3_TINT_AMT, K_FLOAT, -1, "Tint amount", 0, 1, 0, 2, nullptr },
+	{ P_E_OV3, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
+
+	{ P_T_OV4, K_TOPIC_CLOSED, -1, "Override: Layer 4", 0, 0, 0, 0, nullptr },
+	{ P_OV4_ON, K_CHECK, -1, "Override", 0, 1, 0, 0, nullptr },
+	{ P_OV4_BULGE, K_FLOAT, -1, "Bulge", 0, 1, 0, 2, nullptr },
+	{ P_OV4_LENS, K_FLOAT, -1, "Lens", 0, 200, 80, 0, nullptr },
+	{ P_OV4_FROST, K_FLOAT, -1, "Frost", 0, 200, 3, 0, nullptr },
+	{ P_OV4_TINT, K_COLOR, -1, "Tint colour", 0, 0, 0, 0, nullptr },
+	{ P_OV4_TINT_AMT, K_FLOAT, -1, "Tint amount", 0, 1, 0, 2, nullptr },
+	{ P_E_OV4, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
+
+	{ P_T_OV5, K_TOPIC_CLOSED, -1, "Override: Layer 5", 0, 0, 0, 0, nullptr },
+	{ P_OV5_ON, K_CHECK, -1, "Override", 0, 1, 0, 0, nullptr },
+	{ P_OV5_BULGE, K_FLOAT, -1, "Bulge", 0, 1, 0, 2, nullptr },
+	{ P_OV5_LENS, K_FLOAT, -1, "Lens", 0, 200, 80, 0, nullptr },
+	{ P_OV5_FROST, K_FLOAT, -1, "Frost", 0, 200, 3, 0, nullptr },
+	{ P_OV5_TINT, K_COLOR, -1, "Tint colour", 0, 0, 0, 0, nullptr },
+	{ P_OV5_TINT_AMT, K_FLOAT, -1, "Tint amount", 0, 1, 0, 2, nullptr },
+	{ P_E_OV5, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
+
+	{ P_T_OV6, K_TOPIC_CLOSED, -1, "Override: Layer 6", 0, 0, 0, 0, nullptr },
+	{ P_OV6_ON, K_CHECK, -1, "Override", 0, 1, 0, 0, nullptr },
+	{ P_OV6_BULGE, K_FLOAT, -1, "Bulge", 0, 1, 0, 2, nullptr },
+	{ P_OV6_LENS, K_FLOAT, -1, "Lens", 0, 200, 80, 0, nullptr },
+	{ P_OV6_FROST, K_FLOAT, -1, "Frost", 0, 200, 3, 0, nullptr },
+	{ P_OV6_TINT, K_COLOR, -1, "Tint colour", 0, 0, 0, 0, nullptr },
+	{ P_OV6_TINT_AMT, K_FLOAT, -1, "Tint amount", 0, 1, 0, 2, nullptr },
+	{ P_E_OV6, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
+
+	{ P_T_OV7, K_TOPIC_CLOSED, -1, "Override: Layer 7", 0, 0, 0, 0, nullptr },
+	{ P_OV7_ON, K_CHECK, -1, "Override", 0, 1, 0, 0, nullptr },
+	{ P_OV7_BULGE, K_FLOAT, -1, "Bulge", 0, 1, 0, 2, nullptr },
+	{ P_OV7_LENS, K_FLOAT, -1, "Lens", 0, 200, 80, 0, nullptr },
+	{ P_OV7_FROST, K_FLOAT, -1, "Frost", 0, 200, 3, 0, nullptr },
+	{ P_OV7_TINT, K_COLOR, -1, "Tint colour", 0, 0, 0, 0, nullptr },
+	{ P_OV7_TINT_AMT, K_FLOAT, -1, "Tint amount", 0, 1, 0, 2, nullptr },
+	{ P_E_OV7, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
+
+	{ P_T_OV8, K_TOPIC_CLOSED, -1, "Override: Layer 8", 0, 0, 0, 0, nullptr },
+	{ P_OV8_ON, K_CHECK, -1, "Override", 0, 1, 0, 0, nullptr },
+	{ P_OV8_BULGE, K_FLOAT, -1, "Bulge", 0, 1, 0, 2, nullptr },
+	{ P_OV8_LENS, K_FLOAT, -1, "Lens", 0, 200, 80, 0, nullptr },
+	{ P_OV8_FROST, K_FLOAT, -1, "Frost", 0, 200, 3, 0, nullptr },
+	{ P_OV8_TINT, K_COLOR, -1, "Tint colour", 0, 0, 0, 0, nullptr },
+	{ P_OV8_TINT_AMT, K_FLOAT, -1, "Tint amount", 0, 1, 0, 2, nullptr },
+	{ P_E_OV8, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
 };
 constexpr int kSlots = 8; // "Shape from layer" + Layer 2..8
+constexpr int kOverrideRows = P_T_OV2 - P_T_OV1;
 // Param id of slot i (0 = Shape from layer).
 inline int SlotId(int i) { return i == 0 ? P_SHAPE_LAYER : P_SLOT2 + i - 1; }
 const int kRowCount = sizeof kRows / sizeof kRows[0];
@@ -287,6 +367,11 @@ struct Settings {
 	float lagX[8] = {}, lagY[8] = {}, velX[8] = {}, velY[8] = {}, liqExtent = 0; // per Liquid layers slot
 	int slotUsed = 0; // bit i: Liquid layers slot i has a layer (1..7)
 	signed char planeSlot[8] = {}; // mask plane k comes from Liquid layers slot planeSlot[k]
+	bool overrideOn[kSlots] = {};
+	float ovDome[kSlots] = {}, ovLens[kSlots] = {80, 80, 80, 80, 80, 80, 80, 80};
+	float ovFrost[kSlots] = {3, 3, 3, 3, 3, 3, 3, 3};
+	float ovTint[kSlots][3] = {{1, 1, 1}, {1, 1, 1}, {1, 1, 1}, {1, 1, 1}, {1, 1, 1}, {1, 1, 1}, {1, 1, 1}, {1, 1, 1}};
+	float ovTintAmt[kSlots] = {};
 };
 
 inline bool MergeParts(const Settings& s) { return s.ownLayer && (!s.textLayer || s.liquidLetters); }
@@ -346,6 +431,7 @@ inline bool MapBackdrop(const double map[3][3], double x, double y, double& u, d
 inline void ScaleToBuffer(Settings& s, float ds)
 {
 	for (int k : kLengths) s.core[k] *= ds;
+	for (float& frost : s.ovFrost) frost *= ds;
 	for (Shape& sh : s.shape) {
 		sh.w *= ds;
 		sh.h *= ds;
@@ -383,18 +469,46 @@ inline Rect Join(Rect a, Rect b)
 
 // How far outside the shape the engine reads or writes: lens reach (glass_core::lens_reach; ×2 as in Illustrator), shadow,
 // dim halo and frost, in this render's pixels. Lens capped because the engine clamps samples anyway.
-inline int Margin(const float* p, float ds)
+inline int Margin(const float* p, float ds, float shapeRadius = 0)
 {
 	float depth = std::max(p[3], 1.f), base = std::min(depth, 24 * ds) + std::max(0.f, depth - 24 * ds) * 0.25f;
 	float lens = std::min(150 * ds, base * std::max(p[2], 0.f) / 100 * 2);
+	if (shapeRadius > 0 && p[47] > 0) {
+		const float dome = std::min(p[47], 1.f);
+		const float bulgedDepth = depth + std::max(0.f, shapeRadius - depth) * dome;
+		const float reach = base * (1 - dome) + bulgedDepth * 0.5f * dome;
+		// Bound the dome's refracted offset at the engine's maximum slope, including the blue channel's dispersion.
+		const float incidence = std::atan(3.f);
+		const float bend = incidence - std::asin(std::sin(incidence) / std::clamp(p[23], 1.f, 3.f));
+		const float dispersion = 1 + std::clamp(p[4] / 100, 0.f, 1.f) * 0.25f;
+		lens = std::max(lens, std::max(base, reach) * std::max(p[2], 0.f) / 100 * 4 * std::tan(bend) * dispersion);
+	}
 	float shadow = p[13] > 0 ? p[14] * 1.5f + std::fabs(p[15]) : 0, dim = p[18] > 0 ? p[19] * 1.5f : 0;
 	return (int)std::ceil(std::max({ depth, lens, shadow, dim }) + p[5] * 2) + 4;
 }
 
 // Settings already contain buffer-scaled lengths in both pre-render and render.
-inline int RenderMargin(const Settings& s)
+inline int RenderMargin(const Settings& s, float shapeRadius)
 {
-	return Margin(s.core, 1) + (MergeParts(s) ? (int)std::ceil(s.core[20] * 0.5f) : 0) + (int)std::ceil(s.liqExtent);
+	const float merge = s.core[20] * 0.5f;
+	int margin = Margin(s.core, 1);
+	float lens = s.core[2], frost = s.core[5], dome = s.core[47];
+	bool hasOverride = false;
+	for (int i = 0; i < kSlots; i++) if (s.overrideOn[i]) {
+		hasOverride = true;
+		lens = std::max(lens, s.ovLens[i]);
+		frost = std::max(frost, s.ovFrost[i]);
+		dome = std::max(dome, s.ovDome[i]);
+	}
+	if (lens > s.core[2] || frost > s.core[5] || dome > s.core[47]) {
+		float core[kCoreCount];
+		std::copy_n(s.core, kCoreCount, core);
+		core[2] = lens;
+		core[5] = frost;
+		core[47] = dome;
+		margin = std::max(margin, Margin(core, 1, shapeRadius + std::max(0.f, merge) + s.liqExtent));
+	}
+	return margin + ((MergeParts(s) || hasOverride) ? (int)std::ceil(merge) : 0) + (int)std::ceil(s.liqExtent);
 }
 
 inline Rect ShapeBounds(const Shape& s, float grow)
@@ -752,6 +866,68 @@ inline void FuseParts(unsigned char* mask, int w, int h, float r, Scratch& sc)
 	}
 }
 
+// Unnormalized box blur of the sum of the supplied masks. The shared kernel area cancels in the ownership ratio.
+inline void BoxCoverage(const unsigned char* masks, int planes, int w, int h, int radius, std::vector<int>& coverage)
+{
+	const size_t n = size_t(w) * h;
+	std::vector<int> columns(w, 0);
+	const auto addRow = [&](int y, int sign) {
+		for (int k = 0; k < planes; k++) {
+			const unsigned char* row = masks + n * k + size_t(y) * w;
+			for (int x = 0; x < w; x++) columns[x] += sign * row[x];
+		}
+	};
+	for (int y = 0; y < std::min(h, radius + 1); y++) addRow(y, 1);
+	for (int y = 0; y < h; y++) {
+		int sum = 0;
+		for (int x = 0; x < std::min(w, radius + 1); x++) sum += columns[x];
+		int* row = coverage.data() + size_t(y) * w;
+		for (int x = 0; x < w; x++) {
+			row[x] = sum;
+			if (x + radius + 1 < w) sum += columns[x + radius + 1];
+			if (x >= radius) sum -= columns[x - radius];
+		}
+		if (y + radius + 1 < h) addRow(y + radius + 1, 1);
+		if (y >= radius) addRow(y - radius, -1);
+	}
+}
+
+inline int BlendOverrides(const Settings& s, int w, int h, int planes, unsigned overrides, Scratch& sc)
+{
+	const size_t n = size_t(w) * h;
+	const int radius = std::max(4, (int)std::round(s.core[20] * 0.5f));
+	std::vector<int> total(n), coverage(n);
+	BoxCoverage(sc.mask.data(), planes, w, h, radius, total);
+	std::vector<unsigned char> glass(n * 4);
+	std::vector<float> delta(n * 3, 0);
+	for (int k = 0; k < planes; k++) {
+		if (!(overrides & (1u << k))) continue;
+		const int slot = s.planeSlot[k];
+		float core[kCoreCount];
+		std::copy_n(s.core, kCoreCount, core);
+		core[47] = s.ovDome[slot];
+		core[2] = s.ovLens[slot];
+		core[5] = s.ovFrost[slot];
+		std::copy_n(s.ovTint[slot], 3, core + 9);
+		core[12] = s.ovTintAmt[slot];
+		const int err = lg_render(core, sc.backdrop.data(), sc.mask.data(), planes, w, h, glass.data(), nullptr);
+		if (err) return err;
+		BoxCoverage(sc.mask.data() + n * k, 1, w, h, radius, coverage);
+		// Each pass has the same alpha. Weight its RGB difference from the global pass, then round once.
+		for (size_t i = 0; i < n; i++) {
+			if (!coverage[i] || !sc.glass[4 * i + 3]) continue;
+			const float weight = float(coverage[i]) / total[i];
+			for (int c = 0; c < 3; c++) delta[3 * i + c] += weight * (glass[4 * i + c] - sc.glass[4 * i + c]);
+		}
+	}
+	for (size_t i = 0; i < n; i++)
+		for (int c = 0; c < 3; c++) {
+			unsigned char& channel = sc.glass[4 * i + c];
+			channel = (unsigned char)(std::clamp(channel + delta[3 * i + c], 0.f, 255.f) + 0.5f);
+		}
+	return 0;
+}
+
 // The whole frame. `in` passes through untouched outside the glass at its full bit depth; only the shape's bounds plus
 // `Margin` go through the 8-bit engine. shapeLayer: alpha source instead of the built-in shape. backLayer: backdrop instead of `in`.
 // shortcut: the engine is 8-bit, so inside the glass 16/32-bit footage is quantized and HDR clipped; add an f32 path to glass_core when banding shows up.
@@ -781,7 +957,7 @@ template <class P> int RenderFrameT(const Settings& s, const World& in, const Wo
 	Rect bounds = alpha ? AlphaBounds<P>(*alpha) : BuiltInBounds(s);
 	for (int k = 0; k < nMore; k++) bounds = Join(bounds, AlphaBounds<P>(*more[k]));
 	if (bounds.empty()) return 0;
-	const int margin = RenderMargin(s);
+	const int margin = RenderMargin(s, std::min(bounds.w(), bounds.h()) * 0.5f);
 	// Buffer reaches `margin` past the frame so a shape cut by the frame edge has no false edge there.
 	const Rect roi = Clip(Grow(bounds, margin), Grow(outR, margin));
 	if (roi.empty() || Clip(roi, outR).empty()) return 0;
@@ -815,6 +991,10 @@ template <class P> int RenderFrameT(const Settings& s, const World& in, const Wo
 	sc.glass.resize(n * 4);
 	int e = lg_render(s.core, sc.backdrop.data(), sc.mask.data(), (unsigned)planes, (unsigned)w, (unsigned)h, sc.glass.data(), nullptr);
 	if (e) return e;
+	unsigned overrides = 0;
+	if (shapeLayer) for (int k = 0; k < planes; k++)
+		if (s.overrideOn[s.planeSlot[k]]) overrides |= 1u << k;
+	if (overrides && (e = BlendOverrides(s, w, h, planes, overrides, sc))) return e;
 
 	// Straight-alpha "over": glass and shadow on what the output already holds.
 	const Rect draw = Clip(roi, outR);

@@ -52,7 +52,20 @@ const liquid = ["P_T_LIQUID", "P_LIQUID", "P_LIQ_AMOUNT", "P_VISCOSITY", "P_TENS
 const apple = ["P_T_APPLE", "P_GLARE", "P_GLARE_FOCUS", "P_GLARE_SIZE", "P_FRESNEL", "P_SHARP_RIM", "P_DOME", "P_E_APPLE"];
 const group = ["P_T_GROUP", "P_SLOT2", "P_SLOT3", "P_SLOT4", "P_SLOT5", "P_SLOT6", "P_SLOT7", "P_SLOT8", "P_E_GROUP"];
 const extra = ["P_T_EXTRA", "P_IRID", "P_IRID_SIZE", "P_LIGHT_COLOR", "P_LIGHT2_COLOR", "P_BACKLIGHT", "P_FLUTES", "P_FLUTE_WIDTH", "P_FLUTE_ANGLE", "P_THICKNESS", "P_THICK_ANGLE", "P_E_EXTRA"];
-const tail = [...liquid, ...apple, ...group, ...extra]; // appended groups, last in both effects
+const overrideRows = Array.from({ length: 8 }, (_, i) => {
+  const slot = i + 1, id = `P_OV${slot}`;
+  return [
+    [`P_T_OV${slot}`, "K_TOPIC_CLOSED", `"Override: ${i === 0 ? "Shape from layer" : `Layer ${slot}`}"`, 0, 0, 0, 0],
+    [`${id}_ON`, "K_CHECK", '"Override"', 0, 1, 0, 0],
+    [`${id}_BULGE`, "K_FLOAT", '"Bulge"', 0, 1, 0, 2],
+    [`${id}_LENS`, "K_FLOAT", '"Lens"', 0, 200, 80, 0],
+    [`${id}_FROST`, "K_FLOAT", '"Frost"', 0, 200, 3, 0],
+    [`${id}_TINT`, "K_COLOR", '"Tint colour"', 0, 0, 0, 0],
+    [`${id}_TINT_AMT`, "K_FLOAT", '"Tint amount"', 0, 1, 0, 2],
+    [`P_E_OV${slot}`, "K_END", "nullptr", 0, 0, 0, 0],
+  ];
+}).flat();
+const tail = [...liquid, ...apple, ...group, ...extra, ...overrideRows.map(([id]) => id)]; // appended groups, last in both effects
 assert.deepStrictEqual(ids.slice(81), [...luma, ...tail]);
 const table = header.match(/const Row kRows\[\] = \{([\s\S]*?)\n\};/)[1];
 const mainTable = table.replace(/#ifdef LG_BRIGHTNESS[\s\S]*?#endif/g, "");
@@ -65,6 +78,9 @@ assert.deepStrictEqual(brightnessIds, [...mainIds.slice(0, -tail.length), ...lum
 assert.match(mainTable, /P_LIQUID_LETTERS, K_CHECK, -1, "Liquid letters", 0, 1, 0,/);
 assert.match(table, /P_THRESHOLD, K_FLOAT, -1, "Threshold", 0, 1, 0.5f,/);
 assert.match(table, /P_MASK_SOFTNESS, K_FLOAT, -1, "Softness", 0, 1, 1,/);
+for (const [id, kind, label, min, max, dflt, prec] of overrideRows) {
+  assert.ok(table.includes(`{ ${id}, ${kind}, -1, ${label}, ${min}, ${max}, ${dflt}, ${prec}, nullptr }`), `incorrect override row: ${id}`);
+}
 
 const names = fs.readFileSync(path.join(__dirname, "Source/LiquidGlassNames.h"), "utf8");
 for (const name of ["Liquid Glass", "Liquid Glass (test)", "Liquid Glass Brightness", "Liquid Glass Brightness (test)"]) {
