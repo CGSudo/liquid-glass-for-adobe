@@ -1,0 +1,985 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liquid Glass for Adobe — Installer Mockup (Light Frost)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@600&family=Geist:wght@400;600&display=swap">
+<style>
+  :root {
+    --base: #eef2fb;
+    --ink: #101216;
+    --ink-dim: rgba(16, 18, 22, .62);
+    --ink-faint: rgba(16, 18, 22, .44);
+    --blue: #0057ff;
+    --violet: #8b7bff;
+    --cyan: #6ce1ff;
+    --rose: #ffb8e0;
+    --pane: rgba(255, 255, 255, .34);
+    --pill: rgba(255, 255, 255, .52);
+    --shadow-win: 0 36px 90px rgba(20, 40, 120, .18), 0 10px 28px rgba(20, 40, 120, .09), inset 0 1px 0 rgba(255, 255, 255, .82);
+    --shadow-pill: 0 6px 18px rgba(20, 40, 120, .08), inset 0 1px 0 rgba(255, 255, 255, .88);
+    --ease: cubic-bezier(.22, 1, .36, 1);
+    --font-sans: 'Geist', 'Segoe UI Variable Text', system-ui, sans-serif;
+    --font-dot: 'Doto', ui-monospace, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: var(--base);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Ambient light backdrop for the presentation board */
+  .ambient {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .ambient::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: .028;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .amb-orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(110px);
+    opacity: .42;
+    will-change: transform;
+  }
+
+  .amb-1 {
+    width: 620px;
+    height: 620px;
+    background: var(--cyan);
+    top: -180px;
+    left: -120px;
+    animation: driftSlowA 26s var(--ease) infinite alternate;
+  }
+
+  .amb-2 {
+    width: 580px;
+    height: 580px;
+    background: var(--violet);
+    top: 10%;
+    right: -140px;
+    opacity: .34;
+    animation: driftSlowB 30s var(--ease) infinite alternate;
+  }
+
+  .amb-3 {
+    width: 540px;
+    height: 540px;
+    background: var(--blue);
+    bottom: -220px;
+    left: 24%;
+    opacity: .24;
+    animation: driftSlowC 28s var(--ease) infinite alternate;
+  }
+
+  .amb-4 {
+    width: 420px;
+    height: 420px;
+    background: var(--rose);
+    bottom: 8%;
+    right: 18%;
+    opacity: .32;
+    animation: driftSlowA 24s var(--ease) infinite alternate-reverse;
+  }
+
+  .board {
+    position: relative;
+    z-index: 1;
+    max-width: 1520px;
+    margin: 0 auto;
+    padding: 40px 28px 68px;
+  }
+
+  .board-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px 24px;
+    margin-bottom: 28px;
+  }
+
+  .board-head h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -.025em;
+  }
+
+  .tiny-label {
+    font-family: var(--font-dot);
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px;
+  }
+
+  @media (max-width: 1020px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  .shot {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .shot-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px;
+  }
+
+  .shot-label strong {
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--ink);
+  }
+
+  /* Scales the true 720x480 window cleanly */
+  .frame-slot {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 720 / 480;
+    overflow: visible;
+  }
+
+  /* Window backdrop stage (vivid light orbs behind the frosted pane) */
+  .win-stage {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 720px;
+    height: 480px;
+    transform-origin: top left;
+    border-radius: 28px;
+    overflow: hidden;
+    background: var(--base);
+    box-shadow: var(--shadow-win);
+    isolation: isolate;
+  }
+
+  .orbs {
+    position: absolute;
+    inset: -50px;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(56px);
+    will-change: transform;
+  }
+
+  .orb-blue {
+    width: 310px;
+    height: 310px;
+    background: var(--blue);
+    opacity: .34;
+    top: -70px;
+    left: -40px;
+    animation: driftA 18s var(--ease) infinite alternate;
+  }
+
+  .orb-violet {
+    width: 290px;
+    height: 290px;
+    background: var(--violet);
+    opacity: .4;
+    bottom: -80px;
+    right: -30px;
+    animation: driftB 22s var(--ease) infinite alternate;
+  }
+
+  .orb-cyan {
+    width: 260px;
+    height: 260px;
+    background: var(--cyan);
+    opacity: .55;
+    top: 30%;
+    left: 42%;
+    animation: driftC 20s var(--ease) infinite alternate;
+  }
+
+  .orb-rose {
+    width: 200px;
+    height: 200px;
+    background: var(--rose);
+    opacity: .42;
+    top: -30px;
+    right: 120px;
+    animation: driftB 24s var(--ease) infinite alternate-reverse;
+  }
+
+  .orb-liquid {
+    width: 320px;
+    height: 230px;
+    background: radial-gradient(circle at 40% 45%, var(--cyan), var(--blue) 72%);
+    opacity: .42;
+    top: 28%;
+    left: 22%;
+    filter: blur(48px);
+    animation: liquidBlob 11s ease-in-out infinite alternate;
+  }
+
+  /* One big frosted pane — no inner boxes, separation by light */
+  .win {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    padding: 24px 36px 22px;
+    border-radius: 28px;
+    background: var(--pane);
+    -webkit-backdrop-filter: blur(40px) saturate(1.8);
+    backdrop-filter: blur(40px) saturate(1.8);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Very subtle grain over the frosted glass */
+  .win::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 28px;
+    pointer-events: none;
+    z-index: 4;
+    opacity: .028;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Top bar */
+  .topbar {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand img {
+    width: 22px;
+    height: 22px;
+    display: block;
+    filter: drop-shadow(0 2px 6px rgba(20, 40, 120, .18));
+  }
+
+  .brand-name {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -.01em;
+    color: var(--ink);
+  }
+
+  .ver {
+    color: var(--blue);
+  }
+
+  .top-links {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .top-links a {
+    font-size: 14px;
+    color: var(--ink-dim);
+    text-decoration: none;
+    transition: color .2s var(--ease);
+  }
+
+  .top-links a:hover { color: var(--ink); }
+
+  /* Main content */
+  .body {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 18px;
+  }
+
+  .body-welcome {
+    gap: 14px;
+  }
+
+  /* Welcome hero logo-mark with gentle drop fusion on load */
+  .hero-mark {
+    position: relative;
+    width: 104px;
+    height: 104px;
+    flex: none;
+  }
+
+  .hero-mark img {
+    width: 104px;
+    height: 104px;
+    display: block;
+    filter: drop-shadow(0 14px 28px rgba(20, 40, 120, .2));
+    animation: markSettle 1.1s var(--ease) both;
+  }
+
+  .fuse-drop {
+    position: absolute;
+    top: 4px;
+    right: 2px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, .96), rgba(207, 224, 255, .72) 60%, rgba(139, 123, 255, .48));
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, .95), 0 6px 14px rgba(20, 40, 120, .18);
+    pointer-events: none;
+    animation: fuseIn 1.35s var(--ease) forwards;
+  }
+
+  @keyframes fuseIn {
+    0% {
+      opacity: 0;
+      transform: translate(34px, -22px) scale(.55);
+    }
+    35% {
+      opacity: .95;
+      transform: translate(16px, -10px) scale(.9);
+    }
+    75% {
+      opacity: .85;
+      transform: translate(-4px, 3px) scale(1.04);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-12px, 8px) scale(.72);
+    }
+  }
+
+  @keyframes markSettle {
+    0% { transform: scale(.96); opacity: .75; }
+    70% { transform: scale(1.02); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  /* Strict type scale: 1 display line (32px, Geist 600, -0.03em) + 1 body size (14px) */
+  .headline {
+    margin: 0;
+    font-size: 32px;
+    line-height: 1.12;
+    font-weight: 600;
+    letter-spacing: -.03em;
+    color: var(--ink);
+  }
+
+  .sub {
+    margin: 8px 0 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ink-dim);
+  }
+
+  /* Tiny frosted app chips (no 1px border) */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    font-size: 14px;
+    color: var(--ink);
+    background: var(--pill);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    backdrop-filter: blur(20px) saturate(1.4);
+    box-shadow: var(--shadow-pill);
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #0ea5e9;
+    box-shadow: 0 0 8px rgba(14, 165, 233, .45);
+    flex: none;
+  }
+
+  .dot-active {
+    background: var(--blue);
+    box-shadow: 0 0 10px rgba(0, 87, 255, .55);
+  }
+
+  .dot-wait {
+    background: rgba(16, 18, 22, .22);
+    box-shadow: none;
+  }
+
+  .dot-warn {
+    background: #e11d48;
+    box-shadow: 0 0 8px rgba(225, 29, 72, .4);
+  }
+
+  /* Simple text + state rows (no boxes, no borders) */
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    padding: 4px 0;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 14px;
+  }
+
+  .row-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .row-right {
+    color: var(--ink-dim);
+    text-align: right;
+  }
+
+  .row-right.active {
+    color: var(--blue);
+    font-weight: 600;
+  }
+
+  .row-right.ok {
+    color: var(--ink);
+  }
+
+  /* Glass progress bar (frosted track + liquid blue fill) */
+  .glass-track {
+    width: 100%;
+    height: 10px;
+    padding: 2px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .42);
+    box-shadow: inset 0 1px 2px rgba(20, 40, 120, .1), inset 0 -1px 0 rgba(255, 255, 255, .82);
+  }
+
+  .glass-fill {
+    height: 100%;
+    width: 58%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--blue), #4c8dff 65%, var(--cyan));
+    box-shadow: 0 3px 12px rgba(0, 87, 255, .36), inset 0 1px 0 rgba(255, 255, 255, .6);
+    animation: liquidPulse 3s var(--ease) infinite;
+  }
+
+  @keyframes liquidPulse {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.08); }
+  }
+
+  /* Soft diagnostic note without hard borders */
+  .diag {
+    padding: 11px 15px;
+    border-radius: 14px;
+    font-size: 14px;
+    color: var(--ink-dim);
+    background: rgba(255, 255, 255, .44);
+    box-shadow: var(--shadow-pill);
+  }
+
+  .diag strong {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  /* Actions */
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    padding: 0 22px;
+    border-radius: 999px;
+    border: 0;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform .2s var(--ease), box-shadow .2s var(--ease), background .2s var(--ease);
+  }
+
+  .btn:active { transform: scale(.97); }
+
+  .btn-primary {
+    background: var(--blue);
+    color: #fff;
+    box-shadow: 0 12px 28px rgba(0, 87, 255, .34), inset 0 1px 0 rgba(255, 255, 255, .35);
+  }
+
+  .btn-primary:hover {
+    background: #1464ff;
+    box-shadow: 0 14px 32px rgba(0, 87, 255, .44), inset 0 1px 0 rgba(255, 255, 255, .4);
+  }
+
+  .btn-frost {
+    background: var(--pill);
+    color: var(--ink);
+    box-shadow: var(--shadow-pill);
+  }
+
+  .btn-frost:hover {
+    background: rgba(255, 255, 255, .72);
+  }
+
+  .note {
+    font-size: 14px;
+    color: var(--ink-dim);
+  }
+
+  /* Footer */
+  .foot {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    color: var(--ink-faint);
+    padding-top: 4px;
+  }
+
+  /* Design decisions */
+  .decisions {
+    margin-top: 44px;
+    padding: 26px 30px;
+    border-radius: 24px;
+    background: rgba(255, 255, 255, .46);
+    -webkit-backdrop-filter: blur(32px) saturate(1.6);
+    backdrop-filter: blur(32px) saturate(1.6);
+    box-shadow: 0 20px 56px rgba(20, 40, 120, .1), inset 0 1px 0 rgba(255, 255, 255, .85);
+  }
+
+  .decisions h2 {
+    margin: 0 0 14px;
+    color: var(--blue);
+  }
+
+  .decisions ul {
+    margin: 0;
+    padding-left: 18px;
+    display: grid;
+    gap: 10px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--ink-dim);
+  }
+
+  .decisions strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  @keyframes driftA {
+    0% { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(48px, 32px) scale(1.1); }
+  }
+  @keyframes driftB {
+    0% { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(-44px, -28px) scale(1.08); }
+  }
+  @keyframes driftC {
+    0% { transform: translate(-18px, 12px) scale(.95); }
+    100% { transform: translate(28px, -22px) scale(1.08); }
+  }
+  @keyframes liquidBlob {
+    0% { transform: translate(-36px, 14px) scale(1, .92); }
+    50% { transform: translate(20px, -16px) scale(1.08, 1.04); }
+    100% { transform: translate(48px, 10px) scale(.96, 1.06); }
+  }
+  @keyframes driftSlowA {
+    0% { transform: translate(0, 0); }
+    100% { transform: translate(60px, 40px); }
+  }
+  @keyframes driftSlowB {
+    0% { transform: translate(0, 0); }
+    100% { transform: translate(-50px, 36px); }
+  }
+  @keyframes driftSlowC {
+    0% { transform: translate(0, 0); }
+    100% { transform: translate(40px, -45px); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .amb-orb, .orb, .orb-liquid, .glass-fill, .hero-mark img {
+      animation: none !important;
+    }
+    .fuse-drop {
+      animation: none !important;
+      opacity: 0;
+    }
+    .btn, .top-links a {
+      transition: none !important;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="ambient" aria-hidden="true">
+    <div class="amb-orb amb-1"></div>
+    <div class="amb-orb amb-2"></div>
+    <div class="amb-orb amb-3"></div>
+    <div class="amb-orb amb-4"></div>
+  </div>
+
+  <main class="board">
+    <header class="board-head">
+      <h1>Liquid Glass for Adobe — Light Frost Setup Mockup</h1>
+      <span class="tiny-label">720 × 480 · 4 states · light frost direction</span>
+    </header>
+
+    <section class="grid" aria-label="Installer screen states">
+      <!-- 1. WELCOME -->
+      <article class="shot">
+        <div class="shot-label">
+          <span class="tiny-label">01 / Welcome</span>
+          <strong>Ready to install</strong>
+        </div>
+        <div class="frame-slot">
+          <div class="win-stage">
+            <div class="orbs" aria-hidden="true">
+              <div class="orb orb-blue"></div>
+              <div class="orb orb-violet"></div>
+              <div class="orb orb-cyan"></div>
+              <div class="orb orb-rose"></div>
+            </div>
+            <div class="win">
+              <div class="topbar">
+                <div class="brand">
+                  <span class="brand-name">Liquid Glass for Adobe</span>
+                  <span class="tiny-label ver">v0.9.0</span>
+                </div>
+                <nav class="top-links" aria-label="Links">
+                  <a href="https://github.com/CGSudo/liquid-glass-for-adobe">GitHub</a>
+                  <a href="https://www.linkedin.com/in/cgsudo">LinkedIn</a>
+                </nav>
+              </div>
+
+              <div class="body body-welcome">
+                <div class="hero-mark">
+                  <img src="logo-mark.svg" alt="Liquid Glass mark">
+                  <span class="fuse-drop" aria-hidden="true"></span>
+                </div>
+
+                <div>
+                  <h2 class="headline">Live refracting glass for Adobe.</h2>
+                  <p class="sub">Select a shape or text, click once, and it updates itself behind your work.</p>
+                </div>
+
+                <div class="chips" aria-label="Detected Adobe apps">
+                  <span class="chip"><span class="dot"></span>Photoshop 2027 found</span>
+                  <span class="chip"><span class="dot"></span>Illustrator 2026 found</span>
+                  <span class="chip"><span class="dot"></span>After Effects 2026 found</span>
+                </div>
+
+                <div class="actions">
+                  <button class="btn btn-primary" type="button">Install</button>
+                  <span class="note">Keeps your presets and looks.</span>
+                </div>
+              </div>
+
+              <div class="foot">
+                <span>by CGSudo</span>
+                <span class="tiny-label">Open Source · MIT</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 2. INSTALLING -->
+      <article class="shot">
+        <div class="shot-label">
+          <span class="tiny-label">02 / Installing</span>
+          <strong>Per-app progress</strong>
+        </div>
+        <div class="frame-slot">
+          <div class="win-stage">
+            <div class="orbs" aria-hidden="true">
+              <div class="orb orb-blue"></div>
+              <div class="orb orb-violet"></div>
+              <div class="orb orb-rose"></div>
+              <div class="orb orb-liquid"></div>
+            </div>
+            <div class="win">
+              <div class="topbar">
+                <div class="brand">
+                  <img src="logo-mark.svg" alt="Liquid Glass">
+                  <span class="brand-name">Liquid Glass for Adobe</span>
+                  <span class="tiny-label ver">v0.9.0</span>
+                </div>
+                <span class="tiny-label">Step 2 of 2</span>
+              </div>
+
+              <div class="body">
+                <div>
+                  <h2 class="headline">Installing into your apps.</h2>
+                  <p class="sub">Allow the Windows permission prompt if it appears. Do not close this window.</p>
+                </div>
+
+                <div class="rows" aria-label="Installation progress">
+                  <div class="row">
+                    <span class="row-left"><span class="dot"></span>Photoshop 2027</span>
+                    <span class="row-right ok">Installed</span>
+                  </div>
+                  <div class="row">
+                    <span class="row-left"><span class="dot dot-active"></span>Illustrator 2026</span>
+                    <span class="row-right active">Copying plug-in…</span>
+                  </div>
+                  <div class="row">
+                    <span class="row-left"><span class="dot dot-wait"></span>After Effects 2026</span>
+                    <span class="row-right">Waiting</span>
+                  </div>
+                </div>
+
+                <div class="glass-track" role="progressbar" aria-valuenow="58" aria-valuemin="0" aria-valuemax="100">
+                  <div class="glass-fill"></div>
+                </div>
+              </div>
+
+              <div class="foot">
+                <span>Keeping your presets and saved looks</span>
+                <span class="tiny-label">58%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 3. DONE -->
+      <article class="shot">
+        <div class="shot-label">
+          <span class="tiny-label">03 / Done</span>
+          <strong>Where to find it</strong>
+        </div>
+        <div class="frame-slot">
+          <div class="win-stage">
+            <div class="orbs" aria-hidden="true">
+              <div class="orb orb-cyan"></div>
+              <div class="orb orb-blue"></div>
+              <div class="orb orb-violet"></div>
+              <div class="orb orb-rose"></div>
+            </div>
+            <div class="win">
+              <div class="topbar">
+                <div class="brand">
+                  <img src="logo-mark.svg" alt="Liquid Glass">
+                  <span class="brand-name">Liquid Glass for Adobe</span>
+                  <span class="tiny-label ver">v0.9.0</span>
+                </div>
+                <nav class="top-links" aria-label="Links">
+                  <a href="https://github.com/CGSudo/liquid-glass-for-adobe">GitHub</a>
+                  <a href="https://www.linkedin.com/in/cgsudo">LinkedIn</a>
+                </nav>
+              </div>
+
+              <div class="body">
+                <div>
+                  <h2 class="headline">Ready in Photoshop, Illustrator and After Effects.</h2>
+                  <p class="sub">Restart any app if it was open earlier. Here is where to open it:</p>
+                </div>
+
+                <div class="rows">
+                  <div class="row">
+                    <span class="row-left"><span class="dot"></span>Photoshop</span>
+                    <span class="row-right ok">Plugins › Liquid Glass for Adobe</span>
+                  </div>
+                  <div class="row">
+                    <span class="row-left"><span class="dot"></span>Illustrator</span>
+                    <span class="row-right ok">Effect › Stylize › Liquid Glass…</span>
+                  </div>
+                  <div class="row">
+                    <span class="row-left"><span class="dot"></span>After Effects</span>
+                    <span class="row-right ok">Effects › CGSudo</span>
+                  </div>
+                </div>
+
+                <div class="actions">
+                  <button class="btn btn-primary" type="button">Done</button>
+                  <a class="btn btn-frost" href="https://cgsudo.github.io/liquid-glass-for-adobe/">Open docs</a>
+                </div>
+              </div>
+
+              <div class="foot">
+                <span>Presets and saved looks preserved</span>
+                <span class="tiny-label">Installed</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 4. PROBLEM -->
+      <article class="shot">
+        <div class="shot-label">
+          <span class="tiny-label">04 / Problem</span>
+          <strong>Actionable recovery</strong>
+        </div>
+        <div class="frame-slot">
+          <div class="win-stage">
+            <div class="orbs" aria-hidden="true">
+              <div class="orb orb-blue"></div>
+              <div class="orb orb-violet"></div>
+              <div class="orb orb-rose"></div>
+              <div class="orb orb-cyan"></div>
+            </div>
+            <div class="win">
+              <div class="topbar">
+                <div class="brand">
+                  <img src="logo-mark.svg" alt="Liquid Glass">
+                  <span class="brand-name">Liquid Glass for Adobe</span>
+                  <span class="tiny-label ver">v0.9.0</span>
+                </div>
+                <nav class="top-links" aria-label="Links">
+                  <a href="https://github.com/CGSudo/liquid-glass-for-adobe">GitHub</a>
+                  <a href="https://www.linkedin.com/in/cgsudo">LinkedIn</a>
+                </nav>
+              </div>
+
+              <div class="body">
+                <div>
+                  <h2 class="headline">Photoshop couldn't update.</h2>
+                  <p class="sub">Creative Cloud couldn't remove the previous copy. Close Photoshop and restart Creative Cloud, then try again.</p>
+                </div>
+
+                <div class="rows" aria-label="App status">
+                  <div class="row">
+                    <span class="row-left"><span class="dot dot-warn"></span>Photoshop 2027</span>
+                    <span class="row-right active">Needs retry</span>
+                  </div>
+                  <div class="row">
+                    <span class="row-left"><span class="dot"></span>Illustrator 2026</span>
+                    <span class="row-right ok">Installed</span>
+                  </div>
+                  <div class="row">
+                    <span class="row-left"><span class="dot"></span>After Effects 2026</span>
+                    <span class="row-right ok">Installed</span>
+                  </div>
+                </div>
+
+                <div class="diag">
+                  <span>Diagnostics saved in <strong>%APPDATA%\Sudo Liquid Glass</strong></span>
+                </div>
+
+                <div class="actions">
+                  <button class="btn btn-primary" type="button">Try again</button>
+                  <button class="btn btn-frost" type="button" id="copyDetails">Copy details</button>
+                </div>
+              </div>
+
+              <div class="foot">
+                <span>Illustrator and After Effects are ready to use</span>
+                <span class="tiny-label">1 app needs attention</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="decisions" aria-label="Design decisions">
+      <h2 class="tiny-label">Design decisions</h2>
+      <ul>
+        <li><strong>One frosted pane, no inner boxes:</strong> Replaced the nested dark card and 1px borders with a single translucent white surface (`40px` blur, `1.8×` saturation, `28px` radius) separated by top-edge light and soft blue-tinted shadow.</li>
+        <li><strong>Light frost atmosphere:</strong> Switched from dark ink to a pale `#eef2fb` base lit by slow-drifting `#0057ff`, `#8b7bff`, `#6ce1ff`, and `#ffb8e0` orbs so the frosted glass feels airy, bright, and soothing.</li>
+        <li><strong>Hero mark with gentle fusion:</strong> Enlarged `logo-mark.svg` to `104px` on Welcome and added a small translucent drop that slides in and fuses into the mark on load, honoring `prefers-reduced-motion`.</li>
+        <li><strong>Tight two-weight typography:</strong> Used `#101216` ink in only two Geist weights (`400` and `600`), pairing a single `32px` display line (`-0.03em` tracking) with `14px` body copy and `Doto` reserved for tiny labels like `v0.9.0`.</li>
+        <li><strong>Calm, borderless state lists:</strong> Installing, Done, and Problem drop row containers in favor of clean text-and-status rows, a frosted glass progress track with liquid blue fill, and one primary plus one secondary action.</li>
+      </ul>
+    </section>
+  </main>
+
+<script>
+  (function () {
+    const slots = document.querySelectorAll(".frame-slot");
+    function fit() {
+      for (const slot of slots) {
+        const win = slot.firstElementChild;
+        if (!win) continue;
+        const scale = slot.clientWidth / 720;
+        win.style.transform = "scale(" + scale.toFixed(4) + ")";
+      }
+    }
+    addEventListener("resize", fit);
+    fit();
+
+    const copyBtn = document.getElementById("copyDetails");
+    if (copyBtn) {
+      copyBtn.addEventListener("click", async () => {
+        const text = "Liquid Glass for Adobe v0.9.0\nPhotoshop 2027: UPIA could not remove previous copy\nIllustrator 2026: Installed\nAfter Effects 2026: Installed\nLogs: %APPDATA%\\Sudo Liquid Glass";
+        try {
+          await navigator.clipboard.writeText(text);
+          copyBtn.textContent = "Copied";
+          setTimeout(() => (copyBtn.textContent = "Copy details"), 1800);
+        } catch {
+          copyBtn.textContent = "Logs in %APPDATA%\\Sudo Liquid Glass";
+        }
+      });
+    }
+  })();
+</script>
+</body>
+</html>
