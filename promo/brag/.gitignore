@@ -2,3 +2,4 @@
 *.mp3
 frames/
 node_modules/
+.hyperframes/
