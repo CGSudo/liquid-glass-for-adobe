@@ -11,7 +11,7 @@
 #endif
 
 namespace studio {
-constexpr int kWidth = 380, kHeight = 300;
+constexpr int kWidth = 380, kHeight = 344;
 constexpr int kPreviewWidth = 120, kPreviewHeight = 64;
 constexpr int kSliderIds[] = { P_FROST, P_LENS, P_EDGE, P_SHINE };
 constexpr int kVisibleLooks = 4;
@@ -23,7 +23,7 @@ struct Box {
 	float x, y, w, h;
 	bool contains(float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; }
 };
-enum Target { None, LookCard, Page, Control, Help, More, Shortcut, Suggestion };
+enum Target { None, LookCard, Page, Control, Help, More, Shortcut, Suggestion, LayerCount, Link };
 struct Hit {
 	Target type = None;
 	int index = -1;
@@ -35,6 +35,7 @@ constexpr const char* kSignalNames[] = { "Letters", "Layers", "Overrides", "Moti
 struct Context {
 	bool text = false, motion = false, projection = false;
 	unsigned slots = 0;
+	bool slotsKnown = false;
 	int suggestion = 1;
 	bool sampled = false;
 	bool has(Signal s) const
@@ -50,7 +51,7 @@ struct Context {
 	bool operator==(const Context& other) const
 	{
 		return text == other.text && motion == other.motion && projection == other.projection
-			&& slots == other.slots && suggestion == other.suggestion && sampled == other.sampled;
+			&& slots == other.slots && slotsKnown == other.slotsKnown && suggestion == other.suggestion && sampled == other.sampled;
 	}
 };
 
@@ -59,16 +60,20 @@ inline float PanelWidth(float width) { return Clamp(width, 240, 800); }
 inline Box Hero() { return { 16, 14, kPreviewWidth, kPreviewHeight }; }
 inline Box HelpBox(float w) { return w < 320 ? Box{ w - 40, 13, 24, 23 } : Box{ w - 79, 13, 63, 23 }; }
 inline Box SuggestionBox(float w) { return { 148, 53, w - 164, 24 }; }
-inline Box StatusBox(float w) { return { 0, 272, w, 28 }; }
-inline Box MoreBox(float w) { return { w - 56, 239, 40, 26 }; }
+inline Box StatusBox(float w) { return { 0, 292, w, 28 }; }
+inline Box MoreBox(float w) { return { w - 56, 256, 40, 26 }; }
 inline Box Arrow(int side, float w) { return { side < 0 ? 14.f : w - 32, 89, 18, 52 }; }
+inline int PageAt(int page, int delta) { return std::clamp(page + delta, 0, kLastPage); }
+inline Box PageDot(int page, float w) { return { w / 2 - (kLastPage + 1) * 8 + page * 16, 141, 16, 17 }; }
+inline Box CountBox(int side) { return side < 0 ? Box{ 88, 256, 67, 26 } : Box{ 16, 256, 68, 26 }; }
+inline Box LinkBox(int index) { return index == 0 ? Box{ 86, 320, 43, 24 } : Box{ 139, 320, 59, 24 }; }
 inline Box LookBox(int i, float w)
 {
 	const float cell = std::floor((w - 68) / kVisibleLooks);
 	return { 34 + i * cell, 89, cell - 5, 52 };
 }
 inline Box Thumbnail(const Box& card) { return { card.x + 2, card.y + 2, card.w - 4, 31 }; }
-inline Box RowBox(int i, float w) { return { 16, 149 + i * 21.f, w - 32, 20 }; }
+inline Box RowBox(int i, float w) { return { 16, 158 + i * 21.f, w - 32, 20 }; }
 inline Box Track(const Box& row) { return { row.x + 79, row.y + 8, row.w - 130, 4 }; }
 inline Box ShortcutBox(Signal signal, float w, const Context& context)
 {
@@ -77,8 +82,8 @@ inline Box ShortcutBox(Signal signal, float w, const Context& context)
 		count++;
 		if (i < signal) before++;
 	}
-	const float cell = std::floor((w - 72) / std::max(1, count));
-	return { 16 + before * cell, 239, cell - 4, 26 };
+	const float cell = std::floor((w - 32) / std::max(1, count));
+	return { 16 + before * cell, 241, cell - 4, 15 };
 }
 inline float Fraction(const Row& r, float v) { return Clamp((v - r.min) / (r.max - r.min), 0, 1); }
 inline float SliderValue(const Row& r, float current, const Box& track, float x, float y, float dx, bool first, bool fine, bool reset)
@@ -88,18 +93,22 @@ inline float SliderValue(const Row& r, float current, const Box& track, float x,
 		return r.min + Clamp((x - track.x) / track.w, 0, 1) * (r.max - r.min);
 	return Clamp(current + dx / track.w * (r.max - r.min) * (fine ? 0.1f : 1.f), r.min, r.max);
 }
-inline Hit HitTest(float x, float y, float w, int page, const Context& context)
+inline Hit HitTest(float x, float y, float w, int page, const Context& context, int layers = 0)
 {
 	if (HelpBox(w).contains(x, y)) return { Help };
 	if (SuggestionBox(w).contains(x, y)) return { Suggestion, context.suggestion };
-	if (page > 0 && Arrow(-1, w).contains(x, y)) return { Page, -1 };
-	if (page < kLastPage && Arrow(1, w).contains(x, y)) return { Page, 1 };
+	for (int dir : { -1, 1 })
+		if (PageAt(page, dir) != page && Arrow(dir, w).contains(x, y)) return { Page, PageAt(page, dir) };
+	for (int i = 0; i <= kLastPage; i++) if (PageDot(i, w).contains(x, y)) return { Page, i };
 	for (int i = 0; i < kVisibleLooks && page * kVisibleLooks + i < kLookCount; i++)
 		if (LookBox(i, w).contains(x, y)) return { LookCard, kLookOrder[page * kVisibleLooks + i] };
 	for (int i = 0; i < 4; i++) if (RowBox(i, w).contains(x, y)) return { Control, i };
 	for (int i = 0; i < kSignalCount; i++)
 		if (context.has(Signal(i)) && ShortcutBox(Signal(i), w, context).contains(x, y)) return { Shortcut, i };
 	if (MoreBox(w).contains(x, y)) return { More };
+	if (layers > 0 && layers < kSlots && CountBox(1).contains(x, y)) return { LayerCount, 1 };
+	if (layers > 1 && CountBox(-1).contains(x, y)) return { LayerCount, -1 };
+	for (int i = 0; i < 2; i++) if (LinkBox(i).contains(x, y)) return { Link, i };
 	return {};
 }
 

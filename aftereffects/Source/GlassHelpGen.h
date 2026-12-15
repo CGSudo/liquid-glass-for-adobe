@@ -141,6 +141,7 @@ inline HelpEntry SettingHelp(int paramId)
 	case P_OV8_FROST: return { "Frost", "Advanced", "Overrides Bulge, Lens bend, Frost, and Tint per source layer in a multi-layer glass group.", "Enable Override on a single slot to make one pill frosted while others stay clear.", false };
 	case P_OV8_TINT: return { "Tint colour", "Advanced", "Overrides Bulge, Lens bend, Frost, and Tint per source layer in a multi-layer glass group.", "Enable Override on a single slot to make one pill frosted while others stay clear.", false };
 	case P_OV8_TINT_AMT: return { "Tint amount", "Advanced", "Overrides Bulge, Lens bend, Frost, and Tint per source layer in a multi-layer glass group.", "Enable Override on a single slot to make one pill frosted while others stay clear.", false };
+	case P_LAYER_COUNT: return { "Layers", "Shape", "Adds up to 7 more source layers that fuse into the same liquid glass body.", "Assign extra shape layers when building multi-part liquid UIs.", false };
 	default: return {};
 	}
 }

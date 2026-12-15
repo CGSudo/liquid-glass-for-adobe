@@ -72,11 +72,12 @@ const overrideRows = Array.from({ length: 8 }, (_, i) => {
   ];
 }).flat();
 const tail = [...liquid, ...apple, ...group, ...extra, ...overrideRows.map(([id]) => id)]; // appended groups, last in both effects
-assert.deepStrictEqual(ids.slice(81), [...luma, ...tail]);
+assert.deepStrictEqual(ids.slice(81), [...luma, ...tail, "P_LAYER_COUNT"]);
 const table = header.match(/const Row kRows\[\] = \{([\s\S]*?)\n\};/)[1];
 // Frozen from the shipping table before W1: numeric ID definitions, stream order, and registered names.
-const savedIdDefinitions = header.match(/enum ParamId \{([\s\S]*?)\};/)[1].replace(/\/\/[^\n]*|\s+/g, "");
+const savedIdDefinitions = header.match(/enum ParamId \{([\s\S]*?)\};/)[1].replace(/\/\/[^\n]*|\s+/g, "").replace(/P_LAYER_COUNT,$/, "");
 const savedStreams = [...table.matchAll(/\{ (P_\w+), K_\w+, -?\d+, ("[^"]+"|nullptr),/g)]
+  .filter(([, id]) => id !== "P_LAYER_COUNT")
   .map(([, id, label]) => `${id}=${label}`).join("\n");
 assert.strictEqual(createHash("sha256").update(savedIdDefinitions + "\n" + savedStreams).digest("hex"),
   "bfdadce9dd09ad5af0bbfff0645b9310fd9a36ac3b1334f6e3d80d2c73330dc1",
@@ -87,6 +88,8 @@ assert.deepStrictEqual([...helpIds], [...table.matchAll(/\{ (P_\w+), (?!K_TOPIC|
 const mainTable = table.replace(/#ifdef LG_BRIGHTNESS[\s\S]*?#endif/g, "");
 const rowIds = (text) => [...text.matchAll(/\{ (P_\w+), K_/g)].map((m) => m[1]);
 const mainIds = rowIds(mainTable), brightnessIds = rowIds(table);
+assert.strictEqual(mainIds.pop(), "P_LAYER_COUNT");
+assert.strictEqual(brightnessIds.pop(), "P_LAYER_COUNT");
 assert.deepStrictEqual(mainIds.filter((id) => id !== "P_LIQUID_LETTERS" && !tail.includes(id)), ids.slice(0, 80));
 assert.deepStrictEqual(mainIds.slice(-tail.length), tail);
 assert.strictEqual(mainIds.indexOf("P_LIQUID_LETTERS"), mainIds.indexOf("P_MERGE") + 1);
@@ -118,10 +121,32 @@ for (const [, suite, v] of sources.matchAll(/kAEGP(\w+?)SuiteVersion(\d+)/g)) {
   assert.ok(+v <= maxSuite[suite], `AEGP ${suite} suite version ${v} is newer than After Effects 26.0 has (max ${maxSuite[suite]})`);
 }
 
-// The conversion script baked into the plug-in (GlassConvert.h) must parse, take exactly its six values, and contain no other
+// The conversion script baked into the plug-in (GlassConvert.h) must parse, take exactly its arguments, and contain no other
 // % (it goes through snprintf).
 const convert = fs.readFileSync(path.join(__dirname, "Source/GlassConvert.h"), "utf8").split('R"JS(')[1].split(')JS"')[0];
-assert.deepStrictEqual(convert.match(/%./g), ["%d", "%d", "%s", "%d", "%d", "%d", "%d"], "GlassConvert.h placeholders");
-new Function(convert.replace(/%d/g, "1").replace(/%s/g, "m")); // throws on a syntax error
+assert.deepStrictEqual(convert.match(/%./g), ["%d", "%d", "%s", "%d", "%d", "%d", "%d", "%d"], "GlassConvert.h placeholders");
+const values = [90, 7, "Glass", 10, 11, 12, 20, 30];
+let arg = 0;
+const runConversion = new Function("app", "CompItem", "return " + convert.replace(/%[ds]/g, () => values[arg++]));
+for (const initialCount of [1, 2]) {
+  class CompItem {}
+  const prop = value => ({ value, numKeys: 0, setValue(next) { this.value = next; } });
+  const makeLayer = (id, index) => ({ id, index, inPoint: 0, outPoint: 3, property: name =>
+    name === "ADBE Effect Parade" ? { numProperties: 1, property: () => ({ matchName: "Glass", remove() {} }) } :
+      { property: () => prop(100) } });
+  const top = makeLayer(8, 1), source = makeLayer(7, 2);
+  top.adjustmentLayer = true;
+  const primary = prop(3), second = prop(0), count = prop(initialCount);
+  const streams = { "Glass-0010": primary, "Glass-0020": second, "Glass-0030": count };
+  top.property = () => ({ numProperties: 1, property: () => ({ matchName: "Glass", property: id => streams[id] }) });
+  const comp = Object.assign(new CompItem(), { id: 90, numLayers: 2, layer: n => [top, source][n - 1] });
+  let undo = 0;
+  const app = { project: { numItems: 1, item: () => comp }, beginUndoGroup: () => undo++, endUndoGroup: () => undo-- };
+  assert.strictEqual(runConversion(app, CompItem), "ok");
+  assert.strictEqual(primary.value, 3);
+  assert.strictEqual(second.value, 2);
+  assert.strictEqual(count.value, initialCount === 1 ? 1 : 3);
+  assert.strictEqual(undo, 0);
+}
 
 console.log("aftereffects params: ok");

@@ -94,6 +94,7 @@ enum ParamId {
 	P_T_OV6, P_OV6_ON, P_OV6_BULGE, P_OV6_LENS, P_OV6_FROST, P_OV6_TINT, P_OV6_TINT_AMT, P_E_OV6,
 	P_T_OV7, P_OV7_ON, P_OV7_BULGE, P_OV7_LENS, P_OV7_FROST, P_OV7_TINT, P_OV7_TINT_AMT, P_E_OV7,
 	P_T_OV8, P_OV8_ON, P_OV8_BULGE, P_OV8_LENS, P_OV8_FROST, P_OV8_TINT, P_OV8_TINT_AMT, P_E_OV8,
+	P_LAYER_COUNT,
 };
 
 enum Kind { K_TOPIC_CLOSED, K_END, K_FLOAT, K_ANGLE, K_COLOR, K_POPUP, K_CHECK, K_POINT, K_LAYER, K_LOOK };
@@ -326,11 +327,21 @@ const Row kRows[] = {
 	{ P_OV8_TINT, K_COLOR, -1, "Tint colour", 0, 0, 0, 0, nullptr },
 	{ P_OV8_TINT_AMT, K_FLOAT, -1, "Tint amount", 0, 1, 0, 2, nullptr },
 	{ P_E_OV8, K_END, -1, nullptr, 0, 0, 0, 0, nullptr },
+	{ P_LAYER_COUNT, K_POPUP, -1, "Layers", 1, 9, 1, 0, "Auto|1|2|3|4|5|6|7|8" },
 };
 constexpr int kSlots = 8; // "Shape from layer" + Layer 2..8
 constexpr int kOverrideRows = P_T_OV2 - P_T_OV1;
 // Param id of slot i (0 = Shape from layer).
 inline int SlotId(int i) { return i == 0 ? P_SHAPE_LAYER : P_SLOT2 + i - 1; }
+inline int OverrideTopic(int i) { return P_T_OV1 + i * kOverrideRows; }
+// Auto preserves projects and scripts that assign the original pickers directly.
+inline int LayerLimit(int menu) { return menu <= 1 ? kSlots : std::min(menu - 1, kSlots); }
+inline int VisibleLayers(int menu, unsigned assigned)
+{
+	if (menu > 1) return LayerLimit(menu);
+	for (int i = kSlots - 1; i > 0; i--) if (assigned & (1u << i)) return i + 1;
+	return 1;
+}
 const int kRowCount = sizeof kRows / sizeof kRows[0];
 
 // Host param index of a ParamId (position in kRows + 1).
@@ -366,6 +377,7 @@ struct Settings {
 	float liqAmount = 1, viscosity = 0.45f, tension = 0.5f, stretch = 0.3f, tail = 0.4f, ripples = 0.25f;
 	float lagX[8] = {}, lagY[8] = {}, velX[8] = {}, velY[8] = {}, liqExtent = 0; // per Liquid layers slot
 	int slotUsed = 0; // bit i: Liquid layers slot i has a layer (1..7)
+	int layerLimit = kSlots;
 	signed char planeSlot[8] = {}; // mask plane k comes from Liquid layers slot planeSlot[k]
 	bool overrideOn[kSlots] = {};
 	float ovDome[kSlots] = {}, ovLens[kSlots] = {80, 80, 80, 80, 80, 80, 80, 80};

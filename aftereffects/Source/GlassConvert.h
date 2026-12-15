@@ -7,7 +7,7 @@
 #include <string>
 
 // ExtendScript, run once from the idle hook. %d/%s are filled by ConvertScript. Returns "ok" or why it did nothing.
-static const char* kConvertJs = R"JS((function (compId, layerId, match, shapeId, mergeId, lettersId, slot2Id) {
+static const char* kConvertJs = R"JS((function (compId, layerId, match, shapeId, mergeId, lettersId, slot2Id, countId) {
 	function pid(id) { var s = "000" + id; return match + "-" + s.substr(s.length - 4); }
 	var comp = null, L = null, src = null;
 	for (var i = 1; i <= app.project.numItems; i++) if (app.project.item(i).id === compId) { comp = app.project.item(i); break; }
@@ -33,56 +33,60 @@ static const char* kConvertJs = R"JS((function (compId, layerId, match, shapeId,
 		}
 	}
 	app.beginUndoGroup("Liquid Glass");
-	// A Liquid Glass group already in this comp with a free slot takes the layer: one glass, one liquid body that merges.
-	for (var gi = 1; gi <= comp.numLayers; gi++) {
-		var G = comp.layer(gi);
-		if (G === L || !G.adjustmentLayer) continue;
-		var gfx = G.property("ADBE Effect Parade"), fxG = null;
-		for (var e = 1; e <= gfx.numProperties; e++) if (gfx.property(e).matchName === match) { fxG = gfx.property(e); break; }
-		if (!fxG) continue;
-		var ids = [shapeId, slot2Id, slot2Id + 1, slot2Id + 2, slot2Id + 3, slot2Id + 4, slot2Id + 5, slot2Id + 6];
-		for (var si = 0; si < ids.length; si++) {
-			var slot = fxG.property(pid(ids[si]));
-			if (!slot || slot.value) continue;
-			if (G.index > L.index) G.moveBefore(L); // the glass sits above every layer it shapes
-			slot.setValue(L.index);
-			var lo = L.property("ADBE Transform Group").property("ADBE Opacity");
-			if (lo.expressionEnabled) lo.expression = "";
-			while (lo.numKeys > 0) lo.removeKey(1);
-			lo.setValue(0);
-			src.remove();
-			for (var u = 1; u <= comp.numLayers; u++) comp.layer(u).selected = false;
-			G.selected = true;
-			app.endUndoGroup();
-			return "ok";
+	try {
+		// A Liquid Glass group already in this comp with a free slot takes the layer: one glass, one liquid body that merges.
+		for (var gi = 1; gi <= comp.numLayers; gi++) {
+			var G = comp.layer(gi);
+			if (G === L || !G.adjustmentLayer) continue;
+			var gfx = G.property("ADBE Effect Parade"), fxG = null;
+			for (var e = 1; e <= gfx.numProperties; e++) if (gfx.property(e).matchName === match) { fxG = gfx.property(e); break; }
+			if (!fxG) continue;
+			var ids = [shapeId, slot2Id, slot2Id + 1, slot2Id + 2, slot2Id + 3, slot2Id + 4, slot2Id + 5, slot2Id + 6];
+			var count = fxG.property(pid(countId)), visible = count.value > 1 ? count.value - 1 : ids.length;
+			for (var si = 0; si < ids.length && si <= visible; si++) {
+				var slot = fxG.property(pid(ids[si]));
+				if (!slot || slot.value) continue;
+				if (G.index > L.index) G.moveBefore(L); // the glass sits above every layer it shapes
+				slot.setValue(L.index);
+				if (si === visible) count.setValue(visible + 2);
+				G.inPoint = Math.min(G.inPoint, L.inPoint);
+				G.outPoint = Math.max(G.outPoint, L.outPoint);
+				var lo = L.property("ADBE Transform Group").property("ADBE Opacity");
+				if (lo.expressionEnabled) lo.expression = "";
+				while (lo.numKeys > 0) lo.removeKey(1);
+				lo.setValue(0);
+				src.remove();
+				for (var u = 1; u <= comp.numLayers; u++) comp.layer(u).selected = false;
+				G.selected = true;
+				return "ok";
+			}
 		}
-	}
-	var A = comp.layers.addSolid([1, 1, 1], "Liquid Glass", comp.width, comp.height, comp.pixelAspect, comp.duration);
-	A.adjustmentLayer = true; // before the effect goes on, so the effect doesn't treat this layer as art to convert
-	A.moveBefore(L);
-	A.inPoint = L.inPoint; A.outPoint = L.outPoint;
-	A.label = L.label;
-	var dst = A.property("ADBE Effect Parade").addProperty(match);
-	copy(src, dst);
-	dst.property(pid(shapeId)).setValue(L.index);
-	if (L instanceof TextLayer && !dst.property(pid(lettersId)).value) dst.property(pid(mergeId)).setValue(0); // letters stay apart, as before
-	// The glass fades with the art: its opacity animation moves to the glass, and the art itself goes fully transparent.
-	var o = L.property("ADBE Transform Group").property("ADBE Opacity"), oa = A.property("ADBE Transform Group").property("ADBE Opacity");
-	copyProp(o, oa);
-	if (o.expressionEnabled) o.expression = "";
-	while (o.numKeys > 0) o.removeKey(1);
-	o.setValue(0);
-	src.remove();
-	for (var s = 1; s <= comp.numLayers; s++) comp.layer(s).selected = false;
-	A.selected = true;
-	app.endUndoGroup();
-	return "ok";
-})(%d, %d, "%s", %d, %d, %d, %d))JS";
+		var A = comp.layers.addSolid([1, 1, 1], "Liquid Glass", comp.width, comp.height, comp.pixelAspect, comp.duration);
+		A.adjustmentLayer = true; // before the effect goes on, so the effect doesn't treat this layer as art to convert
+		A.moveBefore(L);
+		A.inPoint = L.inPoint; A.outPoint = L.outPoint;
+		A.label = L.label;
+		var dst = A.property("ADBE Effect Parade").addProperty(match);
+		copy(src, dst);
+		dst.property(pid(shapeId)).setValue(L.index);
+		if (L instanceof TextLayer && !dst.property(pid(lettersId)).value) dst.property(pid(mergeId)).setValue(0); // letters stay apart, as before
+		// The glass fades with the art: its opacity animation moves to the glass, and the art itself goes fully transparent.
+		var o = L.property("ADBE Transform Group").property("ADBE Opacity"), oa = A.property("ADBE Transform Group").property("ADBE Opacity");
+		copyProp(o, oa);
+		if (o.expressionEnabled) o.expression = "";
+		while (o.numKeys > 0) o.removeKey(1);
+		o.setValue(0);
+		src.remove();
+		for (var s = 1; s <= comp.numLayers; s++) comp.layer(s).selected = false;
+		A.selected = true;
+		return "ok";
+	} finally { app.endUndoGroup(); }
+})(%d, %d, "%s", %d, %d, %d, %d, %d))JS";
 
-inline std::string ConvertScript(long compId, long layerId, const char* match, int shapeId, int mergeId, int lettersId, int slot2Id)
+inline std::string ConvertScript(long compId, long layerId, const char* match, int shapeId, int mergeId, int lettersId, int slot2Id, int countId)
 {
 	std::string s(std::strlen(kConvertJs) + 256, '\0');
-	const int n = std::snprintf(&s[0], s.size(), kConvertJs, (int)compId, (int)layerId, match, shapeId, mergeId, lettersId, slot2Id);
+	const int n = std::snprintf(&s[0], s.size(), kConvertJs, (int)compId, (int)layerId, match, shapeId, mergeId, lettersId, slot2Id, countId);
 	s.resize(n > 0 ? (size_t)n : 0);
 	return s;
 }

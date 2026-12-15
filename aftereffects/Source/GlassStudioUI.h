@@ -3,7 +3,9 @@
 #include "GlassStudioModel.h"
 #include "AE_EffectSuites.h"
 #include <mutex>
+#include <shellapi.h>
 #include <utility>
+#pragma comment(lib, "shell32.lib")
 
 namespace studio_ui {
 using namespace studio;
@@ -12,7 +14,7 @@ constexpr unsigned Ink = 0x101216, Surface = 0x16191f, Text = 0xeef2f8, Muted = 
 
 struct State {
 	PF_ProgPtr owner = nullptr;
-	int page = 0, openTopic = 0;
+	int openTopic = 0;
 	ULONGLONG nextContextRead = 0;
 	Hit hover;
 	Context context;
@@ -72,21 +74,32 @@ static std::wstring Wide(const std::string& text)
 }
 
 struct Canvas {
-	AEFX_DrawbotSuitesScoper scope;
-	DRAWBOT_Suites* s;
+	GlassSuite<DRAWBOT_DrawbotSuite1> draw;
+	GlassSuite<DRAWBOT_SupplierSuite1> supply;
+	GlassSuite<DRAWBOT_SurfaceSuite1> paint;
+	GlassSuite<DRAWBOT_PathSuite1> paths;
+	DRAWBOT_Suites suites = {};
+	DRAWBOT_Suites* s = &suites;
 	DRAWBOT_SupplierRef supplier = nullptr;
 	DRAWBOT_SurfaceRef surface = nullptr;
 	float ox, oy;
-	Canvas(PF_InData* in, PF_OutData* out, PF_EventExtra* e) : scope(in, out), s(scope.Get()),
+	Canvas(PF_InData* in, PF_EventExtra* e) :
+		draw(in, kDRAWBOT_DrawSuite, kDRAWBOT_DrawSuite_Version1),
+		supply(in, kDRAWBOT_SupplierSuite, kDRAWBOT_SupplierSuite_Version1),
+		paint(in, kDRAWBOT_SurfaceSuite, kDRAWBOT_SurfaceSuite_Version1),
+		paths(in, kDRAWBOT_PathSuite, kDRAWBOT_PathSuite_Version1),
 		ox((float)e->effect_win.current_frame.left), oy((float)e->effect_win.current_frame.top)
 	{
-		AEFX_SuiteScoper<PF_EffectCustomUISuite1> ui(in, kPFEffectCustomUISuite, kPFEffectCustomUISuiteVersion1, out);
+		GlassSuite<PF_EffectCustomUISuite1> ui(in, kPFEffectCustomUISuite, kPFEffectCustomUISuiteVersion1);
+		if (!ui || !draw || !supply || !paint || !paths) return;
 		DRAWBOT_DrawRef ref = nullptr;
-		PF_Err err = ui->PF_GetDrawingReference(e->contextH, &ref);
-		if (err) throw err;
-		DRAWBOT_ErrorToException(s->drawbot_suiteP->GetSupplier(ref, &supplier));
-		DRAWBOT_ErrorToException(s->drawbot_suiteP->GetSurface(ref, &surface));
+		if (ui->PF_GetDrawingReference(e->contextH, &ref) || !ref || draw->GetSupplier(ref, &supplier) ||
+			draw->GetSurface(ref, &surface)) return;
+		s->surface_suiteP = const_cast<DRAWBOT_SurfaceSuite1*>(paint.get());
+		s->supplier_suiteP = const_cast<DRAWBOT_SupplierSuite1*>(supply.get());
+		s->path_suiteP = const_cast<DRAWBOT_PathSuite1*>(paths.get());
 	}
+	explicit operator bool() const { return s->surface_suiteP && surface && supplier; }
 	void Rect(Box b, unsigned hex)
 	{
 		DRAWBOT_RectF32 r = { ox + b.x, oy + b.y, b.w, b.h };
@@ -159,6 +172,7 @@ static bool SetValue(const Row& r, PF_ParamDef& p, float v)
 	case K_CHECK:
 		if ((v != 0) == (p.u.bd.value != 0)) return false;
 		p.u.bd.value = v != 0; break;
+	case K_POPUP: p.u.pd.value = (A_long)v; break;
 	default: return false;
 	}
 	p.uu.change_flags |= PF_ChangeFlag_CHANGED_VALUE;
@@ -179,7 +193,7 @@ static void Core(PF_ParamDef* params[], float* core)
 	}
 }
 
-static bool IsAnimated(AEGP_LayerH layer, const AEGP_StreamSuite6* streams, const AEGP_DynamicStreamSuite4* dynamic)
+static bool IsAnimated(AEGP_LayerH layer, const AEGP_StreamSuite1* streams, const AEGP_DynamicStreamSuite4* dynamic)
 {
 	const AEGP_LayerStream transforms[] = { AEGP_LayerStream_POSITION, AEGP_LayerStream_SCALE, AEGP_LayerStream_ROTATION,
 		AEGP_LayerStream_ANCHORPOINT, AEGP_LayerStream_ORIENTATION, AEGP_LayerStream_ROTATE_X, AEGP_LayerStream_ROTATE_Y };
@@ -188,7 +202,7 @@ static bool IsAnimated(AEGP_LayerH layer, const AEGP_StreamSuite6* streams, cons
 		if (streams->AEGP_GetNewLayerStream(gPlugin, layer, transform, &stream) || !stream) continue;
 		A_Boolean active = FALSE, separated = FALSE;
 		streams->AEGP_IsStreamTimevarying(stream, &active);
-		if (!active && transform == AEGP_LayerStream_POSITION && !dynamic->AEGP_AreDimensionsSeparated(stream, &separated) && separated) {
+		if (!active && dynamic && transform == AEGP_LayerStream_POSITION && !dynamic->AEGP_AreDimensionsSeparated(stream, &separated) && separated) {
 			for (A_short axis = 0; axis < 3 && !active; axis++) {
 				AEGP_StreamRefH follower = nullptr;
 				if (!dynamic->AEGP_GetSeparationFollower(stream, axis, &follower) && follower) {
@@ -204,18 +218,18 @@ static bool IsAnimated(AEGP_LayerH layer, const AEGP_StreamSuite6* streams, cons
 }
 
 // Read stream metadata and resolve layer IDs at the current comp time. Never check out pixels here.
-static Context ReadContext(PF_InData* in, PF_OutData* out)
+static Context ReadContext(PF_InData* in, int layerLimit = kSlots, bool metadata = true)
 {
 	Context context;
 	if (in->appl_id == kAppID_Premiere || !gPlugin) return context;
 	const int suggestion = SampledLook(in->effect_ref);
 	context.sampled = suggestion >= 0;
 	if (context.sampled) context.suggestion = suggestion;
-	AEFX_SuiteScoper<AEGP_PFInterfaceSuite1> pfi(in, kAEGPPFInterfaceSuite, kAEGPPFInterfaceSuiteVersion1, out);
-	AEFX_SuiteScoper<AEGP_LayerSuite9> ls(in, kAEGPLayerSuite, kAEGPLayerSuiteVersion9, out);
-	AEFX_SuiteScoper<AEGP_StreamSuite6> ss(in, kAEGPStreamSuite, kAEGPStreamSuiteVersion6, out);
-	AEFX_SuiteScoper<AEGP_DynamicStreamSuite4> ds(in, kAEGPDynamicStreamSuite, kAEGPDynamicStreamSuiteVersion4, out);
-	AEFX_SuiteScoper<AEGP_EffectSuite5> fx(in, kAEGPEffectSuite, kAEGPEffectSuiteVersion5, out);
+	GlassSuite<AEGP_PFInterfaceSuite1> pfi(in, kAEGPPFInterfaceSuite, kAEGPPFInterfaceSuiteVersion1);
+	GlassSuite<AEGP_LayerSuite6> ls(in, kAEGPLayerSuite, kAEGPLayerSuiteVersion6);
+	GlassSuite<AEGP_StreamSuite1> ss(in, kAEGPStreamSuite, kAEGPStreamSuiteVersion1);
+	GlassSuite<AEGP_EffectSuite1> fx(in, kAEGPEffectSuite, kAEGPEffectSuiteVersion1);
+	if (!pfi || !ls || !ss || !fx) return context;
 	AEGP_LayerH owner = nullptr;
 	AEGP_CompH comp = nullptr;
 	A_Time time = {};
@@ -224,19 +238,25 @@ static Context ReadContext(PF_InData* in, PF_OutData* out)
 	AEGP_EffectRefH effect = nullptr;
 	AEGP_LayerH source[kSlots] = {};
 	if (!pfi->AEGP_GetNewEffectForEffect(gPlugin, in->effect_ref, &effect) && effect) {
-		for (int i = 0; i < kSlots; i++) {
+		context.slotsKnown = true;
+		for (int i = 0; i < layerLimit; i++) {
 			AEGP_StreamRefH stream = nullptr;
-			if (ss->AEGP_GetNewEffectStreamByIndex(gPlugin, effect, IndexOf(SlotId(i)), &stream) || !stream) continue;
-			AEGP_StreamValue2 value = {};
+			if (ss->AEGP_GetNewEffectStreamByIndex(gPlugin, effect, IndexOf(SlotId(i)), &stream) || !stream) {
+				context.slotsKnown = false;
+				continue;
+			}
+			AEGP_StreamValue value = {};
 			if (!ss->AEGP_GetNewStreamValue(gPlugin, stream, AEGP_LTimeMode_CompTime, &time, FALSE, &value)) {
 				if (value.val.layer_id && !ls->AEGP_GetLayerFromLayerID(comp, value.val.layer_id, &source[i]) && source[i])
 					context.slots |= 1u << i;
 				ss->AEGP_DisposeStreamValue(&value);
-			}
+			} else context.slotsKnown = false;
 			ss->AEGP_DisposeStream(stream);
 		}
 		fx->AEGP_DisposeEffect(effect);
 	}
+	if (!metadata) return context;
+	GlassSuite<AEGP_DynamicStreamSuite4> ds(in, kAEGPDynamicStreamSuite, kAEGPDynamicStreamSuiteVersion4);
 	AEGP_LayerFlags flags = 0;
 	if (!source[0] && !ls->AEGP_GetLayerFlags(owner, &flags) && !(flags & AEGP_LayerFlag_ADJUSTMENT_LAYER)) source[0] = owner;
 	for (const auto layer : source) if (layer) {
@@ -312,47 +332,100 @@ static void SelectTopic(int id, bool premiere)
 	state.openTopic = id;
 }
 
-// Names and twirl state are cosmetic in this selector. Registration keeps the original stream names.
-static PF_Err UpdateNativeUI(PF_InData* in, PF_OutData* out, PF_ParamDef* params[])
+static bool OverrideEnabled(PF_ParamDef* params[], int slot)
 {
-	if (in->appl_id == kAppID_Premiere) return PF_Err_NONE;
+	return params[IndexOf(OverrideTopic(slot) + 1)]->u.bd.value != 0;
+}
+
+static unsigned UpdateLayers(PF_InData* in, PF_ParamDef* params[], int layers)
+{
+	GlassSuite<AEGP_PFInterfaceSuite1> pfi(in, kAEGPPFInterfaceSuite, kAEGPPFInterfaceSuiteVersion1);
+	GlassSuite<AEGP_EffectSuite1> fx(in, kAEGPEffectSuite, kAEGPEffectSuiteVersion1);
+	GlassSuite<AEGP_StreamSuite1> ss(in, kAEGPStreamSuite, kAEGPStreamSuiteVersion1);
+	GlassSuite<AEGP_DynamicStreamSuite2> ds(in, kAEGPDynamicStreamSuite, kAEGPDynamicStreamSuiteVersion2);
+	if (!pfi || !fx || !ss || !ds) return 0;
+	AEGP_EffectRefH effect = nullptr;
+	if (pfi->AEGP_GetNewEffectForEffect(gPlugin, in->effect_ref, &effect) || !effect) return 0;
+	const auto show = [&](int id, bool visible) {
+		AEGP_StreamRefH stream = nullptr;
+		if (ss->AEGP_GetNewEffectStreamByIndex(gPlugin, effect, IndexOf(id), &stream) || !stream) return false;
+		AEGP_DynStreamFlags flags = 0;
+		bool shown = false;
+		if (!ds->AEGP_GetDynamicStreamFlags(stream, &flags) && bool(flags & AEGP_DynStreamFlag_HIDDEN) == visible) {
+			const auto err = ds->AEGP_SetDynamicStreamFlag(stream, AEGP_DynStreamFlag_HIDDEN, FALSE, !visible);
+			shown = !err && visible;
+			if (err) glass_log::Write(Level::Debug, "layer UI visibility for %d returned %ld", id, long(err));
+		}
+		ss->AEGP_DisposeStream(stream);
+		return shown;
+	};
+	constexpr unsigned kMoreLayersBit = 1u << kSlots;
+	unsigned opened = show(P_T_GROUP, layers > 1) ? kMoreLayersBit : 0;
+	for (int i = 0; i < kSlots; i++) {
+		if (i) show(SlotId(i), i < layers);
+		if (gStudio && show(OverrideTopic(i), i < layers && OverrideEnabled(params, i))) opened |= 1u << i;
+	}
+	fx->AEGP_DisposeEffect(effect);
+	return opened;
+}
+
+// Names and twirl state are cosmetic in this selector. Registration keeps the original stream names.
+static PF_Err UpdateNativeUI(PF_InData* in, PF_OutData*, PF_ParamDef* params[])
+{
+	if (in->appl_id == kAppID_Premiere || !params) return PF_Err_NONE;
 	int topic = 0;
 	if (state.owner == in->effect_ref) {
 		topic = std::exchange(state.openTopic, 0);
 		state.nextContextRead = 0;
 	}
-	AEFX_SuiteScoper<PF_ParamUtilsSuite3> ui(in, kPFParamUtilsSuite, kPFParamUtilsSuiteVersion3, out);
-	PF_Err err = PF_Err_NONE;
-	for (int i = 0; i < kRowCount && !err; i++) {
+	const int menu = params[IndexOf(P_LAYER_COUNT)]->u.pd.value;
+	unsigned opened = 0;
+	if (gPlugin) {
+		const auto context = menu <= 1 ? ReadContext(in, kSlots, false) : Context{};
+		const int layers = menu > 1 || context.slotsKnown ? VisibleLayers(menu, context.slots) : kSlots;
+		opened = UpdateLayers(in, params, layers);
+	}
+	GlassSuite<PF_ParamUtilsSuite1> ui(in, kPFParamUtilsSuite, kPFParamUtilsSuiteVersion1);
+	if (!ui) return PF_Err_NONE;
+	for (int i = 0; i < kRowCount; i++) {
 		const Row& row = kRows[i];
 		const auto help = SettingHelp(row.id);
-		const bool rename = help.rename && std::strcmp(params[i + 1]->PF_DEF_NAME, help.name);
-		if (!rename && row.id != topic) continue;
+		const char* name = row.id == P_T_SHAPE ? "Layers / Glass shape" :
+			row.id == P_T_GROUP ? "More layers" : row.id == P_T_OV1 ? "Override: Layer 1" : help.rename ? help.name : nullptr;
+		const bool rename = name && std::strcmp(params[i + 1]->PF_DEF_NAME, name);
+		bool open = row.id == topic || (row.id == P_T_GROUP && (opened & (1u << kSlots)));
+		if (row.id >= P_T_OV1 && row.id <= P_T_OV8 && (row.id - P_T_OV1) % kOverrideRows == 0)
+			open |= (opened & (1u << ((row.id - P_T_OV1) / kOverrideRows))) != 0;
+		if (!rename && !open) continue;
 		PF_ParamDef def = *params[i + 1];
-		if (rename) strcpy_s(def.PF_DEF_NAME, help.name);
-		if (row.id == topic) def.flags &= ~PF_ParamFlag_COLLAPSE_TWIRLY;
-		err = ui->PF_UpdateParamUI(in->effect_ref, i + 1, &def);
+		if (rename) strcpy_s(def.PF_DEF_NAME, name);
+		if (open) def.flags &= ~PF_ParamFlag_COLLAPSE_TWIRLY;
+		if (const auto err = ui->PF_UpdateParamUI(in->effect_ref, i + 1, &def))
+			glass_log::Write(Level::Debug, "PF_UpdateParamUI for %d returned %ld", row.id, long(err));
 	}
-	return err;
+	return PF_Err_NONE;
 }
 
 static PF_Err Refresh(PF_InData* in, PF_OutData* out, PF_EventExtra* e, bool changed, bool openTopic = false)
 {
-	AEFX_SuiteScoper<PFAppSuite4> app(in, kPFAppSuite, kPFAppSuiteVersion4, out);
+	GlassSuite<PFAppSuite4> app(in, kPFAppSuite, kPFAppSuiteVersion4);
 	PF_Rect rect = e->effect_win.current_frame;
 	e->evt_out_flags |= PF_EO_HANDLED_EVENT | PF_EO_UPDATE_NOW;
-	if (changed || openTopic) out->out_flags |= PF_OutFlag_REFRESH_UI;
+	if (changed || openTopic || !app) out->out_flags |= PF_OutFlag_REFRESH_UI;
 	if (changed) out->out_flags |= PF_OutFlag_FORCE_RERENDER;
 	if (!changed && !openTopic) e->evt_out_flags |= PF_EO_NEVER_UPDATE;
-	return app->PF_InvalidateRect(e->contextH, &rect);
+	if (app && app->PF_InvalidateRect(e->contextH, &rect)) out->out_flags |= PF_OutFlag_REFRESH_UI;
+	return PF_Err_NONE;
 }
 
 static std::string HoverHelp(Hit hit, const Context& context)
 {
 	if (hit.type == Control) return SettingHelp(kSliderIds[hit.index]).description;
-	if (hit.type == LookCard) return SettingHelp(P_LOOK).description;
+	if (hit.type == LookCard) return std::string("Apply ") + kLooks[hit.index].name + ".";
 	if (hit.type == Suggestion) return context.sampled ? "Suggested from the last available backdrop. Click to apply." : "Clear is the starting suggestion. Click to apply.";
 	if (hit.type == Page) return "Browse all material looks.";
+	if (hit.type == LayerCount) return hit.index > 0 ? "Show another layer picker below. Pick a layer under the glass." :
+		"Pause the last layer. Add it back to restore its settings.";
 	if (hit.type == Help) return "Find help for any native setting by group and label.";
 	if (hit.type == More) return "Open a native group below Glass Studio.";
 	if (hit.type == Shortcut) {
@@ -364,12 +437,36 @@ static std::string HoverHelp(Hit hit, const Context& context)
 		case Projection: return "Check the outline through the active camera and adjust Side thickness.";
 		}
 	}
-	return "Hover a control for help. Shift-drag to fine-tune.";
+	return "Pick a layer below in Effect Controls. Shift-drag sliders to fine-tune.";
 }
 
-static PF_Err Draw(PF_InData* in, PF_OutData* out, PF_ParamDef* params[], PF_EventExtra* e, float w)
+static int LayerCountFor(PF_ParamDef* params[], const Context& context)
 {
-	Canvas c(in, out, e);
+	return VisibleLayers(params[IndexOf(P_LAYER_COUNT)]->u.pd.value, context.slots);
+}
+
+static void MergeMark(Canvas& c, float x, float y)
+{
+	// A single silhouette keeps the liquid join visible at small sizes.
+	DRAWBOT_PathP path(c.s->supplier_suiteP, c.supplier);
+	x += c.ox; y += c.oy;
+	const DRAWBOT_PointF32 points[] = { {x, y - 7}, {x + 5, y + 2}, {x + 9, y - 4},
+		{x + 13, y - 1}, {x + 13, y + 5}, {x + 7, y + 5}, {x, y + 5}, {x - 2, y + 2}, {x, y - 3} };
+	DRAWBOT_ErrorToException(c.s->path_suiteP->MoveTo(path, points[0].x, points[0].y));
+	for (int i : { 1, 4, 7 }) {
+		const auto end = (i + 2) % 9;
+		DRAWBOT_ErrorToException(c.s->path_suiteP->BezierTo(path, &points[i], &points[i + 1], &points[end]));
+	}
+	DRAWBOT_ErrorToException(c.s->path_suiteP->Close(path));
+	auto color = Colour(BlueLight);
+	DRAWBOT_BrushP brush(c.s->supplier_suiteP, c.supplier, &color);
+	DRAWBOT_ErrorToException(c.s->surface_suiteP->FillPath(c.surface, brush, path, kDRAWBOT_FillType_Default));
+}
+
+static PF_Err Draw(PF_InData* in, PF_ParamDef* params[], PF_EventExtra* e, float w, int page, int layers)
+{
+	Canvas c(in, e);
+	if (!c) return PF_Err_NONE;
 	DRAWBOT_SaveAndRestoreStateStack restore(c.s->surface_suiteP, c.surface);
 	DRAWBOT_Rect32 clip = { (int)c.ox, (int)c.oy, (int)w, kHeight };
 	DRAWBOT_ErrorToException(c.s->surface_suiteP->Clip(c.surface, c.supplier, &clip));
@@ -396,11 +493,12 @@ static PF_Err Draw(PF_InData* in, PF_OutData* out, PF_ParamDef* params[], PF_Eve
 	c.Label(caption.c_str(), suggest.x + 7, suggest.y + 16, Text, 10, suggest.w - 13);
 	for (int side : { -1, 1 }) {
 		const auto arrow = Arrow(side, w);
-		const bool enabled = side < 0 ? state.page > 0 : state.page < kLastPage;
+		const bool enabled = PageAt(page, side) != page;
+		c.Round({ arrow.x, arrow.y + 12, arrow.w, 27 }, 5, enabled ? Surface : Ink);
 		c.Label(side < 0 ? "\xe2\x80\xb9" : "\xe2\x80\xba", arrow.x + 4, arrow.y + 28, enabled ? Text : Border, 12, 12);
 	}
-	for (int i = 0; i < kVisibleLooks && state.page * kVisibleLooks + i < kLookCount; i++) {
-		const int n = kLookOrder[state.page * kVisibleLooks + i];
+	for (int i = 0; i < kVisibleLooks && page * kVisibleLooks + i < kLookCount; i++) {
+		const int n = kLookOrder[page * kVisibleLooks + i];
 		const auto box = LookBox(i, w), thumb = Thumbnail(box);
 		const int tw = (int)thumb.w, th = (int)thumb.h;
 		if (state.thumbWidth[n] != tw) {
@@ -413,6 +511,10 @@ static PF_Err Draw(PF_InData* in, PF_OutData* out, PF_ParamDef* params[], PF_Eve
 		c.Image(state.thumbs[n], tw, th, thumb.x, thumb.y);
 		c.Round(box, 7, n == active ? Blue : state.hover == Hit{ LookCard, n } ? Muted : Border, true);
 		c.Label(kLooks[n].name, box.x + 4, box.y + 46, Text, 10, box.w - 8);
+	}
+	for (int i = 0; i <= kLastPage; i++) {
+		const auto dot = PageDot(i, w);
+		c.Round({ dot.x + 5, dot.y + 5, 6, 6 }, 3, page == i ? BlueLight : Muted);
 	}
 	const char* labels[] = { "Frost", "Lens", "Edge width", "Shine" };
 	for (int i = 0; i < 4; i++) {
@@ -433,8 +535,19 @@ static PF_Err Draw(PF_InData* in, PF_OutData* out, PF_ParamDef* params[], PF_Eve
 		const auto box = ShortcutBox(Signal(i), w, state.context);
 		const bool fused = i == Letters && liquid;
 		c.Round(box, 8, state.hover == Hit{ Shortcut, i } ? Border : Surface);
-		c.Label(i == Overrides && box.w < 51 ? "Override" : kSignalNames[i], box.x + 4, box.y + 17,
+		c.Label(i == Overrides && box.w < 51 ? "Override" : kSignalNames[i], box.x + 4, box.y + 11,
 			fused ? BlueLight : Text, 10, box.w - 6);
+	}
+	if (layers > 0) {
+		for (int side : { 1, -1 }) {
+			const auto box = CountBox(side);
+			const bool enabled = side > 0 ? layers < kSlots : layers > 1;
+			c.Round(box, 7, state.hover == Hit{ LayerCount, side } ? Border : Surface);
+			c.Label(side > 0 ? "+ Add layer" : "\xe2\x88\x92 Remove", box.x + 5, box.y + 17, enabled ? Text : Muted, 10, box.w - 8);
+		}
+		const auto count = std::to_string(layers);
+		c.Label(count.c_str(), 161, 273, Text, 11, 10);
+		MergeMark(c, 172, 269);
 	}
 	const auto more = MoreBox(w), status = StatusBox(w);
 	c.Round(more, 7, state.hover.type == More ? Border : Surface);
@@ -442,16 +555,19 @@ static PF_Err Draw(PF_InData* in, PF_OutData* out, PF_ParamDef* params[], PF_Eve
 	c.Rect(status, Surface);
 	c.Rect({ 0, status.y, w, 1 }, Border);
 	c.Label(HoverHelp(state.hover, state.context).c_str(), 16, status.y + 18, Muted, 10, w - 32);
+	c.Label("by CG Sudo \xc2\xb7", 16, 336, Muted, 10, 69);
+	c.Label("GitHub", LinkBox(0).x, 336, state.hover == Hit{ Link, 0 } ? Text : BlueLight, 10, LinkBox(0).w);
+	c.Label("\xc2\xb7", 131, 336, Muted, 10, 6);
+	c.Label("LinkedIn", LinkBox(1).x, 336, state.hover == Hit{ Link, 1 } ? Text : BlueLight, 10, LinkBox(1).w);
 	e->evt_out_flags |= PF_EO_HANDLED_EVENT;
 	return PF_Err_NONE;
 }
 
-static bool SyncContext(PF_InData* in, PF_OutData* out)
+static bool SyncContext(PF_InData* in, PF_ParamDef* params[])
 {
 	if (state.owner != in->effect_ref) {
 		state.owner = in->effect_ref;
 		state.openTopic = 0;
-		state.page = 0;
 		state.hover = {};
 		state.context = {};
 		state.nextContextRead = 0;
@@ -459,7 +575,7 @@ static bool SyncContext(PF_InData* in, PF_OutData* out)
 	const auto now = GetTickCount64();
 	if (now < state.nextContextRead) return false;
 	state.nextContextRead = now + 400;
-	const Context next = ReadContext(in, out);
+	const Context next = ReadContext(in, LayerLimit(params[IndexOf(P_LAYER_COUNT)]->u.pd.value));
 	if (state.context == next) return false;
 	state.context = next;
 	state.hover = {};
@@ -469,14 +585,48 @@ static bool SyncContext(PF_InData* in, PF_OutData* out)
 static PF_Err Event(PF_InData* in, PF_OutData* out, PF_ParamDef* params[], PF_EventExtra* e)
 {
 	const bool premiere = in->appl_id == kAppID_Premiere;
-	if (!e || !params || !e->contextH || !*e->contextH || (*e->contextH)->w_type != PF_Window_EFFECT ||
-		e->effect_win.index != IndexOf(P_LOOK) || e->effect_win.area != PF_EA_CONTROL ||
-		(premiere && !PremiereStudioAvailable(in))) return PF_Err_NONE;
+	if (!gStudio || !e || !e->contextH || !*e->contextH || (*e->contextH)->w_type != PF_Window_EFFECT) return PF_Err_NONE;
+	auto& page = (*e->contextH)->plugin_state[0];
+	if (e->e_type == PF_Event_NEW_CONTEXT) { page = 0; return PF_Err_NONE; }
+	if (!params) return PF_Err_NONE;
+	const auto frame = e->effect_win.current_frame;
+	if (!premiere && gPlugin && e->effect_win.area == PF_EA_PARAM_TITLE) {
+		for (int i = 0; i < kSlots; i++) if (e->effect_win.index == IndexOf(SlotId(i))) {
+			const float w = float(frame.right - frame.left), h = float(frame.bottom - frame.top);
+			const bool expanded = w >= 110;
+			const Box toggle{ std::max(0.f, w - (expanded ? 62.f : 17.f)), 0, expanded ? 62.f : 17.f, h };
+			const auto overToggle = [&](PF_Point pt) { return toggle.contains(float(pt.h - frame.left), float(pt.v - frame.top)); };
+			if (e->e_type == PF_Event_DRAW) {
+				Canvas c(in, e);
+				if (!c || w <= 0 || h <= 0) return PF_Err_NONE;
+				c.Rect({0, 0, w, h}, Ink);
+				const auto label = "Layer " + std::to_string(i + 1);
+				c.Label(label.c_str(), 2, h / 2 + 4, Text, 11, std::max(0.f, toggle.x - 3));
+				const bool on = OverrideEnabled(params, i);
+				c.Round({ toggle.x + 2, h / 2 - 5, 10, 10 }, 2, on ? BlueLight : Muted, !on);
+				if (expanded) c.Label("Override", toggle.x + 16, h / 2 + 4, Text, 10, 45);
+				e->evt_out_flags |= PF_EO_HANDLED_EVENT;
+			} else if (e->e_type == PF_Event_ADJUST_CURSOR && overToggle(e->u.adjust_cursor.screen_point)) {
+				e->u.adjust_cursor.set_cursor = PF_Cursor_FINGER_POINTER;
+				e->evt_out_flags |= PF_EO_HANDLED_EVENT;
+			} else if (e->e_type == PF_Event_DO_CLICK && overToggle(e->u.do_click.screen_point)) {
+				const int id = OverrideTopic(i) + 1;
+				const bool on = !OverrideEnabled(params, i);
+				if (on) {
+					state.owner = in->effect_ref;
+					state.openTopic = OverrideTopic(i);
+				}
+				return Refresh(in, out, e, SetValue(RowFor(id), *params[IndexOf(id)], on));
+			}
+			return PF_Err_NONE;
+		}
+	}
+	if (e->effect_win.index != IndexOf(P_LOOK) || e->effect_win.area != PF_EA_CONTROL) return PF_Err_NONE;
 
 	static constexpr const char* events[] = { "new context", "activate", "click", "drag", "draw", "deactivate",
 		"close context", "idle", "obsolete keydown", "adjust cursor", "keydown", "mouse exited" };
-	static constexpr const char* targets[] = { "none", "look", "page", "control", "help", "more", "shortcut", "suggestion" };
-	static_assert(_countof(events) == PF_Event_NUM_EVENTS && _countof(targets) == Suggestion + 1);
+	static constexpr const char* targets[] = { "none", "look", "page", "control", "help", "more", "shortcut", "suggestion", "layers", "link" };
+	static_assert(_countof(events) == PF_Event_NUM_EVENTS && _countof(targets) == Link + 1);
 	auto crumb = CommandCrumb(PF_Cmd_EVENT, in);
 	crumb.command = "Glass Studio";
 	crumb.event = e->e_type >= 0 && e->e_type < PF_Event_NUM_EVENTS ? events[e->e_type] : "unknown";
@@ -486,18 +636,19 @@ static PF_Err Event(PF_InData* in, PF_OutData* out, PF_ParamDef* params[], PF_Ev
 		glass_log::Record(crumb);
 	};
 	record(state.hover);
-	const auto frame = e->effect_win.current_frame;
 	const float w = PanelWidth(float(frame.right - frame.left));
+	const auto layers = [&] { return premiere ? 0 : LayerCountFor(params, state.context); };
+	page = PageAt(int(page), 0);
 	const auto at = [&](const PF_Point& p) {
-		return HitTest(float(p.h - frame.left), float(p.v - frame.top), w, state.page, state.context);
+		return HitTest(float(p.h - frame.left), float(p.v - frame.top), w, int(page), state.context, layers());
 	};
 
 	if (e->e_type == PF_Event_DRAW) {
-		SyncContext(in, out);
-		return Draw(in, out, params, e, w);
+		SyncContext(in, params);
+		return Draw(in, params, e, w, int(page), layers());
 	}
 	if (e->e_type == PF_Event_IDLE) {
-		if (state.owner == in->effect_ref && SyncContext(in, out)) return Refresh(in, out, e, false);
+		if (state.owner == in->effect_ref && SyncContext(in, params)) return Refresh(in, out, e, false);
 		return PF_Err_NONE;
 	}
 	if (e->e_type == PF_Event_MOUSE_EXITED && state.owner == in->effect_ref && state.hover.type != None) {
@@ -505,7 +656,7 @@ static PF_Err Event(PF_InData* in, PF_OutData* out, PF_ParamDef* params[], PF_Ev
 		return Refresh(in, out, e, false);
 	}
 	if (e->e_type == PF_Event_ADJUST_CURSOR) {
-		const bool updated = SyncContext(in, out);
+		const bool updated = SyncContext(in, params);
 		Hit hit = at(e->u.adjust_cursor.screen_point);
 		record(hit);
 		e->u.adjust_cursor.set_cursor = hit.type == None ? PF_Cursor_ARROW :
@@ -519,18 +670,36 @@ static PF_Err Event(PF_InData* in, PF_OutData* out, PF_ParamDef* params[], PF_Ev
 
 	auto& click = e->u.do_click;
 	const float x = float(click.screen_point.h - frame.left), y = float(click.screen_point.v - frame.top);
-	// Some hosts deliver continuations as DO_CLICK with send_drag set.
-	const bool first = e->e_type == PF_Event_DO_CLICK && !click.send_drag;
-	if (first && state.owner != in->effect_ref) SyncContext(in, out);
+	// Only a running slider drag owns a continuation.
+	const bool first = e->e_type == PF_Event_DO_CLICK && !(premiere && click.send_drag && click.continue_refcon[0]);
+	if (first) SyncContext(in, params);
 	Hit hit = first ? at(click.screen_point) : Hit{ Control, int(click.continue_refcon[0]) - 1 };
 	if (hit.type == None || (hit.type == Control && (hit.index < 0 || hit.index >= _countof(kSliderIds)))) return PF_Err_NONE;
 	record(hit);
 	state.hover = hit;
 	switch (hit.type) {
 	case Page:
-		state.page += hit.index;
+		page = hit.index;
 		state.hover = {};
+		out->out_flags |= PF_OutFlag_REFRESH_UI;
+		return Refresh(in, out, e, false);
+	case LayerCount: {
+		if (!state.context.slotsKnown && params[IndexOf(P_LAYER_COUNT)]->u.pd.value <= 1) {
+			Info("Layers", "The host could not read the current layer pickers. Check the AE log for missing suites.");
+			break;
+		}
+		const int count = layers() + hit.index;
+		auto& param = *params[IndexOf(P_LAYER_COUNT)];
+		state.openTopic = count > 1 ? P_T_GROUP : P_T_SHAPE;
+		state.nextContextRead = 0;
+		return Refresh(in, out, e, SetValue(RowFor(P_LAYER_COUNT), param, float(count + 1)), true);
+	}
+	case Link: {
+		const wchar_t* urls[] = { L"https://github.com/CGSudo/liquid-glass-for-adobe", L"https://www.linkedin.com/in/cgsudo/" };
+		const auto result = reinterpret_cast<INT_PTR>(ShellExecuteW(PopupOwner(), L"open", urls[hit.index], nullptr, nullptr, SW_SHOWNORMAL));
+		if (result <= 32) glass_log::Write(Level::Warn, "Studio link: ShellExecuteW returned %lld", static_cast<long long>(result));
 		break;
+	}
 	case LookCard:
 	case Suggestion: {
 		float core[kCoreCount];
