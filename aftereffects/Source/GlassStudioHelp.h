@@ -10,6 +10,19 @@ inline const char* GlassFromHelp()
 inline const char* RowHelp(int id, bool premiere = false)
 {
 	switch (id) {
+	case P_LIQUID: return "Turns on liquid motion: the glass stretches, sloshes and ripples when its shape moves.";
+	case P_LIQ_AMOUNT: return "Overall size of the liquid motion. 100% = normal, 200% = twice as much.";
+	case P_VISCOSITY: return "How thick the liquid is: high settles slowly without bouncing, low wobbles.";
+	case P_TENSION: return "How fast the liquid springs back into shape after it moves.";
+	case P_STRETCH: return "How much the glass lengthens in the direction it moves, and thins across it.";
+	case P_TAIL: return "How much the trailing side drags behind, instead of the whole shape moving together.";
+	case P_RIPPLES: return "Waves along the edge while the liquid settles.";
+	case P_GLARE: return "Apple's edge glare: a highlight running round the rim that lifts the colour behind it. 0 = off.";
+	case P_GLARE_FOCUS: return "Low = the glare washes all round the edge. High = two tight, bright peaks.";
+	case P_GLARE_SIZE: return "How far the glare reaches in from the edge, in pixels.";
+	case P_FRESNEL: return "Turns the very edge toward white, as real glass reflects more at grazing angles. 0 = off.";
+	case P_SHARP_RIM: return "Keeps the rim crystal clear while the middle stays frosted. Needs some Frost.";
+	case P_DOME: return "1 = the whole shape curves like a lens or bubble. 0 = only the edge curves.";
 	case P_FROST: return "How frosted the glass is: blurs everything behind it, in pixels. 0 = crystal clear.";
 	case P_LENS: return "How much the glass bends the picture behind it, like a magnifying lens. 0 = flat window.";
 	case P_EDGE: return "How wide the rounded rim is, in pixels. Wider = rounder glass, but a smaller clear middle.";
@@ -65,6 +78,8 @@ inline const char* TabHelp(const char* label)
 	if (!std::strcmp(label, "Inner glow")) return "A soft light just inside the edge, like light caught inside the glass.";
 	if (!std::strcmp(label, "Stroke")) return "A line just inside the edge of the glass, in one colour or a gradient.";
 	if (!std::strcmp(label, "Film grain")) return "Adds a fine film-photo texture to the glass.";
+	if (!std::strcmp(label, "Liquid motion")) return "Make the glass move like water when its shape moves.";
+	if (!std::strcmp(label, "Apple glass")) return "Apple-style edge glare, rim light, crisp rim and dome lens.";
 	if (!std::strcmp(label, "Advanced")) return "Fine-tune the raised edge and glass type after choosing a look.";
 	if (!std::strcmp(label, "Brightness shape")) return "Use Threshold and Softness to turn bright areas into a glass outline.";
 	if (!std::strcmp(label, "About")) return "Find CGSudo, source code and updates using the links below.";

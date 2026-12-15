@@ -364,7 +364,8 @@ static PF_Err Draw(PF_InData* in, PF_OutData* out, PF_ParamDef* params[], PF_Eve
 			state.thumbWidth[i] = tw; state.thumbHeight[i] = th;
 		}
 		c.Image(state.thumbs[i], tw, th, thumb.x, thumb.y);
-		const char* icons[] = { "glass", "lens", "frost", "glow", "frost", "moon", "diamond", "blend", "film" };
+		static const char* const icons[] = { "glass", "lens", "frost", "glow", "frost", "moon", "diamond", "blend", "film", "sparkle", "frost", "lens" };
+		static_assert(sizeof icons / sizeof icons[0] == kLookCount, "one icon per look: a missing entry read past the array and crashed Effect Controls");
 		c.Round({ b.x + 8, b.y + 8, 24, 24 }, 8, Background);
 		c.Icon(icons[i], b.x + 12, b.y + 12, Text);
 		c.Label(kLooks[i].name, b.x + 8, b.y + 48, Text, 12, b.w - 16);

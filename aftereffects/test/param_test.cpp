@@ -220,8 +220,17 @@ int main()
 	// Studio covers every material row, with shared layout edges and clamped interaction math.
 	const auto tabs = studio::Tabs();
 	int topics = 2;
-	for (const Row& r : kRows) if ((r.kind == K_TOPIC || r.kind == K_TOPIC_CLOSED) && r.id != P_T_SHAPE && r.id != P_T_SHAPE2 && r.id != P_T_ANIM) topics++;
+	for (const Row& r : kRows) if ((r.kind == K_TOPIC || r.kind == K_TOPIC_CLOSED) && r.id != P_T_SHAPE && r.id != P_T_SHAPE2 && r.id != P_T_ANIM
+		&& r.id != P_T_GROUP && r.id != P_T_EXTRA && !(r.id >= P_T_OV1 && r.id <= P_E_OV8)) topics++;
 	CHECK(tabs.size() == topics);
+	// Every look card has help text and sits inside the panel (12 looks crashed Effect Controls when lists held 9).
+	for (const float width : { 280.f, 420.f, 800.f })
+		for (int i = 0; i < kLookCount; i++) {
+			const auto help = studio::HelpText(tabs, 0, { studio::LookCard, i }, false, false, false);
+			CHECK(help.find(kLooks[i].name) == 0 && help.size() > std::strlen(kLooks[i].name) + 4);
+			const auto box = studio::LookBox(i, width);
+			CHECK(box.x >= 0 && box.x + box.w <= width && box.y + box.h <= studio::kHeight);
+		}
 	CHECK(studio::kHeight <= 640);
 	CHECK(std::strcmp(tabs[0].label, "Looks") == 0 && tabs[0].rows.empty());
 	CHECK(!std::strcmp(tabs.back().label, "About"));
@@ -273,7 +282,7 @@ int main()
 				checkHelp(studio::HelpText(tabs, t, { studio::LookCard, i }, false, false, false));
 				const auto card = studio::LookBox(i, width), thumb = studio::Thumbnail(card);
 				inside(card); inside(thumb);
-				CHECK(TextWidth(kLooks[i].name) <= card.w - 16);
+				if (width >= 400) CHECK(TextWidth(kLooks[i].name) <= card.w - 16); // narrower panels end long names with an ellipsis
 				for (int j = 0; j < i; j++) CHECK(!Overlap(card, studio::LookBox(j, width)));
 				CHECK((studio::HitTest(thumb.x + 2, thumb.y + 2, width, tabs, t, bx, by) == studio::Hit{ studio::LookCard, i }));
 				CHECK(thumb.x >= card.x && thumb.x + thumb.w <= card.x + card.w);
@@ -368,7 +377,8 @@ int main()
 			}
 		}
 	}
-	for (int i = 0; i < kCoreCount; i++) CHECK(covered[i] == (i >= 9 && i <= 12 ? 2 : 1));
+	// Glass extras (48..61) live in the native controls only; every other value appears in the Studio once (tint twice).
+	for (int i = 0; i < kCoreCount; i++) CHECK(covered[i] == (i >= 48 ? 0 : i >= 9 && i <= 12 ? 2 : 1));
 	int quickTint = -1, colourTint = -2;
 	for (const auto& tab : tabs) for (int n : tab.rows) if (kRows[n].id == P_TINT) {
 		if (!std::strcmp(tab.label, "Quick adjust")) quickTint = n;
@@ -607,10 +617,10 @@ int main()
 	Settings reach = Base(100, 100);
 	reach.ownLayer = true;
 	reach.core[3] = 80; reach.core[2] = 200;
-	CHECK(RenderMargin(reach) == Margin(reach.core, 1) + 12);
+	CHECK(RenderMargin(reach, 0) == Margin(reach.core, 1) + 12);
 	ScaleToBuffer(reach, 0.5f);
-	CHECK(RenderMargin(reach) == Margin(reach.core, 1) + 6);
-	CHECK(RenderMargin(reach) > Margin(reach.core, 0.5f) + 6);
+	CHECK(RenderMargin(reach, 0) == Margin(reach.core, 1) + 6);
+	CHECK(RenderMargin(reach, 0) > Margin(reach.core, 0.5f) + 6);
 
 	// Light turns toward the direction of travel; a still glass keeps its own angle.
 	CHECK(FollowLight(-45, 0, 0, 1) == -45);

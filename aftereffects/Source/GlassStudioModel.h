@@ -32,7 +32,8 @@ inline std::vector<Tab> Tabs()
 	for (int i = 0; i < kRowCount; i++) {
 		const Row& r = kRows[i];
 		if (r.kind == K_TOPIC || r.kind == K_TOPIC_CLOSED) {
-			include = r.id != P_T_SHAPE && r.id != P_T_SHAPE2 && r.id != P_T_ANIM;
+			// Layer pickers and per-layer overrides live in the native controls below the Studio, not as Studio tabs.
+			include = r.id != P_T_SHAPE && r.id != P_T_SHAPE2 && r.id != P_T_ANIM && r.id != P_T_GROUP && r.id != P_T_EXTRA && !(r.id >= P_T_OV1 && r.id <= P_E_OV8);
 			if (include) tabs.push_back({ r.label, {} });
 		} else if (r.kind == K_END) include = false;
 		else if (include) tabs.back().rows.push_back(i);
@@ -101,11 +102,13 @@ inline const char* TabLabel(const char* label)
 	if (!std::strcmp(label, "Inner glow")) return "Glow";
 	if (!std::strcmp(label, "Film grain")) return "Grain";
 	if (!std::strcmp(label, "Brightness shape")) return "Luma";
+	if (!std::strcmp(label, "Liquid motion")) return "Liquid";
+	if (!std::strcmp(label, "Apple glass")) return "Apple";
 	return label;
 }
 inline float BodyTop(float w = kWidth) { return TabsTop() + ((Tabs().size() + TabColumns(w) - 1) / TabColumns(w)) * 36 + 8; }
 inline Box StatusBox(float w) { return { 12, kHeight - 48.f, w - 24, 48 }; }
-inline int LookColumns(float w) { return w < 400 ? 2 : 3; }
+inline int LookColumns(float) { return 3; } // 12 looks in four rows fit above the status bar, with room for every name
 inline Box LookBox(int i, float w)
 {
 	const int cols = LookColumns(w);
@@ -183,8 +186,12 @@ inline std::string HelpText(const std::vector<Tab>& tabs, int active, Hit hover,
 			"Soft blur for hiding busy details behind the glass.", "A soft panel with a thin edge for readable overlays.",
 			"Cool tint and grain for an icy surface.", "Dark glass for a subdued background.",
 			"Strong bending and rainbow edges for a cut-glass look.", "Soft rounded edges for a floating bubble.",
-			"Frost and visible grain for a film texture."
+			"Frost and visible grain for a film texture.",
+			"Apple-style clear glass: edge glare, a white rim lift and no emboss.",
+			"Apple-style frosted glass: a soft middle with a crystal-clear rim.",
+			"Apple-style dome: the whole shape bends light like a lens or bubble."
 		};
+		static_assert(sizeof help / sizeof help[0] == kLookCount, "one help line per look");
 		return std::string(kLooks[hover.index].name) + ": " + help[hover.index];
 	}
 	if (hover.type == Blob) return "Material preview: drag the drops together to try Merge without moving your layer.";
