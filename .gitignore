@@ -12,3 +12,10 @@
 
 # After Effects auto-save next to opened templates.
 Auto-Save/
+
+# internal notes (kept local)
+docs/HANDOFF.md
+.ai/AUTOPILOT.md
+.ai/packet-*.md
+.ai/brand/packet-*.md
+.ai/brand/PLAN-ui-templates.md
