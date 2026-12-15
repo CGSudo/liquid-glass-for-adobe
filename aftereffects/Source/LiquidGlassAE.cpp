@@ -488,8 +488,7 @@ static PF_Err ParamsSetup(PF_InData* in_data, PF_OutData* out_data)
 			break;
 		case K_ANGLE: PF_ADD_ANGLE(r.label, r.dflt, r.id); break;
 		case K_COLOR: {
-			// All colour defaults are white today; a coloured default would be read from kDefaults here.
-			const auto c = [&](int i) { return (A_u_char)(kDefaults[r.core + i] * 255 + 0.5f); };
+			const auto c = [&](int i) { return r.core < 0 ? (A_u_char)255 : (A_u_char)(kDefaults[r.core + i] * 255 + 0.5f); };
 			PF_ADD_COLOR(r.label, c(0), c(1), c(2), r.id);
 			break;
 		}
@@ -590,6 +589,9 @@ static PF_Err ReadSettings(PF_InData* in_data, PF_ParamDef* params[], Settings& 
 	for (int i = 0; i < kRowCount && !err; i++) {
 		const Row& r = kRows[i];
 		if (r.kind == K_TOPIC || r.kind == K_TOPIC_CLOSED || r.kind == K_END || r.kind == K_LAYER || r.kind == K_LOOK) continue;
+		const int slot = r.id >= P_T_OV1 && r.id <= P_E_OV8 ? (r.id - P_T_OV1) / kOverrideRows : -1;
+		const int id = slot >= 0 ? r.id - slot * kOverrideRows : r.id;
+		if (slot >= 0 && id != P_OV1_ON && !s.overrideOn[slot]) continue;
 		PF_ParamDef held;
 		AEFX_CLR_STRUCT(held);
 		if (!params) ERR(PF_CHECKOUT_PARAM(in_data, i + 1, in_data->current_time, in_data->time_step, in_data->time_scale, &held));
@@ -606,17 +608,18 @@ static PF_Err ReadSettings(PF_InData* in_data, PF_ParamDef* params[], Settings& 
 			y = (float)FIX_2_FLOAT(d.u.td.y_value);
 			break;
 		case K_COLOR: {
-			s.core[r.core] = d.u.cd.value.red / 255.f;
-			s.core[r.core + 1] = d.u.cd.value.green / 255.f;
-			s.core[r.core + 2] = d.u.cd.value.blue / 255.f;
+			float* rgb = slot >= 0 ? s.ovTint[slot] : s.core + r.core;
+			rgb[0] = d.u.cd.value.red / 255.f;
+			rgb[1] = d.u.cd.value.green / 255.f;
+			rgb[2] = d.u.cd.value.blue / 255.f;
 			if (in_data->appl_id != kAppID_Premiere) {
 				AEFX_SuiteScoper<PF_ColorParamSuite1> colors(in_data, kPFColorParamSuite, kPFColorParamSuiteVersion1, &suiteOut);
 				PF_PixelFloat color = {};
 				ERR(colors->PF_GetFloatingPointColorFromColorDef(in_data->effect_ref, &d, &color));
 				if (!err) {
-					s.core[r.core] = color.red;
-					s.core[r.core + 1] = color.green;
-					s.core[r.core + 2] = color.blue;
+					rgb[0] = color.red;
+					rgb[1] = color.green;
+					rgb[2] = color.blue;
 				}
 			}
 			break;
@@ -624,7 +627,7 @@ static PF_Err ReadSettings(PF_InData* in_data, PF_ParamDef* params[], Settings& 
 		default: break;
 		}
 		if (r.core >= 0 && r.kind != K_COLOR) s.core[r.core] = r.kind == K_POPUP ? v - 1 : v;
-		switch (r.id) {
+		switch (id) {
 		case P_TYPE: s.shape[0].type = (int)v; break;
 		case P_CENTER: s.shape[0].cx = x; s.shape[0].cy = y; break;
 		case P_WIDTH: s.shape[0].w = v; break;
@@ -650,6 +653,11 @@ static PF_Err ReadSettings(PF_InData* in_data, PF_ParamDef* params[], Settings& 
 		case P_STRETCH: s.stretch = v / 100; break;
 		case P_TAIL: s.tail = v / 100; break;
 		case P_RIPPLES: s.ripples = v / 100; break;
+		case P_OV1_ON: s.overrideOn[slot] = v != 0; break;
+		case P_OV1_BULGE: s.ovDome[slot] = v; break;
+		case P_OV1_LENS: s.ovLens[slot] = v; break;
+		case P_OV1_FROST: s.ovFrost[slot] = v; break;
+		case P_OV1_TINT_AMT: s.ovTintAmt[slot] = v; break;
 #ifdef LG_BRIGHTNESS
 		case P_THRESHOLD: s.threshold = v; break;
 		case P_MASK_SOFTNESS: s.maskSoftness = v; break;
@@ -763,7 +771,7 @@ static void SampleLiquid(PF_InData* in_data, PF_PreRenderExtra* extra, Settings&
 static PF_Err SmartPreRender(PF_InData* in_data, PF_OutData* out_data, PF_PreRenderExtra* extra)
 {
 	PF_Err err = PF_Err_NONE;
-	Settings* held = new Settings; // handed to SmartRender, so a frame checks out its 60-odd parameters once
+	Settings* held = new Settings; // handed to SmartRender so each frame checks out its parameters once
 	extra->output->pre_render_data = held;
 	extra->output->delete_pre_render_data_func = DeleteSettings;
 	Settings& s = *held;
@@ -786,7 +794,8 @@ static PF_Err SmartPreRender(PF_InData* in_data, PF_OutData* out_data, PF_PreRen
 	if (s.ownLayer || s.noGlass) s.liquid = false; // the old backdrop-layer route has no source layer to follow
 	if (s.liquid) for (int i = 0; i < kSlots; i++) SampleLiquid(in_data, extra, s, i);
 	const Rect request = FromLRect(extra->input->output_request.rect);
-	const int margin = RenderMargin(s);
+	const float layerRadius = 0.5f * std::min(in_data->width * Ratio(in_data->downsample_x), in_data->height * Ratio(in_data->downsample_y));
+	const int margin = RenderMargin(s, layerRadius);
 	PF_RenderRequest req = extra->input->output_request;
 	req.channel_mask = PF_ChannelMask_ARGB;
 	req.rect = ToLRect(Grow(request, margin)); // the lens and the frost read past the requested area
@@ -853,7 +862,7 @@ static PF_Err WorldFormat(PF_InData* in_data, PF_OutData* out_data, PF_EffectWor
 }
 
 static PF_Err Draw(PF_InData* in_data, PF_OutData* out_data, const Settings& s, PF_EffectWorld* in, PF_EffectWorld* out, PF_EffectWorld* shape, PF_EffectWorld* back, bool smart, const World* under = nullptr,
-	PF_EffectWorld* const* slots = nullptr, int nSlots = 0)
+	PF_EffectWorld* const* slots = nullptr)
 {
 	PixFmt fmt = FMT_ARGB8;
 	PF_Err err = WorldFormat(in_data, out_data, out, fmt);
@@ -867,14 +876,21 @@ static PF_Err Draw(PF_InData* in_data, PF_OutData* out_data, const Settings& s, 
 	World wSlots[kSlots];
 	const World* more[kSlots];
 	int nMore = 0;
-	for (int i = 0; i < nSlots; i++) if (slots[i] && slots[i]->data) { wSlots[nMore] = ToWorld(*slots[i], smart); more[nMore] = &wSlots[nMore]; nMore++; }
+	Settings rs = s;
+	const bool hasOverrides = std::count(s.overrideOn, s.overrideOn + kSlots, true) != 0;
+	int plane = hasShape ? 1 : 0;
+	for (int i = 1; slots && i < kSlots; i++) if (s.slotUsed & (1 << i)) {
+		const bool hasPixels = slots[i] && slots[i]->data;
+		// Preserve legacy motion indexing when overrides are off. Ownership uses the actual checked-out planes.
+		if (!hasOverrides || hasPixels) rs.planeSlot[plane++] = (signed char)i;
+		if (!hasPixels) continue;
+		wSlots[nMore] = ToWorld(*slots[i], smart);
+		more[nMore] = &wSlots[nMore];
+		nMore++;
+	}
 	// The extra slots join "Shape from layer"; without it the first of them takes its place.
 	const World* first = hasShape ? &wShape : nMore ? more[0] : nullptr;
 	const int skip = !hasShape && nMore ? 1 : 0;
-	Settings rs = s; // which slot each mask plane came from, for its own liquid motion
-	int p = 0;
-	if (hasShape) rs.planeSlot[p++] = 0;
-	for (int i = 1; i < kSlots && p < kSlots; i++) if (s.slotUsed & (1 << i)) rs.planeSlot[p++] = (signed char)i;
 	int e = RenderFrame(fmt, rs, wIn, ToWorld(*out, smart), first, hasBack ? &wBack : nullptr, sc, under, more + skip, nMore - skip);
 	TrimScratch(sc);
 	return e ? PF_Err_OUT_OF_MEMORY : PF_Err_NONE;
@@ -891,15 +907,14 @@ static PF_Err SmartRender(PF_InData* in_data, PF_OutData* out_data, PF_SmartRend
 		ERR(extra->cb->checkout_layer_pixels(in_data->effect_ref, CHECK_BACK, &back));
 	}
 	PF_EffectWorld* slots[kSlots] = {};
-	int nSlots = 0;
 	for (int i = 1; i < kSlots && !err; i++)
-		if (s.slotUsed & (1 << i)) { ERR(extra->cb->checkout_layer_pixels(in_data->effect_ref, CHECK_SLOT + i, &slots[nSlots])); nSlots++; }
+		if (s.slotUsed & (1 << i)) ERR(extra->cb->checkout_layer_pixels(in_data->effect_ref, CHECK_SLOT + i, &slots[i]));
 	ERR(extra->cb->checkout_output(in_data->effect_ref, &out));
 	if (!err && out) {
 		UnderFrame under(in_data, out_data);
 		Settings renderSettings = s;
 		if (s.ownLayer && !under.ok) renderSettings.noGlass = true;
-		err = Draw(in_data, out_data, renderSettings, in, out, shape, back, true, under.ok ? &under.world : nullptr, slots, nSlots);
+		err = Draw(in_data, out_data, renderSettings, in, out, shape, back, true, under.ok ? &under.world : nullptr, slots);
 	}
 	return err;
 }
