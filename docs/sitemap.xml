@@ -2,11 +2,12 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://cgsudo.github.io/liquid-glass-for-adobe/</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <image:image><image:loc>https://cgsudo.github.io/liquid-glass-for-adobe/og.png</image:loc></image:image>
     <image:image><image:loc>https://cgsudo.github.io/liquid-glass-for-adobe/ae-glass.png</image:loc></image:image>
     <image:image><image:loc>https://cgsudo.github.io/liquid-glass-for-adobe/ae-panel.png</image:loc></image:image>
   </url>
   <url><loc>https://cgsudo.github.io/liquid-glass-for-adobe/privacy.html</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://cgsudo.github.io/liquid-glass-for-adobe/terms.html</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://cgsudo.github.io/liquid-glass-for-adobe/guide/settings.html</loc><lastmod>2026-12-15</lastmod></url>
 </urlset>
