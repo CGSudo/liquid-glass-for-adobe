@@ -30,9 +30,13 @@ New-Pipl "LiquidGlass" (Join-Path $here "plugin.pipl")
 
 # Settings panel with the SUDO logo inlined (.NET byte I/O: PowerShell 5.1 text cmdlets corrupt UTF-8).
 $logo = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $here "..\photoshop\logo.png")))
-$looks = [IO.File]::ReadAllText((Join-Path $here "..\photoshop\looks.js"), [Text.Encoding]::UTF8) # looks and icons shared with Photoshop
-$html = [IO.File]::ReadAllText((Join-Path $here "ui\panel.html"), [Text.Encoding]::UTF8).Replace("{{LOGO}}", "data:image/png;base64,$logo").Replace(
-    '<script src="../../photoshop/looks.js"></script>', "<script>`n$looks</script>")
+$html = [IO.File]::ReadAllText((Join-Path $here "ui\panel.html"), [Text.Encoding]::UTF8).Replace("{{LOGO}}", "data:image/png;base64,$logo")
+foreach ($name in "looks.js", "help.js", "panel.js") {
+    $source = [IO.File]::ReadAllText((Join-Path $here "..\photoshop\$name"), [Text.Encoding]::UTF8)
+    $tag = '<script src="../../photoshop/{0}"></script>' -f $name
+    if (-not $html.Contains($tag)) { throw "Missing Illustrator panel script tag for $name" }
+    $html = $html.Replace($tag, "<script>`n$source</script>")
+}
 New-Item -ItemType Directory -Force (Join-Path $here "build") | Out-Null
 [IO.File]::WriteAllText((Join-Path $here "build\panel.html"), $html, (New-Object Text.UTF8Encoding $false))
 

@@ -20,6 +20,8 @@ setInterval(log.flush, 2000);
 const { app, core, action, imaging, constants } = require("photoshop");
 const { loadEngine } = require("./engine.js");
 const { pathStream } = require("./paths.js");
+const HELP = require("./help.js");
+const { disclosure, info, suggestedLook } = require("./panel.js");
 // Defaults, built-in looks and icons are shared with the Illustrator plug-in.
 const { DEFAULTS, KEEP, LOOKS, icon, pad, applyLook, lookOf, curved, toSlider, fromSlider } = require("./looks.js");
 
@@ -28,90 +30,86 @@ const BLENDS = ["Normal", "Screen", "Overlay", "Soft light", "Add", "Multiply"];
 // Film formats by frame width (mm). Grain clumps ~0.018 mm, scaled by how many mm the document width represents.
 const FORMATS = [["Super 8", 5.79], ["16 mm", 10.26], ["35 mm (36×24)", 36], ["Medium format 6×6", 56], ["Large format 4×5", 120]];
 const GRAIN_MM = 0.018;
-// Panel layout: tabs of sections; items are [param index, label, min, max, step, help, icon]. Objects are special controls.
-const TABS = [["Glass", "glass"], ["Light", "sun"], ["Shadow", "shadow"], ["Finish", "finish"]];
-const ICON_COLOR = "#e9efec"; // the panel is always dark (same look as Illustrator), so icons are white
-const SECTIONS = [
-  // Always on screen, above the tabs: what people change most, so any look can be fine-tuned at once.
-  { tab: -1, title: "Quick adjust", icon: "advanced", items: [
-    [5, "Frost", 0, 200, 1, "How frosted the glass is: blurs everything behind it, in pixels. 0 = crystal clear.", "frost"],
-    [2, "Lens", 0, 200, 1, "How much the glass bends the picture behind it, like a magnifying lens. 0 = flat window.", "lens"],
-    [3, "Edge width", 1, 300, 1, "How wide the rounded rim is, in pixels. Wider = rounder glass, but a smaller clear middle.", "edge"],
-    [1, "Shine", 0, 1, 0.01, "How bright the shiny highlights on the edge are.", "sparkle"],
-  ] },
-  { tab: 0, title: "Lens", icon: "lens", items: [
-    [6, "Edge softness", 0, 100, 1, "Low = a crisp, sharp rim. High = a soft, bubble-like rim.", "soft"],
-    [4, "Dispersion", 0, 100, 1, "Light dispersion: splits light into a thin rainbow where the edge bends it, like a prism.", "prism"],
-  ] },
-  { tab: 0, title: "Apple glass", icon: "sparkle", items: [
-    [42, "Edge glare", 0, 1, 0.01, "Apple's edge glare: a highlight that runs round the rim, brightest facing the light and opposite it. It lifts the colour behind it instead of greying it. 0 = off.", "sparkle"],
-    [43, "Glare focus", 0, 1, 0.01, "Low = the glare washes all round the edge. High = two tight, bright peaks.", "lens"],
-    [44, "Glare size", 1, 100, 1, "How far the glare reaches in from the edge, in pixels.", "inward"],
-    [45, "Fresnel", 0, 1, 0.01, "Turns the very edge toward white, as real glass reflects more at grazing angles. 0 = off.", "rim"],
-    [46, "Sharp rim", 0, 1, 0.01, "Keeps the rim crystal clear while the middle stays frosted, like Apple's frosted controls. Needs some Frost.", "soft"],
-    [47, "Dome", 0, 1, 0.01, "1 = the whole shape curves like a lens or bubble and bends the picture everywhere. 0 = only the edge curves.", "lens"],
-  ] },
-  { tab: 0, title: "Glass extras", icon: "prism", items: [
-    [48, "Iridescence", 0, 1, 0.01, "Adds a rainbow that changes colour around the rim, like a soap bubble. 0 = off.", "prism"],
-    [49, "Iridescence size", 1, 100, 1, "How wide the rainbow band is, in pixels.", "inward"],
-    { color: [50, 51, 52], label: "Main light colour", icon: "palette", help: "The colour of the highlights on the side facing the light." },
-    { color: [53, 54, 55], label: "Opposite light colour", icon: "palette", help: "The colour of the highlights on the side opposite the light." },
-    [56, "Backlight", 0, 1, 0.01, "Makes the two light colours glow inside the rim, even over black. 0 = off.", "glow"],
-    [57, "Flutes", 0, 1, 0.01, "Bends the picture behind the glass in repeating strips, like reeded glass. 0 = off.", "lens"],
-    [58, "Flute width", 2, 100, 1, "The width of each strip, in pixels.", "width"],
-    [59, "Flute angle", -180, 180, 1, "Turns the strips. 0° is vertical and 90° is horizontal.", "angle"],
-    [60, "Thickness", 0, 100, 1, "Width of the visible side of the glass, in pixels. 0 = off.", "emboss"],
-    [61, "Thickness angle", -180, 180, 1, "Which way the side of the glass faces. 0° points up and 135° points down and right.", "angle"],
-  ] },
-  { tab: 0, title: "Liquid merge", icon: "merge", items: [
-    [20, "Merge", 0, 200, 1, "Shapes closer than this many pixels melt together like drops of liquid.", "merge"],
-  ] },
-  { tab: 0, title: "Advanced", icon: "advanced", collapsed: true, help: "Fine control of the glass optics. Click to open or close.", items: [
-    [21, "Emboss", 0, 1, 0.01, "How raised the edge looks: the side facing the light gets brighter, the far side darker.", "emboss"],
-    [22, "Rim line", 0.2, 8, 0.1, "Width of the thin bright line that runs around the edge, in pixels.", "rim"],
-    [23, "Glass type", 1, 2.4, 0.01, "How strongly the material bends light: 1.0 = air (no bend), 1.5 = glass, 2.4 = diamond.", "diamond"],
-    [24, "Sheen", 0, 2, 0.01, "Soft, broad shine across the curved edge. 1 = default, 0 = none.", "sheen"],
-  ] },
-  { tab: 1, title: "Light", icon: "sun", items: [
-    { dial: ANGLE, label: "Direction", icon: "direction", help: "Where the light comes from. Drag the dial; 0° is the top." },
-  ] },
-  { tab: 1, title: "Colour", icon: "palette", items: [
-    [7, "Brightness", -1, 1, 0.01, "Makes the glass darker (left) or lighter (right).", "bright"],
-    [8, "Vividness", 0, 2, 0.01, "How colourful things look through the glass. 1 = unchanged.", "drop"],
-    { color: [9, 10, 11], label: "Tint colour", icon: "palette", help: "Colours the glass, like tinted sunglasses. Type a hex colour such as #3388ff." },
-    [12, "Tint amount", 0, 1, 0.01, "How strongly the tint colour shows. 0 = no tint.", "amount"],
-  ] },
-  { tab: 2, title: "Drop shadow", icon: "shadow", toggle: SHADOW, on: 0.25, help: "A soft shadow under the glass, so it seems to float.", items: [
-    [13, "Darkness", 0, 1, 0.01, "How dark the shadow under the glass is. 0 = no shadow.", "amount"],
-    [14, "Softness", 0, 100, 1, "How blurry the shadow's edge is, in pixels.", "blur"],
-    [15, "Drop", -50, 50, 1, "How far the shadow falls below the glass, in pixels.", "down"],
-  ] },
-  { tab: 2, title: "Dim background", icon: "moon", toggle: DIM, on: 0.3, help: "Darkens what's behind and around the glass so it stands out on busy images.", items: [
-    [18, "Amount", 0, 1, 0.01, "How much the background behind the glass is darkened.", "amount"],
-    [19, "Spread", 0, 200, 1, "How far the darkening reaches outside the glass, in pixels.", "spread"],
-  ] },
-  { tab: 3, title: "Inner glow", icon: "glow", toggle: GLOW, on: 0.5, help: "A soft light just inside the edge, like light caught inside the glass.", items: [
-    [25, "Amount", 0, 1, 0.01, "How strong the glow is.", "amount"],
-    [26, "Size", 1, 100, 1, "How far the glow reaches in from the edge, in pixels.", "inward"],
-    { color: [27, 28, 29], label: "Glow colour", icon: "palette", help: "The colour of the glow. Type a hex colour such as #ffffff." },
-    { select: 30, label: "Blend mode", icon: "blend", options: BLENDS, help: "How the glow mixes with the glass. Normal paints the colour; Screen and Add only brighten; Overlay and Soft light add contrast; Multiply darkens." },
-  ] },
-  { tab: 3, title: "Stroke", icon: "stroke", toggle: STROKE, on: 2, help: "A line just inside the edge of the glass, in one colour or a gradient.", items: [
-    [31, "Width", 0, 50, 0.5, "How thick the stroke is, in pixels. It sits just inside the edge.", "width"],
-    { select: 34, label: "Fill", icon: "fill", options: ["Solid colour", "Gradient"], help: "Solid: one colour. Gradient: blends from the colour to the end colour across the shape." },
-    { color: [36, 37, 38], label: "Colour", icon: "palette", help: "The stroke colour (where a gradient starts). Type a hex colour such as #ffffff." },
-    [32, "Opacity", 0, 1, 0.01, "How solid the stroke is (where a gradient starts).", "opacity"],
-    { color: [39, 40, 41], label: "End colour", icon: "gradient", help: "Gradient only: the colour the stroke blends to." },
-    [33, "End opacity", 0, 1, 0.01, "Gradient only: how solid the stroke is where the gradient ends. Low = a line that fades away.", "opacity"],
-    [35, "Angle", -180, 180, 1, "Gradient only: which way the gradient runs. 0 puts the start colour at the top.", "angle"],
-  ] },
-  { tab: 3, title: "Film grain", icon: "grain", toggle: GRAIN, on: 0.25, help: "Adds a fine film-photo texture to the glass.", items: [
-    { formats: true, icon: "film", help: "Pick a film size. Smaller film (Super 8) = bigger, rougher grain; large format = very fine grain." },
-    [16, "Amount", 0, 1, 0.01, "How visible the grain is.", "amount"],
-    [17, "Size", 0.5, 12, 0.1, "Size of each grain speck, in pixels. Set by the film format; fine-tune here.", "size"],
-  ] },
-  { tab: 3, title: "Edge effects", icon: "pen", items: [{ effects: true }] },
+// Slider rows hold the parameter index, compatibility label, range, step, help ID and icon.
+const ICON_COLOR = "#eef2f8";
+const QUICK = [
+  [5, "Frost", 0, 200, 1, "frost", "frost"],
+  [2, "Lens", 0, 200, 1, "lens-bend", "lens"],
+  [3, "Edge width", 1, 300, 1, "edge-width", "edge"],
+  [1, "Shine", 0, 1, 0.01, "shine", "sparkle"],
 ];
+const GROUPS = [
+  { title: "Shape", icon: "glass", items: [
+    [6, "Edge softness", 0, 100, 1, "edge-softness", "soft"],
+    [20, "Merge", 0, 200, 1, "merge", "merge"],
+    [47, "Dome", 0, 1, 0.01, "full-shape-lens", "lens"],
+    [60, "Thickness", 0, 100, 1, "side-thickness", "emboss"],
+    [61, "Thickness angle", -180, 180, 1, "side-angle", "angle"],
+  ] },
+  { title: "Light", icon: "sun", items: [
+    { dial: ANGLE, label: "Direction", icon: "direction", help: "light-direction" },
+    [42, "Edge glare", 0, 1, 0.01, "edge-glare", "sparkle"],
+    [43, "Glare focus", 0, 1, 0.01, "glare-focus", "lens"],
+    [44, "Glare size", 1, 100, 1, "glare-reach", "inward"],
+    { color: [50, 51, 52], label: "Main light colour", icon: "palette", help: "main-light-colour" },
+    { color: [53, 54, 55], label: "Opposite light colour", icon: "palette", help: "opposite-light-colour" },
+    [56, "Backlight", 0, 1, 0.01, "edge-backlight", "glow"],
+  ] },
+  { title: "Colour", icon: "palette", items: [
+    [7, "Brightness", -1, 1, 0.01, "brightness", "bright"],
+    [8, "Vividness", 0, 2, 0.01, "vividness", "drop"],
+    { color: [9, 10, 11], label: "Tint colour", icon: "palette", help: "tint-colour" },
+    [12, "Tint amount", 0, 1, 0.01, "tint-amount", "amount"],
+    [48, "Iridescence", 0, 1, 0.01, "rainbow-sheen", "prism"],
+    [49, "Iridescence size", 1, 100, 1, "rainbow-width", "inward"],
+  ] },
+  { title: "Effects", icon: "finish", items: [
+    [57, "Flutes", 0, 1, 0.01, "reeded-flutes", "lens"],
+    [58, "Flute width", 2, 100, 1, "flute-width", "width"],
+    [59, "Flute angle", -180, 180, 1, "flute-angle", "angle"],
+  ] },
+  { title: "Advanced", icon: "advanced", items: [
+    [4, "Dispersion", 0, 100, 1, "rainbow-edge", "prism"],
+    [45, "Fresnel", 0, 1, 0.01, "edge-fresnel", "rim"],
+    [46, "Sharp rim", 0, 1, 0.01, "clear-rim", "soft"],
+    [21, "Emboss", 0, 1, 0.01, "edge-bevel", "emboss"],
+    [22, "Rim line", 0.2, 8, 0.1, "rim-line", "rim"],
+    [23, "Glass type", 1, 2.4, 0.01, "refractive-index", "diamond"],
+    [24, "Sheen", 0, 2, 0.01, "surface-sheen", "sheen"],
+  ] },
+];
+const EFFECTS = [
+  { title: "Drop shadow", icon: "shadow", toggle: SHADOW, on: 0.25, items: [
+    [13, "Darkness", 0, 1, 0.01, "shadow-darkness", "amount"],
+    [14, "Softness", 0, 100, 1, "shadow-blur", "blur"],
+    [15, "Drop", -50, 50, 1, "shadow-drop", "down"],
+  ] },
+  { title: "Dim background", icon: "moon", toggle: DIM, on: 0.3, items: [
+    [18, "Amount", 0, 1, 0.01, "backdrop-dim", "amount"],
+    [19, "Spread", 0, 200, 1, "dim-spread", "spread"],
+  ] },
+  { title: "Inner glow", icon: "glow", toggle: GLOW, on: 0.5, items: [
+    [25, "Amount", 0, 1, 0.01, "inner-glow", "amount"],
+    [26, "Size", 1, 100, 1, "inner-glow-size", "inward"],
+    { color: [27, 28, 29], label: "Glow colour", icon: "palette", help: "inner-glow-colour" },
+    { select: 30, label: "Blend mode", icon: "blend", options: BLENDS, help: "inner-glow-blend" },
+  ] },
+  { title: "Stroke", icon: "stroke", toggle: STROKE, on: 2, items: [
+    [31, "Width", 0, 50, 0.5, "stroke-width", "width"],
+    { select: 34, label: "Fill", icon: "fill", options: ["Solid colour", "Gradient"], help: "stroke-fill" },
+    { color: [36, 37, 38], label: "Colour", icon: "palette", help: "stroke-colour" },
+    [32, "Opacity", 0, 1, 0.01, "stroke-opacity", "opacity"],
+    { color: [39, 40, 41], label: "End colour", icon: "gradient", help: "stroke-end-colour" },
+    [33, "End opacity", 0, 1, 0.01, "stroke-end-opacity", "opacity"],
+    [35, "Angle", -180, 180, 1, "stroke-angle", "angle"],
+  ] },
+  { title: "Film grain", icon: "grain", toggle: GRAIN, on: 0.25, items: [
+    { formats: true, icon: "film", help: "film-size" },
+    [16, "Amount", 0, 1, 0.01, "grain-amount", "amount"],
+    [17, "Size", 0.5, 12, 0.1, "grain-size", "size"],
+  ] },
+];
+const SECTIONS = [{ items: QUICK }, ...GROUPS, ...EFFECTS];
 // shortcut: params live in the render layer name (survives save/copy/other machines); move to layer XMP once verified in PS.
 const TAG = "◆glass", UNDER = "◆shadow";
 // The engine's two layers live in one folder at the bottom of the glass group, so the Layers panel shows the
@@ -465,6 +463,11 @@ async function renderGlass(ctx, doc, g) {
     at(`putPixels shadow layer [${layerRefs([under])}] ${w}x${h}`);
     await imaging.putPixels({ documentID: doc.id, layerID: under.id, imageData: underImg, replace: true, targetBounds: at0 });
     await resumeHistory(ctx, keep, true, "commit glass and shadow write");
+    const selected = doc.activeLayers[0] && glassOf(doc.activeLayers[0]);
+    if (selected && selected.group.id === g.group.id) {
+      backdropSample = { doc: doc.id, group: g.group.id, rgb: sampleBackdrop(backdrop, w, h), masks: masks.length };
+      updateContext(doc, g);
+    }
     log.breadcrumb(`Rendered glass [${ref}] ${w}x${h} masks=${masks.length} engine=${engine.kind} in ${Date.now() - started} ms`, "info");
   } finally {
     glassImg.dispose();
@@ -632,6 +635,7 @@ const fmt = (v) => String(Math.round(v * 100) / 100);
 
 function showParams() {
   if ($("strip").firstChild) markLook();
+  updateHero();
   // Gradient-only stroke settings show only while the stroke is a gradient.
   for (const id of ["p33", "p35", "hex39"]) {
     const r = id.startsWith("hex") ? $(id).parentNode.parentNode : $(id).parentNode;
@@ -667,6 +671,7 @@ function showParams() {
 function syncFromSelection() {
   const doc = app.activeDocument;
   const g = doc && doc.activeLayers.length && glassOf(doc.activeLayers[0]);
+  updateContext(doc, g);
   const p = g && decodeName(g.render.name);
   if (p) {
     params = p;
@@ -706,24 +711,58 @@ function numberBox(i, min, max) {
   return n;
 }
 
-// Hovering a setting explains it in plain words in the status bar (and as a tooltip); leaving restores the status.
+function sampleBackdrop(pixels, w, h) {
+  const rgb = [0, 0, 0];
+  let n = 0;
+  for (let y = 0; y < 8; y++) {
+    for (let x = 0; x < 8; x++) {
+      const i = (Math.floor((y + 0.5) * h / 8) * w + Math.floor((x + 0.5) * w / 8)) * 4;
+      if (!pixels[i + 3]) continue;
+      for (let c = 0; c < 3; c++) rgb[c] += pixels[i + c];
+      n++;
+    }
+  }
+  return n ? rgb.map((v) => v / n) : null;
+}
+
+let backdropSample, suggestion;
+function updateContext(doc, g) {
+  const sources = g ? g.sources : doc ? list(doc.activeLayers).filter((l) => !l.layers && !isRaster(l)) : [];
+  const sample = g && backdropSample && backdropSample.doc === doc.id && backdropSample.group === g.group.id ? backdropSample : null;
+  $("letters").style.display = sources.some(isText) ? "" : "none";
+  const merge = $("p20").parentNode;
+  const target = (sample ? sample.masks : sources.length) > 1 ? $("context") : $("shapeFolder");
+  if (merge.parentNode !== target) target.appendChild(merge);
+  suggestion = LOOKS.find((look) => look.name === suggestedLook(sample && sample.rgb));
+  $("suggestion").textContent = "Try " + suggestion.name;
+  $("suggestion").style.display = doc ? "" : "none";
+}
+
 function explain(el, title, help) {
   if (!help) return;
-  el.setAttribute("title", help);
-  el.addEventListener("mouseenter", () => {
+  if (!el.getAttribute("title")) el.setAttribute("title", help);
+  const show = () => {
     hovering = true;
-    $("status").textContent = `${title}: ${help}`;
+    $("status").textContent = title + " · " + help;
     $("status").className = "status tip";
-  });
-  el.addEventListener("mouseleave", () => {
+  };
+  const hide = () => {
     hovering = false;
     $("status").textContent = lastStatus;
     $("status").className = "status";
-  });
+  };
+  el.addEventListener("mouseenter", show);
+  el.addEventListener("mouseleave", () => { if (document.activeElement !== el) hide(); });
+  el.addEventListener("focus", show);
+  el.addEventListener("blur", hide);
+  el.addEventListener("click", show);
 }
 
 // One compact line: label, then its controls.
 function row(label, help, ...controls) {
+  const entry = HELP[help];
+  if (!entry) throw new Error("Missing help setting: " + help);
+  label = label || entry.label;
   const r = document.createElement("div");
   r.className = "param";
   const l = document.createElement("span");
@@ -734,8 +773,11 @@ function row(label, help, ...controls) {
   dot.className = "mod";
   l.appendChild(dot);
   r.appendChild(l);
-  for (const c of controls) r.appendChild(c);
-  explain(r, label, help);
+  for (const c of controls) {
+    if (["INPUT", "SELECT"].includes(c.tagName)) c.setAttribute("aria-label", label);
+    r.appendChild(c);
+  }
+  r.appendChild(info(label, help, entry, (el, text) => explain(el, label, text)));
   return r;
 }
 
@@ -745,7 +787,7 @@ function sliderRow([i, label, min, max, stepSize, help]) {
   for (const [k, v] of [["type", "range"], ["id", "p" + i], ["min", lo], ["max", hi], ["step", st]]) s.setAttribute(k, String(v));
   s.className = "slider";
   s.addEventListener("input", () => setParam(i, fromSlider(Number(s.value), min, max, stepSize)));
-  const r = row(label, help + " Double-click the name to reset it.", s, numberBox(i, min, max));
+  const r = row(null, help, s, numberBox(i, min, max));
   r.firstChild.addEventListener("dblclick", () => setParam(i, DEFAULTS[i]));
   return r;
 }
@@ -764,13 +806,14 @@ function dialRow({ dial, label, help }) {
   document.addEventListener("mouseup", () => (dragging = false));
   const gap = document.createElement("span");
   gap.className = "grow";
-  return row(label, help, dialEl, gap, numberBox(dial, -180, 180));
+  return row(null, help, dialEl, gap, numberBox(dial, -180, 180));
 }
 
 function colorRow({ color, label, help }) {
   const box = document.createElement("span");
   box.className = "tintbox";
   box.innerHTML = `<span id="sw${color[0]}" class="swatch"></span><input id="hex${color[0]}" class="hex" type="text" value="#ffffff">`;
+  box.querySelector("input").setAttribute("aria-label", HELP[help].label);
   box.querySelector("input").addEventListener("change", (e) => {
     const m = /^#?([0-9a-f]{6})$/i.exec(e.target.value.trim());
     if (!m) return status("Colours are hex codes like #3388ff.");
@@ -778,7 +821,7 @@ function colorRow({ color, label, help }) {
     showParams();
     applyParams();
   });
-  return row(label, help, box);
+  return row(null, help, box);
 }
 
 function selectRow({ select: i, label, options, help }) {
@@ -791,7 +834,7 @@ function selectRow({ select: i, label, options, help }) {
     showParams();
     applyParams();
   });
-  return row(label, help, sel);
+  return row(null, help, sel);
 }
 
 function formatsRow({ help }) {
@@ -818,8 +861,7 @@ function effectsRow() {
   b.className = "wide";
   b.textContent = "Add strokes, glows & shadows…";
   b.addEventListener("click", editEffects);
-  explain(b, "Edge effects", "Opens Photoshop's Layer Style on your shape: outlines (solid or gradient), glows and extra shadows. They follow the shape as you edit it.");
-  return b;
+  return row("Edge effects", "edge-effects", b);
 }
 
 function iconEl(name) {
@@ -852,26 +894,27 @@ function saveUserLooks() {
 
 // A real engine render of each look on a small, colourful test scene (lengths scaled down to the card size).
 const thumbCache = new Map();
-async function lookThumb(values) {
+async function lookThumb(values, hero = false) {
   const key = values.join(",");
-  if (thumbCache.has(key)) return thumbCache.get(key);
-  const w = 120, h = 72;
+  if (!hero && thumbCache.has(key)) return thumbCache.get(key);
+  const w = hero ? 288 : 120, h = hero ? 120 : 72;
   const bd = new Uint8Array(w * h * 4), mask = new Uint8Array(w * h);
-  const blobs = [[26, 24, 15, [255, 95, 109]], [94, 52, 18, [255, 195, 113]], [74, 13, 10, [54, 209, 220]]];
+  const blobs = [[0.22, 0.33, 0.21, [246, 128, 165]], [0.79, 0.73, 0.25, [255, 195, 113]], [0.62, 0.18, 0.25, [54, 160, 255]]];
+  const radius = hero ? 24 : 12;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4, t = (x + y) / (w + h);
       let c = [30 + 61 * t, 60 - 18 * t, 114 + 20 * t];
-      for (const [bx, by, r, col] of blobs) if ((x - bx) ** 2 + (y - by) ** 2 < r * r) c = col;
+      for (const [bx, by, r, col] of blobs) if ((x - bx * w) ** 2 + (y - by * h) ** 2 < (r * h) ** 2) c = col;
       if (x % 7 === 0) c = c.map((v) => v + (255 - v) * 0.15);
       bd.set([c[0], c[1], c[2], 255], i);
-      // Rounded rectangle, 16 px in from the sides, corner radius 12.
-      const dx = Math.max(0, Math.abs(x + 0.5 - w / 2) - (w / 2 - 16 - 12)), dy = Math.max(0, Math.abs(y + 0.5 - h / 2) - (h / 2 - 12 - 12));
-      mask[y * w + x] = Math.round(255 * Math.min(1, Math.max(0, 12.5 - Math.hypot(dx, dy))));
+      const dx = Math.max(0, Math.abs(x + 0.5 - w / 2) - (w * 0.31 - radius));
+      const dy = Math.max(0, Math.abs(y + 0.5 - h / 2) - (h * 0.33 - radius));
+      mask[y * w + x] = Math.round(255 * Math.min(1, Math.max(0, radius + 0.5 - Math.hypot(dx, dy))));
     }
   }
   const p = values.slice();
-  p[3] = 9;
+  p[3] = hero ? p[3] * 0.55 : 9;
   for (const i of [5, 14, 15, 19, 26]) p[i] *= 0.35;
   p[17] *= 0.5;
   p[31] = Math.min(p[31], 2);
@@ -880,11 +923,33 @@ async function lookThumb(values) {
   const img = await imaging.createImageDataFromBuffer(rgb, { width: tw, height: th, components: 3, chunky: true, colorSpace: "RGB" });
   try {
     const src = "data:image/jpeg;base64," + (await imaging.encodeImageData({ imageData: img, base64: true }));
-    thumbCache.set(key, src);
+    if (!hero) thumbCache.set(key, src);
     return src;
   } finally {
     img.dispose();
   }
+}
+
+let heroTimer, heroVersion = 0;
+function updateHero() {
+  if (!engine) return;
+  const version = ++heroVersion;
+  clearTimeout(heroTimer);
+  heroTimer = setTimeout(async () => {
+    try {
+      const src = await lookThumb(params, true);
+      if (version === heroVersion) $("heroImage").setAttribute("src", src);
+    } catch (e) {
+      log.error("Render panel preview", e);
+    }
+  }, 60);
+}
+
+function useLook(look) {
+  params = applyLook(params, look);
+  activeLook = look.name;
+  showParams();
+  applyParams();
 }
 
 function lookCard(look, user) {
@@ -901,10 +966,7 @@ function lookCard(look, user) {
   if (engine) lookThumb(look.values).then((src) => (th.innerHTML = `<img src="${src}" alt="">`)).catch((e) => log.error("Render look thumbnail", e));
   card.addEventListener("click", () => {
     log.breadcrumb(user ? "Apply saved look" : `Apply built-in look: ${look.name}`);
-    params = applyLook(params, look);
-    activeLook = look.name;
-    showParams();
-    applyParams();
+    useLook(look);
   });
   explain(card, look.name, user ? "Your saved look. Click to apply, then fine-tune it below. × deletes it."
     : "Click to apply, then fine-tune it with the sliders below. Edge width and merge stay as they are.");
@@ -984,71 +1046,51 @@ function buildLooks() {
   drawLooks();
 }
 
-function buildUI() {
-  // One pane per tab; only the active one is shown.
-  const panes = TABS.map(([name, ico], t) => {
-    const tab = document.createElement("div");
-    tab.className = "tab";
-    tab.textContent = name;
-    tab.insertBefore(iconEl(ico), tab.firstChild);
-    $("tabs").appendChild(tab);
-    const pane = document.createElement("div");
-    $("params").appendChild(pane);
-    tab.addEventListener("click", () => show(t));
-    return [tab, pane];
-  });
-  const show = (t) => panes.forEach(([tab, pane], i) => {
-    tab.className = i === t ? "tab on" : "tab";
-    pane.style.display = i === t ? "block" : "none";
-  });
-  show(0);
-  for (const s of SECTIONS) {
-    const sec = document.createElement("div");
-    sec.className = "section";
-    const head = document.createElement("div");
-    head.className = "shead";
-    head.innerHTML = `<span class="stitle">${s.title}</span>`;
-    if (s.icon) head.insertBefore(iconEl(s.icon), head.firstChild);
-    const body = document.createElement("div");
-    if (s.collapsed !== undefined) {
-      // Collapsible section (Advanced): closed by default to keep the panel simple.
-      const arrow = document.createElement("span");
-      arrow.className = "arrow";
-      head.appendChild(arrow);
-      head.style.cursor = "pointer";
-      const set = (open) => {
-        body.style.display = open ? "block" : "none";
-        arrow.textContent = open ? "▾" : "▸";
-      };
-      set(!s.collapsed);
-      head.addEventListener("click", () => set(body.style.display === "none"));
-      explain(head, s.title, s.help);
-    }
-    if (s.toggle !== undefined) {
-      body.id = "b" + s.toggle;
-      // On/off switch in the header; on = a pleasant starting intensity.
-      const t = document.createElement("input");
-      t.setAttribute("type", "checkbox");
-      t.id = "t" + s.toggle;
-      t.addEventListener("change", () => setParam(s.toggle, t.checked ? s.on : 0));
-      head.appendChild(t);
-      explain(head, s.title, s.help + " Tick to turn on.");
-    }
-    for (const it of s.items) {
-      row.icon = Array.isArray(it) ? it[6] : it.icon; // read by row() for the label icon
-      body.appendChild(Array.isArray(it) ? sliderRow(it) : it.dial !== undefined ? dialRow(it) : it.color ? colorRow(it) : it.select !== undefined ? selectRow(it)
-        : it.formats ? formatsRow(it) : effectsRow());
-      row.icon = null;
-    }
-    if (s.tab < 0) {
-      $("quick").appendChild(head);
-      $("quick").appendChild(body);
-      continue;
-    }
-    sec.appendChild(head);
-    sec.appendChild(body);
-    panes[s.tab][1].appendChild(sec);
+function appendRows(body, items) {
+  for (const it of items) {
+    row.icon = Array.isArray(it) ? it[6] : it.icon;
+    body.appendChild(Array.isArray(it) ? sliderRow(it) : it.dial !== undefined ? dialRow(it) : it.color ? colorRow(it)
+      : it.select !== undefined ? selectRow(it) : formatsRow(it));
+    row.icon = null;
   }
+}
+
+function buildUI() {
+  appendRows($("quick"), QUICK);
+  const letters = row("Letters", "merge-text-letters", document.createTextNode("Separate"));
+  letters.id = "letters";
+  $("context").appendChild(letters);
+  const more = $("moreFolders");
+  $("more").insertBefore(disclosure("More", "", more), more);
+  for (const group of GROUPS) {
+    const folder = document.createElement("div");
+    folder.className = "section";
+    const body = document.createElement("div");
+    if (group.title === "Shape") body.id = "shapeFolder";
+    appendRows(body, group.items);
+    if (group.title === "Effects") {
+      for (const effect of EFFECTS) {
+        const control = document.createElement("input");
+        control.setAttribute("type", "checkbox");
+        control.id = "t" + effect.toggle;
+        control.addEventListener("change", () => setParam(effect.toggle, control.checked ? effect.on : 0));
+        const id = effect.items.find((it) => Array.isArray(it) && it[0] === effect.toggle)[5];
+        const head = row(effect.title, id, control);
+        head.className = "param effect-head";
+        body.appendChild(head);
+        const rows = document.createElement("div");
+        rows.id = "b" + effect.toggle;
+        appendRows(rows, effect.items);
+        body.appendChild(rows);
+      }
+      body.appendChild(effectsRow());
+    }
+    folder.appendChild(disclosure(group.title, icon(group.icon, ICON_COLOR), body));
+    folder.appendChild(body);
+    more.appendChild(folder);
+  }
+  $("suggestion").addEventListener("click", () => useLook(suggestion));
+  updateContext(null);
   $("make").addEventListener("click", makeGlass);
   $("refresh").addEventListener("click", () => run("Update Liquid Glass"));
   explain($("refresh"), "Refresh", "Re-renders every glass now. Use it after painting with a brush, which Photoshop doesn't report.");
@@ -1079,9 +1121,7 @@ function buildBrand() {
   }
   const about = (on) => {
     $("about").style.display = on ? "block" : "none";
-    $("params").style.display = on ? "none" : "block";
-    $("tabs").style.display = on ? "none" : "flex";
-    $("presets").style.display = $("quick").style.display = on ? "none" : "block";
+    $("panelBody").style.display = on ? "none" : "block";
   };
   $("infoBtn").addEventListener("click", () => about($("about").style.display === "none"));
   $("back").addEventListener("click", () => about(false));
@@ -1101,9 +1141,11 @@ buildUI();
 try {
   engine = callEngine("Load glass engine", loadEngine);
   drawLooks(); // again, now with engine-rendered thumbnails
+  updateHero();
 } catch (e) {
   engineError = describe(e);
   status("Engine failed to load: " + engineError);
 }
 action.addNotificationListener(["select"], syncFromSelection);
+syncFromSelection();
 setInterval(poll, 300);

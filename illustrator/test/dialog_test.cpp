@@ -53,12 +53,35 @@ int main(int argc, char** argv)
 	DialogHost h;
 	h.testDataDir = _wgetenv(L"LG_LOG_DIR");
 	h.preview = [](const float*, void*) { previews++; };
-	h.selfTest = L"document.querySelectorAll('.card')[4].click();document.querySelectorAll('nav button')[3].click();"
-		L"const sec=(t)=>[...document.querySelectorAll('section')].find((s)=>s.querySelector('h2').textContent===t);"
-		L"sec('Stroke').querySelector('.switch input').click();"
-		L"const g=sec('Inner glow').querySelector('select');g.value='1';g.dispatchEvent(new Event('change'));"
-		L"sec('Stroke').scrollIntoView();"
-		L"setTimeout(()=>document.getElementById('ok').click(),4000);";
+	h.panelContext = [](void*) { return PanelContext{ true, 2, { 255, 255, 255 } }; };
+	h.selfTest = LR"JS(
+		try {
+			if ($("letters").style.display === "none" || $("row20").parentNode !== $("context")
+				|| $("suggestion").textContent !== "Try Smoked" || params[12] !== 0) {
+				throw new Error("Panel context did not initialize");
+			}
+			for (const row of document.querySelectorAll(".row")) {
+				const info = row.querySelector(".row-info");
+				const entry = info && HELP[info.dataset.setting];
+				if (!entry || !entry.text) throw new Error("Missing Illustrator row help");
+			}
+			document.querySelector('.card[data-name="Ice"]').click();
+			$("more").firstElementChild.click();
+			const effects = [...document.querySelectorAll("#moreFolders .disclosure")]
+				.find((button) => button.lastElementChild.textContent === "Effects");
+			effects.click();
+			const stroke = effects.nextElementSibling.querySelector('.effect-head [data-setting="stroke-width"]').closest(".row");
+			stroke.querySelector(".switch input").click();
+			const blend = effects.nextElementSibling.querySelector('[data-setting="inner-glow-blend"]').closest(".row").querySelector("select");
+			blend.value = "1";
+			blend.dispatchEvent(new Event("change"));
+			stroke.scrollIntoView();
+			setTimeout(() => $("ok").click(), 4000);
+		} catch (error) {
+			send("cancel");
+			throw error;
+		}
+	)JS";
 	std::thread shot(Shoot, argc > 1 ? argv[1] : "panel.bmp");
 	bool ok = RunDialog(p, h);
 	shot.join();

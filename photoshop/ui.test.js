@@ -3,6 +3,9 @@ const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const { JSDOM } = require("jsdom");
+const { execFileSync } = require("node:child_process");
+const help = require("./help.js");
+execFileSync(process.execPath, [path.join(__dirname, "gen_help.js"), "--check"], { stdio: "inherit" });
 // Photoshop looks for name@1x.png / name@2x.png; without the suffix it shows the dummy icon (Adobe rejected a build for this).
 const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "manifest.json"), "utf8"));
 for (const ic of [...manifest.icons, ...manifest.entrypoints.flatMap((e) => e.icons)]) for (const s of ic.scale) {
@@ -18,6 +21,9 @@ assert.strictEqual(looksApi.fromSlider(0.3, 0, 1, 0.01), 0.3);
 assert.match(looksApi.icon("frost", "#fff"), /^<svg[^>]*><path fill="none" stroke="#fff"/);
 const ps = __dirname;
 const html = fs.readFileSync(path.join(ps, "index.html"), "utf8").replace(/<script.*<\/script>/, "");
+const panelScript = fs.readFileSync(path.join(ps, "index.js"), "utf8");
+assert.doesNotMatch(html + panelScript + fs.readFileSync(path.join(ps, "panel.js"), "utf8"),
+  /backdrop-?filter/i, "Photoshop UXP must render its preview without backdrop-filter");
 const win = new JSDOM(html, { runScripts: "outside-only", url: "https://panel.test/" }).window;
 const calls = [];
 const hostControl = {
@@ -86,27 +92,56 @@ win.require = (m) => {
   throw new Error("no module " + m);
 };
 win.setInterval = (fn, ms) => intervals.set(ms, fn);
-win.eval(fs.readFileSync(path.join(ps, "index.js"), "utf8") + "\n;window.T = (s) => eval(s);");
+win.eval(panelScript + "\n;window.T = (s) => eval(s);");
 const $ = (id) => win.document.getElementById(id);
 const click = (el) => el.dispatchEvent(new win.Event("click"));
 
 // Panel and brand.
-assert.deepStrictEqual([...win.document.querySelectorAll("#tabs .tab")].map((t) => t.textContent), ["Glass", "Light", "Shadow", "Finish"]);
+assert($("heroImage").alt, "preview is labelled");
+assert.deepStrictEqual([...$("panelBody").children].map((el) => el.id || el.className),
+  ["hero", "presets", "quick", "context", "more"]);
+assert.deepStrictEqual([...$("quick").querySelectorAll('input[type="range"]')].map((el) => el.id),
+  ["p5", "p2", "p3", "p1"], "Frost, Lens, Edge width and Shine are the four primary sliders");
 assert(win.document.querySelector("#mark img"), "logo shown");
 assert.strictEqual($("footVersion").textContent, "v0.8.0");
-assert.strictEqual([...win.document.querySelectorAll(".param")].filter((r) => !r.title).length, 0, "every setting explains itself");
+for (const row of $("panelBody").querySelectorAll(".param")) {
+  const buttons = row.querySelectorAll("button.row-info");
+  assert.strictEqual(buttons.length, 1, "one help button for " + row.firstChild.textContent);
+  const button = buttons[0];
+  const id = button.getAttribute("data-setting");
+  assert(help[id]?.text, "missing help for " + id);
+  assert.strictEqual(button.textContent, "ⓘ");
+  assert(button.getAttribute("aria-label").startsWith("Help for "));
+  for (const event of ["mouseenter", "focus", "click"]) {
+    button.dispatchEvent(new win.Event(event));
+    assert($("status").textContent.endsWith(help[id].text), id + " help on " + event);
+    button.dispatchEvent(new win.Event("blur"));
+  }
+}
 click($("brandLink"));
 click($("infoBtn"));
 assert.strictEqual($("about").style.display, "block");
-assert.strictEqual($("params").style.display, "none");
+assert.strictEqual($("panelBody").style.display, "none");
 assert.notStrictEqual($("linkedin").style.display, "none");
 click($("github")); click($("linkedin"));
 click($("back"));
 assert.strictEqual($("about").style.display, "none");
-assert.strictEqual($("tabs").style.display, "flex");
+assert.strictEqual($("panelBody").style.display, "block");
 
-// Advanced section starts closed and opens on click; its sliders exist.
-const adv = [...win.document.querySelectorAll(".section")].find((s) => s.textContent.includes("Advanced"));
+// More and its folders start collapsed and can be opened independently.
+const more = $("more").firstElementChild;
+const folders = [...$("moreFolders").children];
+assert.strictEqual(more.lastElementChild.textContent, "More");
+assert.deepStrictEqual(folders.map((s) => s.firstElementChild.lastElementChild.textContent),
+  ["Shape", "Light", "Colour", "Effects", "Advanced"]);
+for (const [button, body] of [[more, $("moreFolders")], ...folders.map((s) => [...s.children])]) {
+  assert.strictEqual(button.getAttribute("aria-expanded"), "false");
+  assert.strictEqual(body.style.display, "none");
+}
+click(more);
+assert.strictEqual(more.getAttribute("aria-expanded"), "true");
+assert.strictEqual($("moreFolders").style.display, "block");
+const adv = folders.at(-1);
 const advBody = adv.children[1];
 assert.strictEqual(advBody.style.display, "none", "Advanced starts closed");
 click(adv.children[0]);
@@ -125,11 +160,10 @@ assert($("t13") && $("t31"), "shadow and stroke toggles");
 assert.strictEqual($("p33").parentNode.style.display, "none", "gradient-only rows hidden for a solid stroke");
 assert.strictEqual($("n23").value, "1.5");
 
-// Looks: nine built-in cards plus "Save look", four to a page; the quick sliders sit above the tabs.
+// Looks: built-in cards plus "Save look", four to a page.
 const cards = () => [...$("strip").children];
 assert.strictEqual(cards().length, 13);
 assert.strictEqual(cards().filter((c) => c.style.display !== "none").length, 4, "one page of four");
-assert($("quick").querySelector("#p5") && $("quick").querySelector("#p3"), "quick sliders above the tabs");
 win.T("params[3] = 77");
 click(cards()[2]); // Frosted
 assert.strictEqual(win.T("params[5]"), 24, "look applied");
@@ -167,6 +201,22 @@ const old = L("Old Glass", 7, { kind: "group", layers: PSList([L("◆glass[1]", 
 win.__old = old;
 const og = win.T("glassParts(window.__old)");
 assert(og && !og.box && og.sources.length === 1, "pre-0.5.1 layout still recognised, packed on next render");
+
+// Context surfaces relevant rows and keeps suggestions opt-in.
+const mergeRow = $("p20").parentNode;
+assert.strictEqual($("letters").style.display, "none");
+assert.strictEqual(mergeRow.parentNode, $("shapeFolder"));
+win.T("updateContext({id: 99}, glassParts(window.__old))");
+assert.notStrictEqual($("letters").style.display, "none");
+assert.strictEqual(mergeRow.parentNode, $("shapeFolder"));
+const beforeSuggestion = win.T("params.join(',')");
+win.T("backdropSample = {doc: 99, group: window.__group.id, masks: 2, rgb: [255, 255, 255]}; updateContext({id: 99}, glassParts(window.__group))");
+assert.strictEqual($("letters").style.display, "none");
+assert.strictEqual(mergeRow.parentNode, $("context"));
+assert.strictEqual($("suggestion").textContent, "Try Smoked");
+assert.strictEqual(win.T("params.join(',')"), beforeSuggestion);
+win.T("backdropSample = null; updateContext(null)");
+assert.strictEqual(mergeRow.parentNode, $("shapeFolder"));
 
 // Text layers count as glass sources; preview composites backdrop, shadow and glass.
 win.__t = { kind: "text" };

@@ -128,6 +128,15 @@ std::wstring PanelHtml()
 	return Widen(std::string(data, SizeofResource(mod, r)));
 }
 
+std::wstring ContextJson(State& st)
+{
+	const auto context = st.host.panelContext ? st.host.panelContext(st.host.ctx) : PanelContext{};
+	std::wstring rgb = context.rgb[0] < 0 ? L"null" :
+		L"[" + std::to_wstring(context.rgb[0]) + L"," + std::to_wstring(context.rgb[1]) + L"," + std::to_wstring(context.rgb[2]) + L"]";
+	return std::wstring(L"{text:") + (context.text ? L"true" : L"false") +
+		L",masks:" + std::to_wstring(context.masks) + L",rgb:" + rgb + L"}";
+}
+
 void OnMessage(State& st, const std::wstring& msg)
 {
 	size_t colon = msg.find(L':');
@@ -161,13 +170,17 @@ void OnMessage(State& st, const std::wstring& msg)
 		} else if (kind == L"refresh" && st.host.refresh) {
 			st.host.refresh(st.previewOn && st.host.allowPreview ? st.p : st.orig.data(), st.host.ctx);
 		}
+		if (kind == L"params" || kind == L"refresh") {
+			const auto script = L"updateContext(" + ContextJson(st) + L");";
+			st.view->ExecuteScript(script.c_str(), nullptr);
+		}
 	}
 }
 
 void Ready(State& st)
 {
 	std::wstring opts = L"{docWidth:" + std::to_wstring(st.host.docWidthPt) + L",version:\"" + Widen(kVersion) +
-		L"\",allowPreview:" + (st.host.allowPreview ? L"true" : L"false") + L"}";
+		L"\",allowPreview:" + (st.host.allowPreview ? L"true" : L"false") + L",context:" + ContextJson(st) + L"}";
 	std::wstring script = L"init([" + Csv(st.p) + L"]," + Quote(Widen(ReadFile(DataPath(st, L"presets.json")))) + L"," + opts + L");";
 	if (st.host.selfTest) script += st.host.selfTest;
 	st.view->ExecuteScript(script.c_str(), nullptr);
