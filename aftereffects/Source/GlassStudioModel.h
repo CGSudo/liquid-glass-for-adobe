@@ -1,8 +1,7 @@
 // SDK-free Studio layout and interaction rules keep drawing and hit-testing in agreement.
 #pragma once
-#include "GlassHost.h"
-#include "GlassStudioHelp.h"
 #include <string>
+#include "GlassStudioHelp.h"
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -12,214 +11,120 @@
 #endif
 
 namespace studio {
-const int kWidth = 420, kHeight = 640;
-const float kLabelSize = 12, kValueSize = 12, kTitleSize = 20;
+constexpr int kWidth = 380, kHeight = 300;
+constexpr int kPreviewWidth = 120, kPreviewHeight = 64;
+constexpr int kSliderIds[] = { P_FROST, P_LENS, P_EDGE, P_SHINE };
+constexpr int kVisibleLooks = 4;
+constexpr int kLookOrder[] = { 1, 2, 11, 4, 5, 0, 3, 6, 7, 8, 9, 10 };
+static_assert(sizeof kLookOrder / sizeof *kLookOrder == kLookCount);
+constexpr int kLastPage = (kLookCount - 1) / kVisibleLooks;
+
 struct Box {
 	float x, y, w, h;
 	bool contains(float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; }
 };
-struct Tab { const char* label; std::vector<int> rows; };
-enum Target { None, Blob, LookCard, TabButton, Control, AboutLink };
+enum Target { None, LookCard, Page, Control, Help, More, Shortcut, Suggestion };
 struct Hit {
 	Target type = None;
 	int index = -1;
 	bool operator==(const Hit& b) const { return type == b.type && index == b.index; }
 };
-inline std::vector<Tab> Tabs()
-{
-	std::vector<Tab> tabs = { { "Looks", {} } };
-	bool include = false;
-	for (int i = 0; i < kRowCount; i++) {
-		const Row& r = kRows[i];
-		if (r.kind == K_TOPIC || r.kind == K_TOPIC_CLOSED) {
-			// Layer pickers and per-layer overrides live in the native controls below the Studio, not as Studio tabs.
-			include = r.id != P_T_SHAPE && r.id != P_T_SHAPE2 && r.id != P_T_ANIM && r.id != P_T_GROUP && r.id != P_T_EXTRA && !(r.id >= P_T_OV1 && r.id <= P_E_OV8);
-			if (include) tabs.push_back({ r.label, {} });
-		} else if (r.kind == K_END) include = false;
-		else if (include) tabs.back().rows.push_back(i);
-	}
-	// Both views reference the original rows, so tint keeps native animation and undo.
-	for (auto& tab : tabs) if (!std::strcmp(tab.label, "Quick adjust"))
-		for (int i = 0; i < kRowCount; i++) if (kRows[i].id == P_TINT || kRows[i].id == P_TINT_AMT)
-			if (std::find(tab.rows.begin(), tab.rows.end(), i) == tab.rows.end()) tab.rows.push_back(i);
-	tabs.push_back({ "About", {} });
-	return tabs;
-}
-inline int RowByLabel(const char* label)
-{
-	for (int i = 0; i < kRowCount; i++) if (kRows[i].label && !std::strcmp(kRows[i].label, label)) return i;
-	return -1;
-}
-inline float Clamp(float v, float lo, float hi) { return std::max(lo, std::min(hi, v)); }
-inline float PanelWidth(float width) { return Clamp(width, 280, 800); }
-inline float Fraction(const Row& r, float v) { return r.max > r.min ? Clamp((v - r.min) / (r.max - r.min), 0, 1) : 0; }
-inline float ValueAt(const Row& r, float x, const Box& b)
-{
-	return r.min + Clamp(b.w > 0 ? (x - b.x) / b.w : 0, 0, 1) * (r.max - r.min);
-}
-inline float DragValue(const Row& r, float value, float dx, float width, bool fine)
-{
-	return Clamp(value + dx / std::max(1.f, width) * (r.max - r.min) * (fine ? 0.1f : 1.f), r.min, r.max);
-}
-inline float AngleAt(float x, float y, float cx, float cy) { return std::atan2(x - cx, cy - y) * 180.f / 3.14159265f; }
-inline float AngleDelta(float a, float b) { return std::remainder(a - b, 360.f); }
-inline std::vector<std::string> Items(const char* text)
-{
-	std::vector<std::string> result;
-	if (text) {
-		const char* start = text;
-		for (const char* p = text; ; p++) if (*p == '|' || !*p) {
-			result.emplace_back(start, p);
-			if (!*p) break;
-			start = p + 1;
+enum Signal { Letters, Layers, Overrides, Motion, Projection, kSignalCount };
+constexpr const char* kSignalNames[] = { "Letters", "Layers", "Overrides", "Motion", "3D" };
+
+struct Context {
+	bool text = false, motion = false, projection = false;
+	unsigned slots = 0;
+	int suggestion = 1;
+	bool sampled = false;
+	bool has(Signal s) const
+	{
+		switch (s) {
+		case Letters: return text;
+		case Layers: case Overrides: return (slots & ~1u) != 0;
+		case Motion: return motion;
+		case Projection: return projection;
+		default: return false;
 		}
 	}
-	return result;
-}
-inline Box Header(float w) { return { 8, 4, w - 16, 40 }; }
-inline Box Hero(float w) { return { 12, 52, w - 24, 90 }; }
-inline Box HelpBox(float w) { return { 12, 148, w - 24, 34 }; }
-inline Box HeroRenderSize(float w)
-{
-	const auto hero = Hero(w);
-	const float width = std::min(420.f, hero.w);
-	return { 0, 0, width, std::round(hero.h * width / hero.w) };
-}
-inline float TabsTop() { return 206; }
-inline int TabColumns(float) { return ((int)Tabs().size() + 1) / 2; }
-inline Box TabBox(int i, float w)
-{
-	const int cols = TabColumns(w);
-	const float cell = std::floor((w - 24 + 4) / cols);
-	return { 12 + (i % cols) * cell, TabsTop() + (i / cols) * 36, cell - 4, 32 };
-}
-inline bool TabLabels(float w) { return TabBox(0, w).w >= 92; }
-inline const char* TabLabel(const char* label)
-{
-	if (!std::strcmp(label, "Quick adjust")) return "Quick";
-	if (!std::strcmp(label, "Drop shadow")) return "Shadow";
-	if (!std::strcmp(label, "Dim background")) return "Dim";
-	if (!std::strcmp(label, "Inner glow")) return "Glow";
-	if (!std::strcmp(label, "Film grain")) return "Grain";
-	if (!std::strcmp(label, "Brightness shape")) return "Luma";
-	if (!std::strcmp(label, "Liquid motion")) return "Liquid";
-	if (!std::strcmp(label, "Apple glass")) return "Apple";
-	return label;
-}
-inline float BodyTop(float w = kWidth) { return TabsTop() + ((Tabs().size() + TabColumns(w) - 1) / TabColumns(w)) * 36 + 8; }
-inline Box StatusBox(float w) { return { 12, kHeight - 48.f, w - 24, 48 }; }
-inline int LookColumns(float) { return 3; } // 12 looks in four rows fit above the status bar, with room for every name
+	bool operator==(const Context& other) const
+	{
+		return text == other.text && motion == other.motion && projection == other.projection
+			&& slots == other.slots && suggestion == other.suggestion && sampled == other.sampled;
+	}
+};
+
+inline float Clamp(float v, float lo, float hi) { return std::max(lo, std::min(hi, v)); }
+inline float PanelWidth(float width) { return Clamp(width, 240, 800); }
+inline Box Hero() { return { 16, 14, kPreviewWidth, kPreviewHeight }; }
+inline Box HelpBox(float w) { return w < 320 ? Box{ w - 40, 13, 24, 23 } : Box{ w - 79, 13, 63, 23 }; }
+inline Box SuggestionBox(float w) { return { 148, 53, w - 164, 24 }; }
+inline Box StatusBox(float w) { return { 0, 272, w, 28 }; }
+inline Box MoreBox(float w) { return { w - 56, 239, 40, 26 }; }
+inline Box Arrow(int side, float w) { return { side < 0 ? 14.f : w - 32, 89, 18, 52 }; }
 inline Box LookBox(int i, float w)
 {
-	const int cols = LookColumns(w);
-	const float cell = std::floor((w - 24 + 8) / cols);
-	return { 12 + (i % cols) * cell, BodyTop(w) + (i / cols) * 58, cell - 8, 54 };
+	const float cell = std::floor((w - 68) / kVisibleLooks);
+	return { 34 + i * cell, 89, cell - 5, 52 };
 }
-inline Box Thumbnail(const Box& card) { return { card.x + 4, card.y + 4, card.w - 8, 30 }; }
-inline float RowHeight(const Row& r) { return r.kind == K_POPUP ? 24.f + std::ceil(Items(r.items).size() / 2.f) * 28 : 40.f; }
-inline Box RowBox(const Tab& tab, int n, float w)
+inline Box Thumbnail(const Box& card) { return { card.x + 2, card.y + 2, card.w - 4, 31 }; }
+inline Box RowBox(int i, float w) { return { 16, 149 + i * 21.f, w - 32, 20 }; }
+inline Box Track(const Box& row) { return { row.x + 79, row.y + 8, row.w - 130, 4 }; }
+inline Box ShortcutBox(Signal signal, float w, const Context& context)
 {
-	float y = BodyTop(w);
-	for (int i = 0; i < n; i++) y += RowHeight(kRows[tab.rows[i]]);
-	return { 24, y, w - 48, RowHeight(kRows[tab.rows[n]]) - 4 };
+	int count = 0, before = 0;
+	for (int i = 0; i < kSignalCount; i++) if (context.has(Signal(i))) {
+		count++;
+		if (i < signal) before++;
+	}
+	const float cell = std::floor((w - 72) / std::max(1, count));
+	return { 16 + before * cell, 239, cell - 4, 26 };
 }
-inline Box RowSurface(const Box& row) { return { row.x - 12, row.y, row.w + 24, row.h + 4 }; }
-inline Box RowLabel(const Box& row, const Row& r) { return { row.x, row.y + 4, row.w - (r.kind == K_POPUP ? 0 : r.kind == K_ANGLE ? 108 : 76), 16 }; }
-inline Box Track(const Box& row) { return { row.x + 8, row.y + 26, row.w - 16, 6 }; }
-inline bool NearTrack(const Box& track, float x, float y)
-{
-	return Box{ track.x - 6, track.y - 6, track.w + 12, track.h + 12 }.contains(x, y);
-}
+inline float Fraction(const Row& r, float v) { return Clamp((v - r.min) / (r.max - r.min), 0, 1); }
 inline float SliderValue(const Row& r, float current, const Box& track, float x, float y, float dx, bool first, bool fine, bool reset)
 {
 	if (reset) return r.dflt;
-	if (first && !fine && NearTrack(track, x, y)) return ValueAt(r, x, track);
-	return dx == 0 ? current : DragValue(r, current, dx, track.w, fine);
+	if (first && !fine && Box{ track.x - 6, track.y - 8, track.w + 12, track.h + 16 }.contains(x, y))
+		return r.min + Clamp((x - track.x) / track.w, 0, 1) * (r.max - r.min);
+	return Clamp(current + dx / track.w * (r.max - r.min) * (fine ? 0.1f : 1.f), r.min, r.max);
 }
-inline Box DialBox(const Box& row) { return { row.x + row.w - 32, row.y + 2, 32, 32 }; }
-inline Box ToggleBox(const Box& row) { return { row.x + row.w - 48, row.y + 4, 48, 28 }; }
-inline Box Segment(const Box& row, int i, int count)
+inline Hit HitTest(float x, float y, float w, int page, const Context& context)
 {
-	const int cols = std::min(2, count);
-	return { row.x + (i % cols) * std::floor((row.w + 8) / cols), row.y + 20 + (i / cols) * 28.f,
-		std::floor((row.w + 8) / cols) - 8, 24 };
-}
-inline Box LinkBox(int i, float w) { return { 24, BodyTop(w) + 164 + i * 48.f, w - 48, 40 }; }
-inline float BlobRadius(const Box& hero) { return hero.h * 0.27f; }
-inline int BlobHit(float x, float y, const float* bx, const float* by, const Box& hero)
-{
-	int best = -1;
-	float distance = BlobRadius(hero) * BlobRadius(hero);
-	for (int i = 0; i < 2; i++) {
-		float dx = x - hero.x - bx[i] * hero.w, dy = y - hero.y - by[i] * hero.h;
-		float d = dx * dx + dy * dy;
-		if (hero.contains(x, y) && d <= distance) { best = i; distance = d; }
-	}
-	return best;
-}
-inline Hit HitTest(float x, float y, float w, const std::vector<Tab>& tabs, int active, const float* bx, const float* by)
-{
-	int blob = BlobHit(x, y, bx, by, Hero(w));
-	if (blob >= 0) return { Blob, blob };
-	if (active == 0) for (int i = 0; i < kLookCount; i++) if (LookBox(i, w).contains(x, y)) return { LookCard, i };
-	for (int i = 0; i < (int)tabs.size(); i++) if (TabBox(i, w).contains(x, y)) return { TabButton, i };
-	if (active == (int)tabs.size() - 1) for (int i = 0; i < 2; i++) if (LinkBox(i, w).contains(x, y)) return { AboutLink, i };
-	if (active >= 0 && active < (int)tabs.size())
-		for (int i = 0; i < (int)tabs[active].rows.size(); i++) if (RowSurface(RowBox(tabs[active], i, w)).contains(x, y)) return { Control, i };
+	if (HelpBox(w).contains(x, y)) return { Help };
+	if (SuggestionBox(w).contains(x, y)) return { Suggestion, context.suggestion };
+	if (page > 0 && Arrow(-1, w).contains(x, y)) return { Page, -1 };
+	if (page < kLastPage && Arrow(1, w).contains(x, y)) return { Page, 1 };
+	for (int i = 0; i < kVisibleLooks && page * kVisibleLooks + i < kLookCount; i++)
+		if (LookBox(i, w).contains(x, y)) return { LookCard, kLookOrder[page * kVisibleLooks + i] };
+	for (int i = 0; i < 4; i++) if (RowBox(i, w).contains(x, y)) return { Control, i };
+	for (int i = 0; i < kSignalCount; i++)
+		if (context.has(Signal(i)) && ShortcutBox(Signal(i), w, context).contains(x, y)) return { Shortcut, i };
+	if (MoreBox(w).contains(x, y)) return { More };
 	return {};
 }
-inline const char* BackdropStatus(bool helper, bool queued)
+
+// Samples at most 16 existing pixels, ignoring fully transparent pixels.
+template<class P> inline int SuggestLook(const World& backdrop)
 {
-	return helper ? "Live glass - edit your layer to change its outline" : queued ? "Setting up..." : "Backdrop layer missing - re-apply the effect";
-}
-inline std::string HelpText(const std::vector<Tab>& tabs, int active, Hit hover, bool textLayer, bool adjustment, bool premiere)
-{
-	if (hover.type == Control && hover.index >= 0 && hover.index < (int)tabs[active].rows.size()) {
-		const Row& row = kRows[tabs[active].rows[hover.index]];
-		return std::string(row.label) + ": " + RowHelp(row.id, premiere);
+	if (!backdrop.data || backdrop.w <= 0 || backdrop.h <= 0) return -1;
+	float sums[3] = {}, weight = 0;
+	for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+		const auto* px = PixelAt<P>(backdrop, backdrop.ox + (2 * i + 1) * backdrop.w / 8,
+			backdrop.oy + (2 * j + 1) * backdrop.h / 8);
+		const float a = Clamp(float(px[P::A]) / P::Max, 0, 1);
+		if (!(a > 0) || !std::isfinite(float(px[P::R]) + float(px[P::G]) + float(px[P::B]))) continue;
+		sums[0] += a * Clamp(float(px[P::R]) / P::Max, 0, 1);
+		sums[1] += a * Clamp(float(px[P::G]) / P::Max, 0, 1);
+		sums[2] += a * Clamp(float(px[P::B]) / P::Max, 0, 1);
+		weight += a;
 	}
-	if (hover.type == TabButton && hover.index >= 0 && hover.index < (int)tabs.size())
-		return std::string(tabs[hover.index].label) + ": " + TabHelp(tabs[hover.index].label);
-	if (hover.type == LookCard && hover.index >= 0 && hover.index < kLookCount) {
-		const char* help[] = {
-			"Rounded, shiny glass for a liquid look.", "Clear glass for a sharp view of the background.",
-			"Soft blur for hiding busy details behind the glass.", "A soft panel with a thin edge for readable overlays.",
-			"Cool tint and grain for an icy surface.", "Dark glass for a subdued background.",
-			"Strong bending and rainbow edges for a cut-glass look.", "Soft rounded edges for a floating bubble.",
-			"Frost and visible grain for a film texture.",
-			"Apple-style clear glass: edge glare, a white rim lift and no emboss.",
-			"Apple-style frosted glass: a soft middle with a crystal-clear rim.",
-			"Apple-style dome: the whole shape bends light like a lens or bubble."
-		};
-		static_assert(sizeof help / sizeof help[0] == kLookCount, "one help line per look");
-		return std::string(kLooks[hover.index].name) + ": " + help[hover.index];
-	}
-	if (hover.type == Blob) return "Material preview: drag the drops together to try Merge without moving your layer.";
-	if (hover.type == AboutLink) return hover.index ? "GitHub: open the source code and check for updates." : "LinkedIn: visit CGSudo's profile.";
-	const char* tip = TabHelp(tabs[active].label);
-	if (textLayer && !std::strcmp(tabs[active].label, "Lens")) tip = RowHelp(P_LIQUID_LETTERS);
-	if (premiere && active == 0) tip = GlassFromHelp();
-	return std::string(tabs[active].label) + (textLayer ? " / Text: " : adjustment ? " / Adjustment: " : " / Layer outline: ") + tip;
+	if (!(weight > 0)) return -1;
+	const float luma = (0.2126f * sums[0] + 0.7152f * sums[1] + 0.0722f * sums[2]) / weight;
+	if (luma > 0.72f) return 5; // Smoked offsets a bright backdrop.
+	if (luma < 0.24f) return 2; // Frosted lifts a dark backdrop.
+	return sums[2] - sums[0] > 0.15f * weight ? 4 : 1; // Ice on cool colours, Clear otherwise.
 }
-struct HelpLines { std::string first, second; int size = 12; };
-template<class Measure> inline HelpLines WrapHelp(const std::string& text, float width, Measure measure)
-{
-	HelpLines result;
-	for (int size = 12; size >= 8; size--) {
-		result = { text, "", size };
-		if (measure(text.c_str(), size) <= width) return result;
-		size_t split = text.find_last_of(' ');
-		while (split != std::string::npos && measure(text.substr(0, split).c_str(), size) > width)
-			split = split ? text.find_last_of(' ', split - 1) : std::string::npos;
-		if (split == std::string::npos) continue;
-		result.first = text.substr(0, split); result.second = text.substr(split + 1);
-		if (measure(result.second.c_str(), size) <= width) return result;
-	}
-	// The strip promises two lines; retain the complete lead sentence instead of cutting a word.
-	const size_t sentence = text.find(". ");
-	if (sentence != std::string::npos) return WrapHelp(text.substr(0, sentence + 1), width, measure);
-	return result;
-}
+
 inline bool MatchesLook(int n, const float* core)
 {
 	float expected[kCoreCount];
@@ -229,7 +134,7 @@ inline bool MatchesLook(int n, const float* core)
 	return true;
 }
 
-inline void Scene(int w, int h, std::vector<unsigned char>& rgba, bool panel = false)
+inline void Scene(int w, int h, std::vector<unsigned char>& rgba)
 {
 	rgba.resize(size_t(w) * h * 4);
 	for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
@@ -240,11 +145,10 @@ inline void Scene(int w, int h, std::vector<unsigned char>& rgba, bool panel = f
 		const float gold = std::exp(-18 * ((u - 0.67f) * (u - 0.67f) + (v - 0.08f) * (v - 0.08f)));
 		// A single soft ribbon gives refraction an edge to bend without a checkerboard.
 		const float ribbonAt = v - 0.7f + 0.3f * u;
-		const float ribbon = panel ? 0 : std::exp(-180 * ribbonAt * ribbonAt);
-		const float gain = panel ? 0.23f : 1.f;
-		const float rgb[] = { 14 + gain * (30 * mint + 118 * violet + 166 * gold + 48 * ribbon),
-			20 + gain * (140 * mint + 35 * violet + 106 * gold + 55 * ribbon),
-			24 + gain * (136 * mint + 160 * violet + 38 * gold + 50 * ribbon) };
+		const float ribbon = std::exp(-180 * ribbonAt * ribbonAt);
+		const float rgb[] = { 14 + (30 * mint + 118 * violet + 166 * gold + 48 * ribbon),
+			20 + (140 * mint + 35 * violet + 106 * gold + 55 * ribbon),
+			24 + (136 * mint + 160 * violet + 38 * gold + 50 * ribbon) };
 		for (int c = 0; c < 3; c++) rgba[at * 4 + c] = (unsigned char)Clamp(rgb[c], 0, 255);
 		rgba[at * 4 + 3] = 255;
 	}
@@ -288,21 +192,6 @@ inline bool LetterMasks(int w, int h, std::vector<unsigned char>& masks)
 	return false;
 #endif
 }
-inline void ScaleImage(const std::vector<unsigned char>& src, int sw, int sh, int dw, int dh, std::vector<unsigned char>& dst)
-{
-	dst.resize(size_t(dw) * dh * 4);
-	for (int y = 0; y < dh; y++) for (int x = 0; x < dw; x++) {
-		const float sx = Clamp((x + 0.5f) * sw / dw - 0.5f, 0, float(sw - 1));
-		const float sy = Clamp((y + 0.5f) * sh / dh - 0.5f, 0, float(sh - 1));
-		const int x0 = (int)sx, y0 = (int)sy, x1 = std::min(x0 + 1, sw - 1), y1 = std::min(y0 + 1, sh - 1);
-		const float fx = sx - x0, fy = sy - y0;
-		for (int c = 0; c < 4; c++) {
-			const float top = src[(size_t(y0) * sw + x0) * 4 + c] * (1 - fx) + src[(size_t(y0) * sw + x1) * 4 + c] * fx;
-			const float bottom = src[(size_t(y1) * sw + x0) * 4 + c] * (1 - fx) + src[(size_t(y1) * sw + x1) * 4 + c] * fx;
-			dst[(size_t(y) * dw + x) * 4 + c] = (unsigned char)(top * (1 - fy) + bottom * fy + 0.5f);
-		}
-	}
-}
 // An opaque test scene makes engine RGBA safe to upload as a Drawbot BGRA image.
 inline int Preview(const float* core, int w, int h, const float* bx, const float* by, std::vector<unsigned char>& bgra,
 	const std::vector<unsigned char>* letters = nullptr, bool liquidLetters = false, bool thumbnail = false, int lookIndex = -1)
@@ -340,78 +229,27 @@ inline int Preview(const float* core, int w, int h, const float* bx, const float
 	return 0;
 }
 
-struct Surface {
-	Box box;
-	bool active;
+struct CachedPreview {
 	std::vector<unsigned char> pixels;
+
+	bool Ensure(const float* core, bool text, bool liquid)
+	{
+		liquid = text && liquid;
+		if (!pixels.empty() && text == savedText && liquid == savedLiquid &&
+			!std::memcmp(core, savedCore, sizeof savedCore)) return true;
+		if (text && letters.empty() && !LetterMasks(kPreviewWidth, kPreviewHeight, letters)) return false;
+		const float bx[] = { 0.40f, 0.60f }, by[] = { 0.5f, 0.5f };
+		if (Preview(core, kPreviewWidth, kPreviewHeight, bx, by, pixels, text ? &letters : nullptr, liquid)) return false;
+		std::copy_n(core, kCoreCount, savedCore);
+		savedText = text;
+		savedLiquid = liquid;
+		return true;
+	}
+
+private:
+	std::vector<unsigned char> letters;
+	float savedCore[kCoreCount] = {};
+	bool savedText = false, savedLiquid = false;
 };
-struct Skin {
-	int width = 0, bakes = 0;
-	std::vector<unsigned char> background;
-	std::vector<Surface> surfaces;
-	const Surface* Find(Box b, bool active = false) const
-	{
-		for (const auto& s : surfaces) if (s.active == active && s.box.x == b.x && s.box.y == b.y && s.box.w == b.w && s.box.h == b.h) return &s;
-		return nullptr;
-	}
-	int Add(const std::vector<unsigned char>& scene, Box b, float radius, bool active = false)
-	{
-		if (Find(b, active)) return 0;
-		const int pad = 8, w = (int)std::ceil(b.w) + pad * 2, h = (int)std::ceil(b.h) + pad * 2;
-		std::vector<unsigned char> local(size_t(w) * h * 4), mask(size_t(w) * h), out(local.size());
-		for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-			const size_t at = size_t(y) * w + x;
-			int sx = (int)Clamp(b.x + x - pad, 0, float(width - 1)), sy = (int)Clamp(b.y + y - pad, 0, float(kHeight - 1));
-			std::memcpy(&local[at * 4], &scene[(size_t(sy) * width + sx) * 4], 4);
-			mask[at] = (unsigned char)(255 * RoundMask(x - pad + 0.5f, y - pad + 0.5f, b.w, b.h, radius));
-		}
-		float p[kCoreCount]; std::copy(kDefaults, kDefaults + kCoreCount, p);
-		p[2] = 18; p[3] = std::min(6.f, b.h / 4); p[4] = 3; p[5] = 8; p[7] = active ? 0.06f : 0.025f;
-		p[9] = active ? 0.03f : 0.12f; p[10] = active ? 0.3f : 0.16f; p[11] = 0.17f;
-		p[12] = active ? 0.65f : 0.18f; p[20] = 0; p[22] = 0.7f;
-		int err = lg_render(p, local.data(), mask.data(), 1, w, h, out.data(), nullptr);
-		if (err) return err;
-		Surface s{ b, active, std::vector<unsigned char>(size_t((int)std::ceil(b.w)) * (int)std::ceil(b.h) * 4) };
-		for (int y = 0; y < (int)std::ceil(b.h); y++) for (int x = 0; x < (int)std::ceil(b.w); x++) {
-			const size_t src = (size_t(y + pad) * w + x + pad) * 4, dst = (size_t(y) * (int)std::ceil(b.w) + x) * 4;
-			for (int c = 0; c < 3; c++) s.pixels[dst + 2 - c] = out[src + c];
-			s.pixels[dst + 3] = out[src + 3];
-		}
-		surfaces.push_back(std::move(s));
-		return 0;
-	}
-	int Ensure(int w)
-	{
-		if (width == w && !background.empty()) return 0;
-		width = w; surfaces.clear(); background.clear();
-		std::vector<unsigned char> scene; Scene(w, kHeight, scene, true);
-		int err = 0;
-		auto add = [&](Box b, float radius, bool active = false) { if (!err) err = Add(scene, b, radius, active); };
-		add(Header((float)w), 16, true);
-		const auto tabs = Tabs();
-		for (int t = 0; t < (int)tabs.size(); t++) {
-			add(TabBox(t, (float)w), 16); add(TabBox(t, (float)w), 16, true);
-			for (int n = 0; n < (int)tabs[t].rows.size(); n++) {
-				const Row& r = kRows[tabs[t].rows[n]];
-				const Box b = RowBox(tabs[t], n, (float)w);
-				add(RowSurface(b), 12);
-				if (r.kind == K_FLOAT) add(Track(b), 3);
-				if (r.kind == K_ANGLE) add(DialBox(b), 16);
-				if (r.kind == K_CHECK) { add(ToggleBox(b), 14); add(ToggleBox(b), 14, true); }
-				if (r.kind == K_POPUP) for (int i = 0, count = (int)Items(r.items).size(); i < count; i++) {
-					add(Segment(b, i, count), 10); add(Segment(b, i, count), 10, true);
-				}
-			}
-		}
-		for (int i = 0; i < kLookCount; i++) add(LookBox(i, (float)w), 12);
-		for (int i = 0; i < 2; i++) add(LinkBox(i, (float)w), 12, true);
-		// Moving thumbs reuse one glass sprite; dragging never re-bakes the skin.
-		add({ 0, 0, 20, 20 }, 10, true);
-		if (err) { width = 0; return err; }
-		background = std::move(scene);
-		for (size_t i = 0; i < background.size(); i += 4) std::swap(background[i], background[i + 2]);
-		bakes++;
-		return 0;
-	}
-};
+
 }

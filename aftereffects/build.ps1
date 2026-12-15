@@ -70,6 +70,8 @@ if ($CopyOnly) {
     }
     return
 }
+node (Join-Path $here 'gen_help.js')
+if ($LASTEXITCODE) { throw 'AE help generation failed' }
 New-Item -ItemType Directory -Force $out | Out-Null
 
 # Rust engine as a static lib (MSVC, /MD).

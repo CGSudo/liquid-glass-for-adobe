@@ -90,6 +90,7 @@ static PF_Err GlobalSetup(PF_InData* in_data, PF_OutData* out_data)
 		pf->AddSupportedPixelFormat(in_data->effect_ref, PrPixelFormat_BGRA_4444_32f);
 		pf->AddSupportedPixelFormat(in_data->effect_ref, PrPixelFormat_BGRA_4444_8u);
 	} else {
+		out_data->out_flags |= PF_OutFlag_SEND_UPDATE_PARAMS_UI;
 		AEFX_SuiteScoper<AEGP_UtilitySuite6> util(in_data, kAEGPUtilitySuite, kAEGPUtilitySuiteVersion6, out_data);
 		if (const A_Err err = util->AEGP_RegisterWithAEGP(nullptr, LG_NAME, &gPlugin))
 			glass_log::Write(Level::Error, "PF_Cmd_GLOBAL_SETUP: AEGP_RegisterWithAEGP returned %ld", long(err));
@@ -503,9 +504,6 @@ static PF_Err ParamsSetup(PF_InData* in_data, PF_OutData* out_data)
 		AEFX_CLR_STRUCT(def);
 		if (premiere && r.id == P_BACK_LAYER) def.ui_flags = PF_PUI_INVISIBLE;
 		switch (r.kind) {
-		case K_TOPIC:
-			if (in_data->appl_id != kAppID_Premiere) def.flags = PF_ParamFlag_START_COLLAPSED;
-			PF_ADD_TOPIC(r.label, r.id); break;
 		case K_TOPIC_CLOSED:
 			def.flags = PF_ParamFlag_START_COLLAPSED;
 			PF_ADD_TOPIC(r.label, r.id);
@@ -616,7 +614,7 @@ static PF_Err ReadSettings(PF_InData* in_data, PF_ParamDef* params[], Settings& 
 	const float ds = Ratio(in_data->downsample_x);
 	for (int i = 0; i < kRowCount && !err; i++) {
 		const Row& r = kRows[i];
-		if (r.kind == K_TOPIC || r.kind == K_TOPIC_CLOSED || r.kind == K_END || r.kind == K_LAYER || r.kind == K_LOOK) continue;
+		if (r.kind == K_TOPIC_CLOSED || r.kind == K_END || r.kind == K_LAYER || r.kind == K_LOOK) continue;
 		const int slot = r.id >= P_T_OV1 && r.id <= P_E_OV8 ? (r.id - P_T_OV1) / kOverrideRows : -1;
 		const int id = slot >= 0 ? r.id - slot * kOverrideRows : r.id;
 		if (slot >= 0 && id != P_OV1_ON && !s.overrideOn[slot]) continue;
@@ -907,6 +905,9 @@ static PF_Err Draw(PF_InData* in_data, PF_OutData* out_data, const Settings& s, 
 	const bool hasShape = shape && shape->data, hasBack = back && back->data;
 	if (hasShape) wShape = ToWorld(*shape, smart);
 	if (hasBack) wBack = ToWorld(*back, smart);
+	// Use the existing render checkout. The UI keeps a neutral suggestion until one is available.
+	studio_ui::SampleBackdrop(in_data, under ? FMT_ARGB8 : fmt,
+		s.noGlass ? World{} : under ? *under : hasBack ? wBack : wIn);
 	Scratch& sc = ThreadScratch();
 	World wSlots[kSlots];
 	const World* more[kSlots];
@@ -1044,8 +1045,10 @@ static PF_Err Dispatch(PF_Cmd cmd, PF_InData* in_data, PF_OutData* out_data, PF_
 	case PF_Cmd_ABOUT: return About(in_data, out_data);
 	case PF_Cmd_GLOBAL_SETUP: return GlobalSetup(in_data, out_data);
 	case PF_Cmd_SEQUENCE_SETUP: return SequenceSetup(in_data, out_data);
+	case PF_Cmd_SEQUENCE_SETDOWN: studio_ui::PublishSample(in_data->effect_ref, -1); return PF_Err_NONE;
 	case PF_Cmd_PARAMS_SETUP: return ParamsSetup(in_data, out_data);
 	case PF_Cmd_USER_CHANGED_PARAM: return UserChangedParam(in_data, out_data, params, (const PF_UserChangedParamExtra*)extra);
+	case PF_Cmd_UPDATE_PARAMS_UI: return studio_ui::UpdateNativeUI(in_data, out_data, params);
 	case PF_Cmd_EVENT: return studio_ui::Event(in_data, out_data, params, (PF_EventExtra*)extra);
 	case PF_Cmd_SMART_PRE_RENDER: return SmartPreRender(in_data, out_data, (PF_PreRenderExtra*)extra);
 	case PF_Cmd_SMART_RENDER: return SmartRender(in_data, out_data, (PF_SmartRenderExtra*)extra);

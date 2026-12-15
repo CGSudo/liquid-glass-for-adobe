@@ -10,19 +10,6 @@
 static int fails = 0;
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
 
-static float TextWidth(const char* text, int size = 12)
-{
-	HDC dc = CreateCompatibleDC(nullptr);
-	HFONT font = CreateFontW(-size, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-		OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Segoe UI");
-	CHECK(dc && font);
-	if (!dc || !font) { if (dc) DeleteDC(dc); if (font) DeleteObject(font); return 10000; }
-	HGDIOBJ old = SelectObject(dc, font);
-	SIZE extent = {};
-	CHECK(GetTextExtentPoint32A(dc, text, (int)std::strlen(text), &extent));
-	SelectObject(dc, old); DeleteObject(font); DeleteDC(dc);
-	return (float)extent.cx;
-}
 static bool Overlap(const studio::Box& a, const studio::Box& b)
 {
 	return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -217,211 +204,90 @@ int main()
 	}
 	PremiereCase<PxBGRA8>(FMT_BGRA8);
 	PremiereCase<PxBGRAF>(FMT_BGRAF);
-	// Studio covers every material row, with shared layout edges and clamped interaction math.
-	const auto tabs = studio::Tabs();
-	int topics = 2;
-	for (const Row& r : kRows) if ((r.kind == K_TOPIC || r.kind == K_TOPIC_CLOSED) && r.id != P_T_SHAPE && r.id != P_T_SHAPE2 && r.id != P_T_ANIM
-		&& r.id != P_T_GROUP && r.id != P_T_EXTRA && !(r.id >= P_T_OV1 && r.id <= P_E_OV8)) topics++;
-	CHECK(tabs.size() == topics);
-	// Every look card has help text and sits inside the panel (12 looks crashed Effect Controls when lists held 9).
-	for (const float width : { 280.f, 420.f, 800.f })
-		for (int i = 0; i < kLookCount; i++) {
-			const auto help = studio::HelpText(tabs, 0, { studio::LookCard, i }, false, false, false);
-			CHECK(help.find(kLooks[i].name) == 0 && help.size() > std::strlen(kLooks[i].name) + 4);
-			const auto box = studio::LookBox(i, width);
-			CHECK(box.x >= 0 && box.x + box.w <= width && box.y + box.h <= studio::kHeight);
-		}
-	CHECK(studio::kHeight <= 640);
-	CHECK(std::strcmp(tabs[0].label, "Looks") == 0 && tabs[0].rows.empty());
-	CHECK(!std::strcmp(tabs.back().label, "About"));
-	CHECK(studio::kLabelSize >= 12 && studio::kValueSize >= 12);
-	CHECK(studio::PanelWidth(100) == 280 && studio::PanelWidth(1000) == 800);
-	for (float width : { 280.f, 420.f, 800.f }) {
-		const float bx[] = { 0.39f, 0.61f }, by[] = { 0.5f, 0.5f };
-		CHECK(studio::PanelWidth(width) == width);
-		const auto status = studio::StatusBox(width);
-		CHECK(status.x >= 0 && status.x + status.w <= width && status.y + status.h == studio::kHeight);
-		const auto inside = [&](const studio::Box& b) {
-			CHECK(b.x >= 0 && b.y >= 0 && b.w > 0 && b.h > 0);
-			CHECK(b.x + b.w <= width && b.y + b.h < status.y);
-		};
-		inside(studio::Header(width));
-		inside(studio::Hero(width));
-		const auto help = studio::HelpBox(width);
-		inside(help);
-		CHECK(studio::kHeight <= 640 && !Overlap(help, studio::Hero(width)));
-		CHECK(help.y + help.h <= studio::TabsTop());
-		const auto checkHelp = [&](const std::string& text) {
-			CHECK(!text.empty());
-			const auto lines = studio::WrapHelp(text, help.w, TextWidth);
-			CHECK(lines.size >= 8 && lines.size <= 12);
-			CHECK(TextWidth(lines.first.c_str(), lines.size) <= help.w);
-			if (TextWidth(lines.second.c_str(), lines.size) > help.w) printf("Help overflow at %.0fpx: %s\n", width, text.c_str());
-			CHECK(TextWidth(lines.second.c_str(), lines.size) <= help.w);
-			const std::string shown = lines.first + (lines.second.empty() ? "" : " " + lines.second);
-			CHECK(shown == text || shown == text.substr(0, text.find(". ") + 1));
-			CHECK(28 <= help.h);
-		};
-		CHECK(!Overlap(studio::Header(width), studio::Hero(width)));
-		CHECK((tabs.size() + studio::TabColumns(width) - 1) / studio::TabColumns(width) <= 2);
-		CHECK(studio::TabLabels(width) == (width == 800));
-		for (int t = 0; t < (int)tabs.size(); t++) {
-			CHECK(*studio::TabHelp(tabs[t].label));
-			checkHelp(studio::HelpText(tabs, t, { studio::TabButton, t }, false, false, false));
-			for (bool text : { false, true }) for (bool adjustment : { false, true }) for (bool premiere : { false, true })
-				checkHelp(studio::HelpText(tabs, t, {}, text, adjustment, premiere));
-			const auto button = studio::TabBox(t, width);
-			inside(button);
-			CHECK(button.w >= 28 && button.h >= 32);
-			if (studio::TabLabels(width)) CHECK(TextWidth(studio::TabLabel(tabs[t].label)) <= button.w - 32);
-			CHECK(button.y >= studio::Hero(width).y + studio::Hero(width).h + 24);
-			CHECK(button.y + button.h <= studio::BodyTop(width) - 8);
-			for (int j = 0; j < t; j++) CHECK(!Overlap(button, studio::TabBox(j, width)));
-			CHECK((studio::HitTest(button.x + 2, button.y + 2, width, tabs, t, bx, by) == studio::Hit{ studio::TabButton, t }));
-			if (t == 0) for (int i = 0; i < kLookCount; i++) {
-				checkHelp(studio::HelpText(tabs, t, { studio::LookCard, i }, false, false, false));
-				const auto card = studio::LookBox(i, width), thumb = studio::Thumbnail(card);
-				inside(card); inside(thumb);
-				if (width >= 400) CHECK(TextWidth(kLooks[i].name) <= card.w - 16); // narrower panels end long names with an ellipsis
-				for (int j = 0; j < i; j++) CHECK(!Overlap(card, studio::LookBox(j, width)));
-				CHECK((studio::HitTest(thumb.x + 2, thumb.y + 2, width, tabs, t, bx, by) == studio::Hit{ studio::LookCard, i }));
-				CHECK(thumb.x >= card.x && thumb.x + thumb.w <= card.x + card.w);
-				CHECK(thumb.y >= card.y && thumb.y + thumb.h <= card.y + card.h);
-			}
-			for (int n = 0; n < (int)tabs[t].rows.size(); n++) {
-				const auto b = studio::RowBox(tabs[t], n, width);
-				const Row& row = kRows[tabs[t].rows[n]];
-				CHECK(*studio::RowHelp(row.id));
-				checkHelp(studio::HelpText(tabs, t, { studio::Control, n }, false, false, false));
-				inside(b);
-				CHECK((studio::HitTest(b.x + 2, b.y + 2, width, tabs, t, bx, by) == studio::Hit{ studio::Control, n }));
-				inside(studio::RowSurface(b));
-				const auto label = studio::RowLabel(b, row);
-				inside(label);
-				CHECK(TextWidth(row.label) <= label.w);
-				CHECK(b.y >= studio::BodyTop(width));
-				for (int j = 0; j < n; j++) CHECK(!Overlap(studio::RowSurface(b), studio::RowSurface(studio::RowBox(tabs[t], j, width))));
-				if (row.kind == K_FLOAT) {
-					const auto track = studio::Track(b);
-					inside(track);
-					CHECK(track.y + track.h <= b.y + b.h);
-					const float current = row.min + (row.max - row.min) * 0.25f;
-					CHECK(!studio::NearTrack(track, b.x, b.y + 10));
-					CHECK(studio::SliderValue(row, current, track, b.x, b.y + 10, 0, true, false, false) == current);
-					CHECK(studio::SliderValue(row, current, track, b.x, b.y + 10, 0, false, false, false) == current);
-					CHECK(studio::SliderValue(row, current, track, b.x, b.y + 10, 3, false, false, false) > current);
-					CHECK(studio::SliderValue(row, current, track, track.x + track.w, track.y - 5, 0, true, false, false) == row.max);
-					CHECK(studio::SliderValue(row, current, track, track.x + track.w, track.y - 7, 0, true, false, false) == current);
-					CHECK(studio::SliderValue(row, current, track, track.x, track.y, 0, true, true, false) == current);
-					CHECK(studio::SliderValue(row, current, track, b.x, b.y, 0, true, false, true) == row.dflt);
-				} else if (row.kind == K_ANGLE) {
-					const auto dial = studio::DialBox(b);
-					inside(dial);
-					CHECK(dial.y + dial.h <= b.y + b.h);
-				} else if (row.kind == K_CHECK) {
-					inside(studio::ToggleBox(b));
-					CHECK(studio::ToggleBox(b).y + studio::ToggleBox(b).h <= b.y + b.h);
-				} else if (row.kind == K_POPUP) {
-					const int count = (int)studio::Items(row.items).size();
-					for (int i = 0; i < count; i++) {
-						const auto segment = studio::Segment(b, i, count);
-						inside(segment);
-						CHECK(TextWidth(studio::Items(row.items)[i].c_str()) <= segment.w - 16);
-						CHECK(!Overlap(label, segment));
-						for (int j = 0; j < i; j++) CHECK(!Overlap(segment, studio::Segment(b, j, count)));
-						CHECK(segment.y + segment.h <= b.y + b.h);
-					}
-				}
-			}
-			if (t == (int)tabs.size() - 1) for (int i = 0; i < 2; i++) {
-				checkHelp(studio::HelpText(tabs, t, { studio::AboutLink, i }, false, false, false));
-				const auto link = studio::LinkBox(i, width);
-				inside(link);
-				CHECK(TextWidth(i ? "GitHub / Source & updates" : "LinkedIn / CGSudo") <= link.w - 40);
-				CHECK((studio::HitTest(link.x + 2, link.y + 2, width, tabs, t, bx, by) == studio::Hit{ studio::AboutLink, i }));
-			}
-		}
-		checkHelp(studio::HelpText(tabs, 0, { studio::Blob, 0 }, false, false, false));
-	}
-	CHECK(!*studio::RowHelp(-1));
-	CHECK(*studio::RowHelp(P_THRESHOLD) && *studio::RowHelp(P_MASK_SOFTNESS) && *studio::RowHelp(P_INVERT));
-	CHECK(*studio::GlassFromHelp());
-	CHECK(std::strcmp(studio::RowHelp(P_SHAPE_LAYER, true), studio::GlassFromHelp()) == 0);
-	CHECK(std::strcmp(studio::RowHelp(P_SHAPE_LAYER), studio::RowHelp(P_SHAPE_LAYER, true)) != 0);
-	CHECK(std::strcmp(studio::BackdropStatus(false, true), "Setting up...") == 0);
-	CHECK(std::strcmp(studio::BackdropStatus(false, false), "Backdrop layer missing - re-apply the effect") == 0);
-	CHECK(std::strcmp(studio::BackdropStatus(true, true), studio::BackdropStatus(true, false)) == 0);
-	int covered[kCoreCount] = {};
-	for (const auto& tab : tabs) {
-		for (int n = 0; n < (int)tab.rows.size(); n++) {
-			const Row& r = kRows[tab.rows[n]];
-			CHECK(IndexOf(r.id) == tab.rows[n] + 1);
-			CHECK(r.kind == K_FLOAT || r.kind == K_ANGLE || r.kind == K_POPUP || r.kind == K_COLOR || r.kind == K_CHECK);
-			if (r.core >= 0) for (int c = 0; c < (r.kind == K_COLOR ? 3 : 1); c++) covered[r.core + c]++;
-			const auto box = studio::RowBox(tab, n, studio::kWidth);
-			CHECK(box.y + box.h < studio::kHeight - 40);
-			CHECK(box.contains(box.x, box.y) && !box.contains(box.x + box.w, box.y));
-			if (r.kind == K_FLOAT) {
-				const auto track = studio::Track(box);
-				CHECK(studio::ValueAt(r, track.x - 100, track) == r.min);
-				CHECK(studio::ValueAt(r, track.x + track.w + 100, track) == r.max);
-				CHECK(std::fabs(studio::Fraction(r, studio::ValueAt(r, track.x + track.w / 2, track)) - 0.5f) < 0.001f);
-				CHECK(std::fabs(studio::DragValue(r, r.min, track.w, track.w, true) - (r.min + (r.max - r.min) * 0.1f)) < 0.001f);
-			}
-			if (r.kind == K_POPUP) {
-				const auto items = studio::Items(r.items);
-				for (int i = 0; i < (int)items.size(); i++) {
-					const auto segment = studio::Segment(box, i, (int)items.size());
-					CHECK(segment.y + segment.h <= box.y + box.h);
-				}
-			}
-		}
-	}
-	// Glass extras (48..61) live in the native controls only; every other value appears in the Studio once (tint twice).
-	for (int i = 0; i < kCoreCount; i++) CHECK(covered[i] == (i >= 48 ? 0 : i >= 9 && i <= 12 ? 2 : 1));
-	int quickTint = -1, colourTint = -2;
-	for (const auto& tab : tabs) for (int n : tab.rows) if (kRows[n].id == P_TINT) {
-		if (!std::strcmp(tab.label, "Quick adjust")) quickTint = n;
-		if (!std::strcmp(tab.label, "Colour")) colourTint = n;
-	}
-	CHECK(quickTint >= 0 && quickTint == colourTint);
-	CHECK(studio::RowByLabel("Tint colour") == quickTint);
-	CHECK(studio::RowByLabel("Nonexistent setting") == -1);
-	const auto inTab = [&](const char* label, int id) {
-		for (const auto& tab : tabs) if (!std::strcmp(tab.label, label))
-			for (int row : tab.rows) if (kRows[row].id == id) return true;
-		return false;
-	};
-	CHECK(inTab("Lens", P_LIQUID_LETTERS));
+	// Studio's native shortcuts and compact layout use the same hit boxes as Drawbot.
+	studio::Context empty, context;
+	CHECK(!empty.has(studio::Letters) && !empty.has(studio::Layers) && !empty.has(studio::Overrides));
+	CHECK(!empty.has(studio::Motion) && !empty.has(studio::Projection) && empty.suggestion == 1 && !empty.sampled);
+	context.slots = 1;
+	CHECK(!context.has(studio::Layers) && !context.has(studio::Overrides));
+	context.slots |= 1u << 6;
+	context.text = context.motion = context.projection = true;
+	CHECK(studio::kWidth == 380 && studio::kHeight == 300);
+	CHECK(studio::SettingHelp(-1).description == nullptr);
+	CHECK(std::strcmp(studio::SettingHelp(P_LENS).name, "Lens bend") == 0);
 	CHECK(kRows[IndexOf(P_SHAPE_LAYER) - 1].kind == K_LAYER);
-#ifdef LG_BRIGHTNESS
-	CHECK(inTab("Brightness shape", P_THRESHOLD));
-	CHECK(inTab("Brightness shape", P_MASK_SOFTNESS));
-	CHECK(inTab("Brightness shape", P_INVERT));
-#endif
-	CHECK(std::fabs(studio::AngleAt(1, 0, 0, 0) - 90) < 0.001f);
-	CHECK(studio::AngleDelta(-179, 179) == 2);
+	for (float width : { 240.f, 280.f, 380.f, 800.f }) {
+		const auto status = studio::StatusBox(width);
+		CHECK(status.y + status.h == studio::kHeight);
+		std::vector<studio::Box> boxes;
+		const auto checkBox = [&](studio::Box b) {
+			CHECK(b.x >= 0 && b.x + b.w <= width && b.y >= 0 && b.y + b.h <= status.y);
+			for (const auto& other : boxes) CHECK(!Overlap(b, other));
+			boxes.push_back(b);
+		};
+		const auto hit = [&](studio::Box b, int page, const studio::Context& c) {
+			return studio::HitTest(b.x + b.w / 2, b.y + b.h / 2, width, page, c);
+		};
+		checkBox(studio::Hero());
+		const auto help = studio::HelpBox(width), suggest = studio::SuggestionBox(width), more = studio::MoreBox(width);
+		checkBox(help); checkBox(suggest); checkBox(more);
+		CHECK(hit(help, 0, context).type == studio::Help && hit(more, 0, empty).type == studio::More);
+		CHECK((hit(suggest, 0, empty) == studio::Hit{ studio::Suggestion, 1 }));
+		for (int n = 0; n < studio::kSignalCount; n++) {
+			const auto signal = studio::Signal(n);
+			CHECK(context.has(signal));
+			const auto box = studio::ShortcutBox(signal, width, context);
+			checkBox(box);
+			CHECK((hit(box, 0, context) == studio::Hit{ studio::Shortcut, n }));
+			CHECK(hit(box, 0, empty).type == studio::None);
+		}
+		for (int dir : { -1, 1 }) {
+			const auto arrow = studio::Arrow(dir, width);
+			checkBox(arrow);
+			CHECK((hit(arrow, 1, empty) == studio::Hit{ studio::Page, dir }));
+			CHECK(hit(arrow, dir == -1 ? 0 : studio::kLastPage, empty).type == studio::None);
+		}
+		int seen[kLookCount] = {};
+		for (int i = 0; i < studio::kVisibleLooks; i++) {
+			const auto box = studio::LookBox(i, width);
+			checkBox(box);
+			for (int page = 0; page <= studio::kLastPage; page++) {
+				const auto look = hit(box, page, empty);
+				CHECK(look.type == studio::LookCard && look.index >= 0 && look.index < kLookCount);
+				if (look.type == studio::LookCard) seen[look.index]++;
+			}
+		}
+		for (int count : seen) CHECK(count == 1);
+		for (int i = 0; i < 4; i++) {
+			const auto row = kRows[IndexOf(studio::kSliderIds[i]) - 1];
+			CHECK(row.kind == K_FLOAT);
+			const auto box = studio::RowBox(i, width);
+			checkBox(box);
+			CHECK((hit(box, 0, context) == studio::Hit{ studio::Control, i }));
+			const auto track = studio::Track(box);
+			const auto drag = [&](float x, float dx, bool first, bool fine, bool reset) {
+				return studio::SliderValue(row, row.min, track, x, track.y, dx, first, fine, reset);
+			};
+			CHECK(drag(track.x + track.w, 0, true, false, false) == row.max);
+			CHECK(drag(track.x, -track.w, false, false, false) == row.min);
+			CHECK(drag(track.x, track.w, false, false, false) == row.max);
+			CHECK(std::fabs(drag(track.x, track.w, false, true, false) - (row.min + (row.max - row.min) * 0.1f)) < 0.001f);
+			CHECK(drag(track.x, 0, true, false, true) == row.dflt);
+		}
+	}
+	unsigned char sample[] = { 0, 255, 255, 255 };
+	World backdrop{ sample, sizeof sample, 1, 1, -4, 9 };
+	CHECK(studio::SuggestLook<PxARGB8>(backdrop) == -1);
+	sample[0] = 255;
+	CHECK(studio::SuggestLook<PxARGB8>(backdrop) == 5); // bright: Smoked
+	sample[1] = sample[2] = sample[3] = 15;
+	CHECK(studio::SuggestLook<PxARGB8>(backdrop) == 2); // dark: Frosted
+	sample[1] = 95; sample[2] = 125; sample[3] = 185;
+	CHECK(studio::SuggestLook<PxARGB8>(backdrop) == 4); // cool: Ice
+	sample[1] = sample[2] = sample[3] = 128;
+	CHECK(studio::SuggestLook<PxARGB8>(backdrop) == 1); // neutral: Clear
 	float bx[] = { 0.38f, 0.62f }, by[] = { 0.5f, 0.5f };
-	const auto hero = studio::Hero(studio::kWidth);
-	CHECK(studio::BlobHit(hero.x + bx[0] * hero.w, hero.y + by[0] * hero.h, bx, by, hero) == 0);
-	CHECK(studio::BlobHit(-1, -1, bx, by, hero) == -1);
-	CHECK(studio::HitTest(-1, -1, studio::kWidth, tabs, 0, bx, by).type == studio::None);
-	for (int i = 0; i < kLookCount; i++) {
-		const auto b = studio::LookBox(i, studio::kWidth);
-		CHECK((studio::HitTest(b.x + 2, b.y + 2, studio::kWidth, tabs, 0, bx, by) == studio::Hit{ studio::LookCard, i }));
-	}
-	for (int t = 0; t < (int)tabs.size(); t++) {
-		const auto b = studio::TabBox(t, studio::kWidth);
-		CHECK((studio::HitTest(b.x + 2, b.y + 2, studio::kWidth, tabs, 0, bx, by) == studio::Hit{ studio::TabButton, t }));
-		for (int n = 0; n < (int)tabs[t].rows.size(); n++) {
-			const auto r = studio::RowBox(tabs[t], n, studio::kWidth);
-			CHECK((studio::HitTest(r.x + 2, r.y + 2, studio::kWidth, tabs, t, bx, by) == studio::Hit{ studio::Control, n }));
-		}
-		if (t != 0) {
-			const auto look = studio::LookBox(0, studio::kWidth);
-			CHECK(studio::HitTest(look.x + 2, look.y + 2, studio::kWidth, tabs, t, bx, by).type != studio::LookCard);
-		}
-	}
+
 	for (int i = 0; i < kLookCount; i++) {
 		float p[kCoreCount];
 		std::copy(kDefaults, kDefaults + kCoreCount, p);
@@ -464,10 +330,6 @@ int main()
 	letterCore[20] = 0;
 	CHECK(studio::Preview(letterCore, 256, 184, bx, by, zeroMerge, &letters) == 0);
 	CHECK(separate == zeroMerge && separate != merged);
-	std::vector<unsigned char> scaled;
-	const std::vector<unsigned char> swatch = { 0, 0, 0, 255, 100, 100, 100, 255, 200, 200, 200, 255, 100, 100, 100, 255 };
-	studio::ScaleImage(swatch, 2, 2, 3, 3, scaled);
-	CHECK(scaled.size() == 36 && scaled[0] == 0 && scaled[16] == 100 && scaled[32] == 100 && scaled[19] == 255);
 	std::vector<std::vector<unsigned char>> thumbnails(kLookCount);
 	for (int i = 0; i < kLookCount; i++) {
 		float look[kCoreCount]; std::copy(kDefaults, kDefaults + kCoreCount, look); ApplyLook(i, look);
@@ -478,29 +340,20 @@ int main()
 			CHECK(difference > 1000);
 		}
 	}
-	for (int width : { 280, 420, 800 }) {
-		studio::Skin skin;
-		const auto t0 = std::chrono::steady_clock::now();
-		CHECK(skin.Ensure(width) == 0);
-		const double bake = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-		CHECK(skin.background.size() == size_t(width) * studio::kHeight * 4);
-		const auto* cached = skin.background.data();
-		const auto t1 = std::chrono::steady_clock::now();
-		for (int i = 0; i < 100; i++) {
-			CHECK(skin.Ensure(width) == 0);
-			CHECK(skin.Find(studio::Header((float)width), true));
-		}
-		const double reuse = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t1).count() / 100;
-		CHECK(skin.bakes == 1 && skin.background.data() == cached);
-		const auto hero = studio::Hero((float)width), renderSize = studio::HeroRenderSize((float)width);
-		CHECK(renderSize.w <= 420 && renderSize.h <= hero.h);
-		const auto t2 = std::chrono::steady_clock::now();
-		CHECK(studio::Preview(kDefaults, (int)renderSize.w, (int)renderSize.h, bx, by, preview) == 0);
-		if (renderSize.w != hero.w) studio::ScaleImage(preview, (int)renderSize.w, (int)renderSize.h, (int)hero.w, (int)hero.h, scaled);
-		const double render = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t2).count();
-		printf("Studio %dpx bake %.1f ms, cached skin %.4f ms, hero %.1f ms (Drawbot upload needs app)\n", width, bake, reuse, render);
-		CHECK(skin.Ensure(width == 280 ? 420 : 280) == 0 && skin.bakes == 2);
-	}
+	studio::CachedPreview cached;
+	CHECK(cached.Ensure(kDefaults, false, false));
+	CHECK(cached.pixels.size() == studio::kPreviewWidth * studio::kPreviewHeight * 4);
+	const auto* startPixels = cached.pixels.data();
+	const auto original = cached.pixels;
+	for (int i = 0; i < 100; i++) CHECK(cached.Ensure(kDefaults, false, false));
+	CHECK(cached.pixels.data() == startPixels && cached.pixels == original);
+	float modified[kCoreCount];
+	std::copy_n(kDefaults, kCoreCount, modified);
+	modified[5] += 30;
+	CHECK(cached.Ensure(modified, false, false) && cached.pixels != original);
+	const auto frosted = cached.pixels;
+	CHECK(cached.Ensure(modified, true, false) && cached.pixels != frosted);
+	puts("Studio 380x300 layout, help, context, and cached preview passed");
 
 	// Every engine value is driven by exactly one row.
 	CHECK(lg_param_count() == kCoreCount);
@@ -524,7 +377,7 @@ int main()
 	for (int i = 0; i < kRowCount; i++) {
 		CHECK(IndexOf(kRows[i].id) == i + 1);
 		for (int j = i + 1; j < kRowCount; j++) CHECK(kRows[i].id != kRows[j].id);
-		if (kRows[i].kind == K_TOPIC || kRows[i].kind == K_TOPIC_CLOSED) depth++;
+		if (kRows[i].kind == K_TOPIC_CLOSED) depth++;
 		if (kRows[i].kind == K_END) depth--;
 		CHECK(depth == 0 || depth == 1);
 	}

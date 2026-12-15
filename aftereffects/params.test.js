@@ -2,6 +2,7 @@
 const fs = require("fs");
 const path = require("path");
 const assert = require("assert");
+const { createHash } = require("node:crypto");
 const { DEFAULTS, LOOKS } = require("../photoshop/looks.js");
 
 const header = fs.readFileSync(path.join(__dirname, "Source/GlassHost.h"), "utf8");
@@ -68,6 +69,16 @@ const overrideRows = Array.from({ length: 8 }, (_, i) => {
 const tail = [...liquid, ...apple, ...group, ...extra, ...overrideRows.map(([id]) => id)]; // appended groups, last in both effects
 assert.deepStrictEqual(ids.slice(81), [...luma, ...tail]);
 const table = header.match(/const Row kRows\[\] = \{([\s\S]*?)\n\};/)[1];
+// Frozen from the shipping table before W1: numeric ID definitions, stream order, and registered names.
+const savedIdDefinitions = header.match(/enum ParamId \{([\s\S]*?)\};/)[1].replace(/\/\/[^\n]*|\s+/g, "");
+const savedStreams = [...table.matchAll(/\{ (P_\w+), K_\w+, -?\d+, ("[^"]+"|nullptr),/g)]
+  .map(([, id, label]) => `${id}=${label}`).join("\n");
+assert.strictEqual(createHash("sha256").update(savedIdDefinitions + "\n" + savedStreams).digest("hex"),
+  "bfdadce9dd09ad5af0bbfff0645b9310fd9a36ac3b1334f6e3d80d2c73330dc1",
+  "saved parameter IDs, indices, or registered names changed");
+assert.doesNotMatch(table, /, K_TOPIC,/);
+const helpIds = require("./gen_help.js")();
+assert.deepStrictEqual([...helpIds], [...table.matchAll(/\{ (P_\w+), (?!K_TOPIC|K_END)K_\w+,/g)].map(m => m[1]));
 const mainTable = table.replace(/#ifdef LG_BRIGHTNESS[\s\S]*?#endif/g, "");
 const rowIds = (text) => [...text.matchAll(/\{ (P_\w+), K_/g)].map((m) => m[1]);
 const mainIds = rowIds(mainTable), brightnessIds = rowIds(table);
@@ -93,6 +104,10 @@ assert.strictEqual(new Set([...names.matchAll(/#define LG_MATCH "([^"]+)"/g)].ma
 const maxSuite = { Comp: 12, Stream: 6, Layer: 9, Item: 9, Effect: 5, Proj: 6, Utility: 6, Register: 5, Render: 5, DynamicStream: 4,
   World: 3, LayerRenderOptions: 2, Camera: 2, Collection: 2, PFInterface: 1, Memory: 1 };
 const sources = fs.readdirSync(path.join(__dirname, "Source")).map((f) => fs.readFileSync(path.join(__dirname, "Source", f), "utf8")).join("\n");
+assert.match(sources, /case K_TOPIC_CLOSED:\s+def\.flags = PF_ParamFlag_START_COLLAPSED;/);
+const studioTopics = sources.match(/constexpr int kTopicOrder\[\] = \{([^}]+)\}/)[1].match(/P_T_\w+/g);
+const nativeTopics = [...table.matchAll(/\{ (P_T_\w+), K_TOPIC_CLOSED,/g)].map(m => m[1]);
+assert.deepStrictEqual(studioTopics.sort(), nativeTopics.sort(), "More and Help should list every native topic once");
 for (const [, suite, v] of sources.matchAll(/kAEGP(\w+?)SuiteVersion(\d+)/g)) {
   assert.ok(suite in maxSuite, `AEGP ${suite} suite: add its AE 26.0 version to maxSuite`);
   assert.ok(+v <= maxSuite[suite], `AEGP ${suite} suite version ${v} is newer than After Effects 26.0 has (max ${maxSuite[suite]})`);
