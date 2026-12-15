@@ -18,28 +18,74 @@ assert.strictEqual(looksApi.fromSlider(0.3, 0, 1, 0.01), 0.3);
 assert.match(looksApi.icon("frost", "#fff"), /^<svg[^>]*><path fill="none" stroke="#fff"/);
 const ps = __dirname;
 const html = fs.readFileSync(path.join(ps, "index.html"), "utf8").replace(/<script.*<\/script>/, "");
-const win = new JSDOM(html, { runScripts: "outside-only" }).window;
+const win = new JSDOM(html, { runScripts: "outside-only", url: "https://panel.test/" }).window;
 const calls = [];
+const hostControl = {
+  suspendHistory: async () => "suspension",
+  resumeHistory: async (h, commit) => calls.push(["resumeHistory", h, commit]),
+};
 const fakePS = {
   app: { activeDocument: null },
-  core: { executeAsModal: async (f) => f({}), showAlert: (m) => calls.push(["alert", m]) },
-  action: { addNotificationListener() {}, batchPlay: async (d) => (calls.push(["batchPlay", d]), [{}]) },
-  imaging: {},
+  core: { executeAsModal: async (f) => f({ hostControl }), showAlert: (m) => calls.push(["alert", m]) },
+  action: { addNotificationListener() {}, batchPlay: async (d) => (calls.push(["batchPlay", d]), d.map(() => ({}))) },
+  imaging: {
+    createImageDataFromBuffer: async () => ({ dispose() {} }),
+    encodeImageData: async () => "",
+  },
   constants: { LayerKind: { NORMAL: "pixel" }, ElementPlacement: {}, DocumentMode: { RGB: "RGB" } },
 };
+function folder() {
+  const entries = new Map();
+  return {
+    entries,
+    getEntries: async () => [...entries.values()],
+    async createFile(name) {
+      return {
+        name, isFile: true, text: "",
+        async write(data, { append } = {}) {
+          this.text = append ? this.text + data : data;
+          entries.set(this.name, this);
+        },
+        async getMetadata() { return { size: Buffer.byteLength(this.text) }; },
+        async read() { return this.text; },
+        async delete() { entries.delete(this.name); },
+      };
+    },
+    async createFolder(name) {
+      const entry = { ...folder(), name };
+      entries.set(name, entry);
+      return entry;
+    },
+    async renameEntry(entry, name, { overwrite }) {
+      assert(overwrite || !entries.has(name));
+      entries.delete(entry.name);
+      entry.name = name;
+      entries.set(name, entry);
+    },
+  };
+}
+const data = folder();
 const opened = [];
+const modules = new Map();
+const intervals = new Map();
+const consoleLines = [];
+let fileAPI = { localFileSystem: { getDataFolder: async () => data } };
+win.console.log = (line) => consoleLines.push(line);
 win.require = (m) => {
   if (m === "photoshop") return fakePS;
-  if (m === "uxp") return { shell: { openExternal: async (u) => opened.push(u) } };
+  if (m === "uxp") return { host: { version: "27.0.1" }, storage: fileAPI, shell: { openExternal: async (u) => opened.push(u) } };
+  if (m === "os") return { platform: () => "win32", release: () => "10.0.26100" };
   if (m === "fs") return { readFileSync: (p, o) => fs.readFileSync(p.replace("plugin:/", ps + "/"), o && o.encoding) };
   if (m.startsWith("./")) {
+    if (modules.has(m)) return modules.get(m);
     const mod = { exports: {} };
-    new Function("module", "exports", "require", fs.readFileSync(path.join(ps, m), "utf8"))(mod, mod.exports, win.require);
+    new win.Function("module", "exports", "require", fs.readFileSync(path.join(ps, m), "utf8"))(mod, mod.exports, win.require);
+    modules.set(m, mod.exports);
     return mod.exports;
   }
   throw new Error("no module " + m);
 };
-win.setInterval = () => 0;
+win.setInterval = (fn, ms) => intervals.set(ms, fn);
 win.eval(fs.readFileSync(path.join(ps, "index.js"), "utf8") + "\n;window.T = (s) => eval(s);");
 const $ = (id) => win.document.getElementById(id);
 const click = (el) => el.dispatchEvent(new win.Event("click"));
@@ -132,9 +178,11 @@ assert.deepStrictEqual([...pv.rgb.slice(0, 3)], [255, 0, 0], "glass over white s
 assert.strictEqual(win.T("previewPixels(new Uint8Array(4000*10*4), {under:new Uint8Array(4000*10*4),glass:new Uint8Array(4000*10*4)}, 4000, 10)").tw, 320, "wide renders are scaled to 320 px");
 // Clicking the glass on canvas (engine layer selected) hands the selection to the shapes.
 fakePS.app.activeDocument = { activeLayers: [render], layers: [group] };
-calls.length = 0;
-win.T("syncFromSelection()");
-setTimeout(() => {
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+async function testAsync() {
+  calls.length = 0;
+  win.T("syncFromSelection()");
+  await tick();
   const sel = calls.find((c) => c[0] === "batchPlay");
   assert(sel, "selection redirected");
   assert.deepStrictEqual(sel[1].map((d) => d._target[0]._id), [1, 2]);
@@ -143,9 +191,109 @@ setTimeout(() => {
   fakePS.app.activeDocument = { activeLayers: [shapeA], layers: [group] };
   calls.length = 0;
   win.T("syncFromSelection()");
-  setTimeout(() => {
-    assert.strictEqual(calls.filter((c) => c[0] === "batchPlay").length, 0);
-    assert.deepStrictEqual(opened, ["https://www.linkedin.com/in/cgsudo", "https://github.com/CGSudo/liquid-glass-for-adobe", "https://www.linkedin.com/in/cgsudo"]);
-    console.log("ui ok");
-  }, 10);
-}, 10);
+  await tick();
+  assert.strictEqual(calls.filter((c) => c[0] === "batchPlay").length, 0);
+  assert.deepStrictEqual(opened, ["https://www.linkedin.com/in/cgsudo", "https://github.com/CGSudo/liquid-glass-for-adobe", "https://www.linkedin.com/in/cgsudo"]);
+
+  const log = win.require("./log.js");
+  const current = () => data.entries.get("ps.log").text;
+  const reports = () => [...data.entries.get("crashes").entries.values()].map((file) => file.text);
+  log.write("info", "panel ready");
+  log.write("debug", "filtered by default");
+  assert(!data.entries.has("ps.log"), "ordinary log writes are buffered");
+  await intervals.get(2000)();
+  assert.match(current(), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z PS info v0\.8\.0 panel ready\n$/);
+  win.localStorage.setItem("sudoLiquidGlass.logLevel", "warn");
+  log.write("info", "filtered at warn");
+  log.write("warn", "warning visible");
+  const hide = new win.Event("uxpcommand");
+  hide.commandId = "uxphidepanel";
+  win.document.dispatchEvent(hide);
+  await log.flush();
+  assert.match(current(), / PS warn v0\.8\.0 warning visible\n/);
+  assert(!current().includes("filtered"));
+
+  win.localStorage.setItem("sudoLiquidGlass.logLevel", "debug");
+  for (let i = 0; i < 66; i++) log.breadcrumb("test step " + i);
+  log.error("Test report", new Error("ring test"));
+  await log.flush();
+  assert.match(current(), / PS debug v0\.8\.0 test step 65\n/);
+  assert.deepStrictEqual([...reports()[0].matchAll(/test step (\d+)/g)].map((m) => Number(m[1])),
+    Array.from({ length: 64 }, (_, i) => i + 2));
+
+  const archived = "a".repeat(1024 * 1024 - 60);
+  data.entries.get("ps.log").text = archived;
+  log.write("info", "é".repeat(12));
+  await log.flush();
+  assert.strictEqual(data.entries.get("ps.1.log").text, archived);
+  assert.match(current(), / PS info v0\.8\.0 é{12}\n$/);
+  for (let i = 0; i < 12; i++) log.error("Retention", new Error("failure " + i));
+  await log.flush();
+  assert.strictEqual(reports().length, 10);
+  assert.match(reports()[0], /failure 2\b/);
+  assert.match(reports().at(-1), /failure 11\b/);
+  win.localStorage.removeItem("sudoLiquidGlass.logLevel");
+
+  // Exercise the modal render with a resolved Photoshop error followed by an engine trap.
+  const bounds = { left: 0, top: 0, right: 2, bottom: 2 };
+  shapeA.bounds = shapeB.bounds = bounds;
+  fakePS.app.activeDocument = { id: 99, width: 12, height: 12, activeLayers: [shapeA], layers: PSList([group]), activeHistoryState: { id: 1 } };
+  fakePS.action.batchPlay = async (d) => d.map(() => ({ _obj: "Error", result: -25920, message: "Vector mask unavailable" }));
+  fakePS.imaging.getPixels = async () => ({
+    imageData: { width: 2, height: 2, components: 4, getData: async () => new Uint8Array(16).fill(255), dispose() {} },
+    sourceBounds: bounds,
+  });
+  win.T('engine = { kind: "wasm", render() { throw new WebAssembly.RuntimeError("unreachable"); } }');
+  await win.T('run("Update Liquid Glass")');
+  await log.flush();
+  const batchError = reports().find((report) => /Photoshop code -25920/.test(report));
+  assert.match(batchError, /batchPlay get vector mask \(get\) layers \[1\/solidColor\]/);
+  const renderError = reports().at(-1);
+  assert.match(renderError, /PS error v0\.8\.0 wasm render params=62 w=12 h=12: unreachable/);
+  assert.match(renderError, /Photoshop: 27\.0\.1\nPlugin: 0\.8\.0\nOS: win32 10\.0\.26100/);
+  assert.match(renderError, /Stack:\nRuntimeError: unreachable/);
+  assert.match(renderError, /Breadcrumbs \(oldest first\):[\s\S]*glass count=1[\s\S]*suspendHistory read outlines and backdrop[\s\S]*resumeHistory roll back outline and backdrop read commit=false/);
+  assert(!renderError.includes("Rectangle 1"));
+  assert(calls.some(([name, , commit]) => name === "resumeHistory" && commit === false));
+  assert(calls.some(([name]) => name === "alert"));
+  hostControl.resumeHistory = async () => { throw new Error("rollback failed"); };
+  await win.T('run("Update Liquid Glass")');
+  await log.flush();
+  assert.match(reports().at(-1), /resumeHistory roll back outline and backdrop read commit=false: rollback failed/);
+
+  win.dispatchEvent(new win.ErrorEvent("error", { error: new Error("event failed") }));
+  const rejection = new win.Event("unhandledrejection");
+  rejection.reason = "promise failed";
+  win.dispatchEvent(rejection);
+  await log.flush();
+  assert.match(reports().at(-2), /Window error: event failed/);
+  assert.match(reports().at(-1), /Unhandled rejection: promise failed/);
+
+  // A panel that never closed (native Photoshop crash) is reported on the next start with its last steps.
+  assert(data.entries.has("session.open"), "an open session is marked on disk");
+  log.breadcrumb("last step before crash");
+  await log.flush();
+  assert.match(data.entries.get("steps.txt").text, /last step before crash\n$/);
+  modules.delete("./log.js");
+  const restarted = win.require("./log.js");
+  await restarted.flush();
+  const previous = reports().find((report) => /Previous session ended unexpectedly/.test(report));
+  assert.match(previous, /Last steps before it ended[\s\S]*last step before crash/);
+  assert.match(current(), /PS error v0\.8\.0 previous session ended without closing the panel/);
+  await restarted.endSession();
+  assert(!data.entries.has("session.open"), "a clean close removes the marker");
+
+  modules.delete("./log.js");
+  fileAPI = undefined;
+  const fallback = win.require("./log.js");
+  fallback.breadcrumb("before fallback");
+  fallback.error("No file API", new Error("still reported"));
+  assert(consoleLines.some((line) => line.includes("No file API: still reported") && line.includes("before fallback")));
+  win.close();
+  console.log("ui and diagnostics ok");
+}
+testAsync().catch((e) => {
+  console.error(e);
+  win.close();
+  process.exitCode = 1;
+});

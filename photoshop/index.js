@@ -8,6 +8,15 @@
 // their own pixels. Every edit adds a history state; a poller notices it and re-renders. To read what lies *below*
 // a glass it briefly hides the glass and everything above it inside a history suspension that is rolled back.
 
+const log = require("./log.js");
+window.addEventListener("error", (e) => log.error("Window error", e.error || e.message));
+window.addEventListener("unhandledrejection", (e) => log.error("Unhandled rejection", e.reason));
+document.addEventListener("uxpcommand", (e) => {
+  if (e.commandId === "uxpdestroypanel") log.endSession();
+  else if (e.commandId === "uxphidepanel") log.flush();
+});
+setInterval(log.flush, 2000);
+
 const { app, core, action, imaging, constants } = require("photoshop");
 const { loadEngine } = require("./engine.js");
 const { pathStream } = require("./paths.js");
@@ -121,19 +130,53 @@ let params = DEFAULTS.slice();
 let busy = false, queued = null, timer = null;
 let seen = ""; // last history state handled by the live poller
 
-// Current step, named in error alerts; also traced to the console (UDT › Debug).
+// Keep the active step for the alert and the last 64 steps for reports.
 let step = "start";
 function at(s) {
   step = s;
-  console.log("[liquid-glass] " + s);
+  log.breadcrumb(s);
 }
-// Host APIs sometimes reject with plain objects or numbers, which have no .message.
-function describe(e) {
-  if (e && e.message) return e.message;
+const { describe } = log;
+
+const layerRefs = (layers) => layers.map((layer) => `${layer.id}/${layer.kind}`).join(", ");
+async function batchPlay(commands, layers, operation) {
+  const refs = layerRefs(layers);
+  const context = `batchPlay ${operation} (${commands.map((command) => command._obj).join(", ")}) layers [${refs}]`;
+  log.breadcrumb(context);
   try {
-    return JSON.stringify(e) || String(e);
-  } catch (x) {
-    return String(e);
+    const results = await action.batchPlay(commands, {});
+    for (const [i, result] of results.entries()) {
+      if (result && String(result._obj).toLowerCase() === "error") {
+        throw new Error(`${commands[i]._obj} at index ${i}, Photoshop code ${result.result}: ${result.message || "command failed"}`);
+      }
+    }
+    return results;
+  } catch (e) {
+    log.error(context, e);
+    throw e;
+  }
+}
+
+async function suspendHistory(ctx, doc, name, operation, layers) {
+  const context = `suspendHistory ${operation} layers [${layerRefs(layers)}]`;
+  at(context);
+  try {
+    return await ctx.hostControl.suspendHistory({ documentID: doc.id, name });
+  } catch (e) {
+    log.error(context, e);
+    throw e;
+  }
+}
+
+async function resumeHistory(ctx, suspension, commit, operation) {
+  const context = `resumeHistory ${operation} commit=${commit}`;
+  log.breadcrumb(context);
+  try {
+    await ctx.hostControl.resumeHistory(suspension, commit);
+  } catch (e) {
+    step = context;
+    log.error(context, e);
+    throw e;
   }
 }
 
@@ -222,30 +265,52 @@ async function toRegion(res, region, ch, pick) {
   return out;
 }
 
+// The website shares engine.js, so capture engine failures at the Photoshop boundary.
+function callEngine(context, fn) {
+  log.breadcrumb(context);
+  const started = Date.now();
+  try {
+    return fn();
+  } catch (e) {
+    log.breadcrumb(`${context} failed in ${Date.now() - started} ms`);
+    log.error(context, e);
+    throw e;
+  }
+}
+
+function renderEngine(p, backdrop, masks, w, h) {
+  return callEngine(`${engine.kind} render params=${p.length} w=${w} h=${h}`,
+    () => engine.render(new Float32Array(p), backdrop, masks, w, h));
+}
+
+function fillOutline(result, doc, layer, region) {
+  const comps = result && result.pathContents && result.pathContents.pathComponents;
+  const stream = pathStream(comps, layer.boundsNoEffects || layer.bounds, doc.resolution, region);
+  if (!stream) return null;
+  const w = region.right - region.left, h = region.bottom - region.top;
+  return callEngine(`${engine.kind} fill w=${w} h=${h} layer [${layerRefs([layer])}]`, () => engine.fill(stream, w, h));
+}
+
 // Exact outline of a layer's vector mask (shape layers, live shapes, pen paths), filled by the engine.
 // Returns null when the layer has no vector mask (or it can't be placed reliably: pixels are used instead).
 async function readVectorMask(doc, layer, region) {
-  const [r] = await action.batchPlay([{
+  const [r] = await batchPlay([{
     _obj: "get",
     _target: [{ _ref: "path", _enum: "path", _value: "vectorMask" }, { _ref: "layer", _id: layer.id }],
-  }], {});
-  const comps = r && r.pathContents && r.pathContents.pathComponents;
-  const stream = pathStream(comps, layer.boundsNoEffects || layer.bounds, doc.resolution, region);
-  return stream && engine.fill(stream, region.right - region.left, region.bottom - region.top);
+  }], [layer], "get vector mask");
+  return fillOutline(r, doc, layer, region);
 }
 
 // Shape mask of one source layer: vector path → own pixels → transparency selection. null = nothing here.
 // Exact letter outlines of a text layer: make a work path from the text and read it. Runs inside the peek
 // suspension, which is rolled back, so the work path never stays in the document and the text stays editable.
 async function readTextMask(doc, layer, region) {
-  await action.batchPlay([
+  await batchPlay([
     { _obj: "select", _target: [{ _ref: "layer", _id: layer.id }], makeVisible: false },
     { _obj: "make", _target: [{ _ref: "path", _property: "workPath" }], from: { _ref: "textLayer", _enum: "ordinal", _value: "targetEnum" } },
-  ], {});
-  const [r] = await action.batchPlay([{ _obj: "get", _target: [{ _ref: "path", _property: "workPath" }] }], {});
-  const comps = r && r.pathContents && r.pathContents.pathComponents;
-  const stream = pathStream(comps, layer.boundsNoEffects || layer.bounds, doc.resolution, region);
-  return stream && engine.fill(stream, region.right - region.left, region.bottom - region.top);
+  ], [layer], "make text work path");
+  const [r] = await batchPlay([{ _obj: "get", _target: [{ _ref: "path", _property: "workPath" }] }], [layer], "get text work path");
+  return fillOutline(r, doc, layer, region);
 }
 
 async function readShapeMask(doc, layer, region) {
@@ -253,29 +318,32 @@ async function readShapeMask(doc, layer, region) {
   try {
     mask = isText(layer) ? await readTextMask(doc, layer, region) : await readVectorMask(doc, layer, region);
   } catch (e) {
-    at("vector outline not readable, using pixels: " + describe(e));
+    log.error(`Read vector outline layer [${layerRefs([layer])}]`, e);
   }
   if (!mask) {
+    at(`read outline pixels layer [${layerRefs([layer])}]`);
     try {
       mask = await toRegion(await imaging.getPixels({ documentID: doc.id, layerID: layer.id, sourceBounds: region, componentSize: 8 }), region, 1, "alpha");
     } catch (e) {
-      at("no pixel data, using transparency: " + describe(e));
+      log.error(`Read outline pixels layer [${layerRefs([layer])}]`, e);
+      log.write("warn", `Falling back to layer transparency [${layerRefs([layer])}]`);
     }
   }
   if (!mask || !mask.some((v) => v > 0)) {
     // Last resort (e.g. text layers): load the layer's transparency as a selection.
-    await action.batchPlay([{
+    await batchPlay([{
       _obj: "set",
       _target: [{ _ref: "channel", _property: "selection" }],
       to: { _ref: [{ _ref: "channel", _enum: "channel", _value: "transparencyEnum" }, { _ref: "layer", _id: layer.id }] },
-    }], {});
+    }], [layer], "load transparency selection");
     try {
       mask = await toRegion(await imaging.getSelection({ documentID: doc.id, sourceBounds: region }), region, 1);
     } catch (e) {
+      log.error(`Read transparency selection layer [${layerRefs([layer])}]`, e);
       return null;
     }
     // With no selection Photoshop reports "everything selected": a full box means the outline wasn't read.
-    if (mask.every((v) => v === 255)) throw new Error(`couldn't read the outline of "${layer.name}"`);
+    if (mask.every((v) => v === 255)) throw new Error(`couldn't read outline for layer [${layerRefs([layer])}]: transparency returned a full selection`);
   }
   return mask.some((v) => v > 0) ? mask : null;
 }
@@ -324,12 +392,14 @@ function regionOf(doc, bs, p) {
 }
 
 async function renderGlass(ctx, doc, g) {
+  const started = Date.now();
+  const ref = layerRefs([g.group]);
   const p = decodeName(g.render.name) || DEFAULTS;
   if (!engine) throw new Error("glass engine failed to load: " + engineError);
 
   // Peek: measure shapes, read outlines + backdrop, then roll back (restores fill, selection and visibility)
   // so the document is untouched.
-  const peek = await ctx.hostControl.suspendHistory({ documentID: doc.id, name: "Liquid Glass" });
+  const peek = await suspendHistory(ctx, doc, "Liquid Glass", "read outlines and backdrop", g.sources);
   const masks = [];
   let backdrop, region, w = 0, h = 0;
   try {
@@ -341,9 +411,10 @@ async function renderGlass(ctx, doc, g) {
     w = region.right - region.left;
     h = region.bottom - region.top;
     if (w <= 0 || h <= 0) return;
-    at(`render "${g.group.name}" (${g.sources.length} shapes) region ${JSON.stringify(region)}`);
+    at(`render glass [${ref}] ${w}x${h} sources=${g.sources.length}`);
     at("read shape outlines");
     for (const s of g.sources) {
+      at(`read outline layer [${layerRefs([s])}]`);
       const mk = await readShapeMask(doc, s, region);
       if (mk) masks.push(mk);
     }
@@ -352,28 +423,32 @@ async function renderGlass(ctx, doc, g) {
     at("read backdrop composite");
     const composite = { documentID: doc.id, sourceBounds: region, componentSize: 8, colorSpace: "RGB" };
     backdrop = await toRegion(await imaging.getPixels(composite), region, 4);
+  } catch (e) {
+    log.error(step, e);
+    throw e;
   } finally {
-    at("roll back peek");
-    await ctx.hostControl.resumeHistory(peek, false);
+    await resumeHistory(ctx, peek, false, "roll back outline and backdrop read");
   }
-  if (!masks.length) throw new Error(`"${g.group.name}" has no visible shape to turn into glass`);
+  if (!masks.length) throw new Error(`glass [${ref}] has no visible shape to turn into glass`);
 
   at(`engine render ${w}x${h} (${engine.kind})`);
   const all = new Uint8Array(masks.length * w * h);
   masks.forEach((mk, i) => all.set(mk, i * w * h));
-  const out = engine.render(new Float32Array(p), backdrop, all, w, h);
+  const out = renderEngine(p, backdrop, all, w, h);
+  at("prepare glass and shadow pixels");
   const opts = { width: w, height: h, components: 4, chunky: true, colorSpace: "RGB" };
   const glassImg = await imaging.createImageDataFromBuffer(out.glass, opts);
   const underImg = await imaging.createImageDataFromBuffer(out.under, opts);
   try {
-    at("write glass and shadow layers");
-    const keep = await ctx.hostControl.suspendHistory({ documentID: doc.id, name: "Liquid Glass" });
+    const keep = await suspendHistory(ctx, doc, "Liquid Glass", "write glass and shadow", [g.render, ...(g.under ? [g.under] : [])]);
     // Glass made before 0.4 has no separate shadow layer: add it under the glass.
     let under = g.under;
     if (!under) {
+      at("create missing shadow layer");
       under = await (doc.createPixelLayer ? doc.createPixelLayer({ name: UNDER }) : doc.createLayer({ name: UNDER }));
       under.move(g.render, constants.ElementPlacement.PLACEAFTER);
     }
+    if (!g.box) at("pack engine layers");
     const box = g.box || (await packEngineLayers(doc, g, under));
     // 0.5.1–0.5.4 locked this folder, which makes Photoshop refuse our writes: unlock it (and its layers) for good.
     for (const l of [box, g.render, under]) {
@@ -382,12 +457,15 @@ async function renderGlass(ctx, doc, g) {
       } catch (e) { /* older Photoshop without lock properties: nothing was locked */ }
     }
     // Shapes dragged into the glass later still show their fill: hide it, they're glass now.
+    at("hide source fills");
     for (const s of g.sources) if (s.fillOpacity !== 0) s.fillOpacity = 0;
     const at0 = { left: region.left, top: region.top };
+    at(`putPixels glass layer [${layerRefs([g.render])}] ${w}x${h}`);
     await imaging.putPixels({ documentID: doc.id, layerID: g.render.id, imageData: glassImg, replace: true, targetBounds: at0 });
+    at(`putPixels shadow layer [${layerRefs([under])}] ${w}x${h}`);
     await imaging.putPixels({ documentID: doc.id, layerID: under.id, imageData: underImg, replace: true, targetBounds: at0 });
-    await ctx.hostControl.resumeHistory(keep, true);
-    at("done");
+    await resumeHistory(ctx, keep, true, "commit glass and shadow write");
+    log.breadcrumb(`Rendered glass [${ref}] ${w}x${h} masks=${masks.length} engine=${engine.kind} in ${Date.now() - started} ms`, "info");
   } finally {
     glassImg.dispose();
     underImg.dispose();
@@ -405,17 +483,24 @@ async function run(name, fn) {
   busy = true;
   const t = Date.now();
   try {
+    at(name);
     let n = 0;
     await core.executeAsModal(async (ctx) => {
       if (fn) await fn(ctx, doc);
+      at("find glass layers");
       const list = allGlass(doc.layers).reverse();
-      for (const g of list) await renderGlass(ctx, doc, g);
       n = list.length;
+      at(`${name}: glass count=${n}`);
+      for (const g of list) await renderGlass(ctx, doc, g);
     }, { commandName: name });
-    if (n) status(`${n} glass updated in ${Date.now() - t} ms (${engine.kind})`);
+    if (n) {
+      const update = `${n} glass updated in ${Date.now() - t} ms (${engine.kind})`;
+      log.breadcrumb(`${name}: ${update}`, "info");
+      status(update);
+    }
   } catch (e) {
     const msg = `failed at "${step}": ${describe(e)}`;
-    at("ERROR " + msg + (e && e.stack ? "\n" + e.stack : ""));
+    log.error(`${name} failed at "${step}" after ${Date.now() - t} ms`, e);
     status(msg);
     core.showAlert({ message: "Liquid Glass " + msg });
   } finally {
@@ -447,6 +532,7 @@ function poll() {
     if (allGlass(doc.layers).length) run("Update Liquid Glass");
   } catch (e) {
     // Usually a document closing or switching; retried next tick. Shown so a real failure isn't silent.
+    log.error("Live update check", e);
     status("Live update check failed: " + describe(e));
   }
 }
@@ -454,6 +540,7 @@ function poll() {
 // Selected layers become one glass; selected layers plus an existing glass are added to that glass.
 function makeGlass() {
   const doc = app.activeDocument;
+  log.breadcrumb(`Make Glass selected layers [${doc ? layerRefs(list(doc.activeLayers)) : ""}]`);
   if (!doc || !doc.activeLayers.length) return status("Select one or more shape or text layers first.");
   if (doc.mode !== constants.DocumentMode.RGB) return status("Liquid Glass needs an RGB document.");
   const target = doc.activeLayers.map(glassOf).find(Boolean);
@@ -463,11 +550,13 @@ function makeGlass() {
   if (raster.length) {
     const msg = `"${raster[0].name}" is a pixel (raster) layer. Liquid Glass needs a shape or text layer: draw one with a Shape tool, the Pen tool in Shape mode, or the Type tool.`;
     status(msg);
+    log.write("warn", `Make Glass rejected raster layers [${layerRefs(raster)}]`);
     return void core.showAlert({ message: msg });
   }
 
   run(target ? "Add to Liquid Glass" : "Make Liquid Glass", async (ctx) => {
-    const h = await ctx.hostControl.suspendHistory({ documentID: doc.id, name: target ? "Add to Liquid Glass" : "Make Liquid Glass" });
+    const name = target ? "Add to Liquid Glass" : "Make Liquid Glass";
+    const h = await suspendHistory(ctx, doc, name, name, target ? [...shapes, target.group] : shapes);
     if (target) {
       at("add shapes to glass");
       for (const s of shapes) s.move(target.group.layers[0], constants.ElementPlacement.PLACEBEFORE); // above the engine folder
@@ -490,7 +579,7 @@ function makeGlass() {
       if (!g) throw new Error("could not build glass group");
       await packEngineLayers(doc, g, under);
     }
-    await ctx.hostControl.resumeHistory(h, true);
+    await resumeHistory(ctx, h, true, name);
   });
 }
 
@@ -499,9 +588,9 @@ function applyParams() {
   const g = app.activeDocument && glassOf(app.activeDocument.activeLayers[0]);
   if (!g) return;
   run("Liquid Glass Settings", async (ctx, doc) => {
-    const h = await ctx.hostControl.suspendHistory({ documentID: doc.id, name: "Liquid Glass Settings" });
+    const h = await suspendHistory(ctx, doc, "Liquid Glass Settings", "apply settings", [g.render]);
     g.render.name = encodeName(params);
-    await ctx.hostControl.resumeHistory(h, true);
+    await resumeHistory(ctx, h, true, "apply settings");
   });
 }
 function applySoon() {
@@ -520,18 +609,19 @@ async function editEffects() {
   const ref = [{ _ref: "layer", _id: shape.id }];
   try {
     await core.executeAsModal(async () => {
-      await action.batchPlay([{ _obj: "select", _target: ref, makeVisible: false }], {});
+      await batchPlay([{ _obj: "select", _target: ref, makeVisible: false }], [shape], "select Layer Style target");
       // Start the dialog from the layer's existing effects so nothing is lost.
-      const [cur] = await action.batchPlay([{ _obj: "get", _target: [{ _property: "layerEffects" }, ...ref] }], {});
+      const [cur] = await batchPlay([{ _obj: "get", _target: [{ _property: "layerEffects" }, ...ref] }], [shape], "get layer effects");
       const existing = cur && cur.layerEffects ? cur.layerEffects : { _obj: "layerEffects", scale: { _unit: "percentUnit", _value: 100 } };
-      await action.batchPlay([{
+      await batchPlay([{
         _obj: "set",
         _target: [{ _ref: "property", _property: "layerEffects" }, ...ref],
         to: existing,
         _options: { dialogOptions: "display" },
-      }], {});
+      }], [shape], "open Layer Style dialog");
     }, { commandName: "Glass edge effects", interactive: true });
   } catch (e) {
+    log.error("Edit glass edge effects", e);
     status(`"${shape.name}" is selected: double-click it (or click fx in the Layers panel) to add strokes, glows and shadows.`);
   }
 }
@@ -586,11 +676,14 @@ function syncFromSelection() {
   // the user moves, reshapes and styles.
   if (g && !busy && doc.activeLayers.every(isOurs)) {
     core.executeAsModal(async () => {
-      await action.batchPlay(g.sources.map((s, i) => ({
+      await batchPlay(g.sources.map((s, i) => ({
         _obj: "select", _target: [{ _ref: "layer", _id: s.id }], makeVisible: false,
         ...(i && { selectionModifier: { _enum: "selectionModifierType", _value: "addToSelection" } }),
-      })), {});
-    }, { commandName: "Select glass shapes" }).catch((e) => status("Select the shape layers to move the glass. (" + describe(e) + ")"));
+      })), g.sources, "select glass sources");
+    }, { commandName: "Select glass shapes" }).catch((e) => {
+      log.error("Select glass sources", e);
+      status("Select the shape layers to move the glass. (" + describe(e) + ")");
+    });
   }
 }
 
@@ -751,6 +844,7 @@ function saveUserLooks() {
   try {
     localStorage.setItem(LOOKS_KEY, JSON.stringify(userLooks));
   } catch (e) {
+    log.error("Save user looks", e);
     status("Couldn't save your look: " + describe(e));
   }
   drawLooks();
@@ -781,7 +875,7 @@ async function lookThumb(values) {
   for (const i of [5, 14, 15, 19, 26]) p[i] *= 0.35;
   p[17] *= 0.5;
   p[31] = Math.min(p[31], 2);
-  const out = engine.render(new Float32Array(p), bd, mask, w, h);
+  const out = renderEngine(p, bd, mask, w, h);
   const { rgb, tw, th } = previewPixels(bd, out, w, h);
   const img = await imaging.createImageDataFromBuffer(rgb, { width: tw, height: th, components: 3, chunky: true, colorSpace: "RGB" });
   try {
@@ -804,8 +898,9 @@ function lookCard(look, user) {
   name.className = "cname";
   name.textContent = look.name;
   card.appendChild(name);
-  if (engine) lookThumb(look.values).then((src) => (th.innerHTML = `<img src="${src}" alt="">`)).catch(() => {});
+  if (engine) lookThumb(look.values).then((src) => (th.innerHTML = `<img src="${src}" alt="">`)).catch((e) => log.error("Render look thumbnail", e));
   card.addEventListener("click", () => {
+    log.breadcrumb(user ? "Apply saved look" : `Apply built-in look: ${look.name}`);
     params = applyLook(params, look);
     activeLook = look.name;
     showParams();
@@ -819,6 +914,7 @@ function lookCard(look, user) {
     x.textContent = "×";
     x.addEventListener("click", (e) => {
       e.stopPropagation();
+      log.breadcrumb("Delete saved look");
       userLooks = userLooks.filter((l) => l !== look);
       saveUserLooks();
     });
@@ -866,6 +962,7 @@ function saveLook() {
   const name = $("saveName").value.trim();
   if (!name) return status("Type a name for your look first.");
   if (LOOKS.some((l) => l.name.toLowerCase() === name.toLowerCase())) return status(`"${name}" is a built-in look. Pick another name.`);
+  log.breadcrumb("Save look");
   userLooks = userLooks.filter((l) => l.name !== name).concat({ name, values: params.slice() });
   $("saveBox").style.display = "none";
   saveUserLooks();
@@ -975,11 +1072,11 @@ function buildBrand() {
     fs.readFileSync("plugin:/logo.png");
     for (const id of ["mark", "aboutMark"]) $(id).innerHTML = `<img src="logo.png" alt="">`;
   } catch (e) { /* no logo shipped: keep the monogram */ }
-  try {
-    const v = "v" + JSON.parse(fs.readFileSync("plugin:/manifest.json", { encoding: "utf-8" })).version;
+  if (log.version !== "unknown") {
+    const v = "v" + log.version;
     $("version").textContent = v;
     $("footVersion").textContent = v;
-  } catch (e) { /* version is cosmetic */ }
+  }
   const about = (on) => {
     $("about").style.display = on ? "block" : "none";
     $("params").style.display = on ? "none" : "block";
@@ -989,7 +1086,10 @@ function buildBrand() {
   $("infoBtn").addEventListener("click", () => about($("about").style.display === "none"));
   $("back").addEventListener("click", () => about(false));
   // Opens in the user's browser; Photoshop asks once for permission (manifest: launchProcess https).
-  const open = (url) => require("uxp").shell.openExternal(url).catch((e) => status("Couldn't open the link: " + describe(e)));
+  const open = (url) => require("uxp").shell.openExternal(url).catch((e) => {
+    log.error("Open About link", e);
+    status("Couldn't open the link: " + describe(e));
+  });
   for (const key of Object.keys(LINKS)) $(key).addEventListener("click", () => open(LINKS[key]));
   $("brandLink").addEventListener("click", () => open(LINKS.linkedin));
   explain($("brandLink"), "CGSudo", "Click to visit the maker on LinkedIn.");
@@ -999,11 +1099,11 @@ function buildBrand() {
 
 buildUI();
 try {
-  engine = loadEngine();
+  engine = callEngine("Load glass engine", loadEngine);
   drawLooks(); // again, now with engine-rendered thumbnails
 } catch (e) {
-  engineError = e.message;
-  status("Engine failed to load: " + e.message);
+  engineError = describe(e);
+  status("Engine failed to load: " + engineError);
 }
 action.addNotificationListener(["select"], syncFromSelection);
 setInterval(poll, 300);

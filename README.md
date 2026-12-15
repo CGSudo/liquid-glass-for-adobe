@@ -83,6 +83,25 @@ After Effects 2026 is tested on Windows. Premiere Pro is coming; Illustrator for
 - **Moving:** move your shapes or the whole group. Leave the `◆ glass render (automatic)` folder alone; the plugin manages it.
 - **Pixel layers** can't become glass. Use a shape or text layer.
 
+### Logs and error reports
+
+Photoshop diagnostics are stored in the plugin's UXP data folder. In these paths, `<version>` is the Photoshop major version, such as `27`.
+
+- **Windows** — `%APPDATA%\Adobe\UXP\PluginsStorage\PHSP\<version>\External\com.liquidglass.photoshop\PluginData\`
+- **macOS** — `~/Library/Application Support/Adobe/UXP/PluginsStorage/PHSP/<version>/External/com.liquidglass.photoshop/PluginData/`
+
+UXP Developer Tool installs use `Developer` in place of `External`. For the exact path, run this in the plugin's UXP Developer Tool debug console. [Adobe UXP storage reference](https://developer.adobe.com/photoshop/uxp/2022/uxp-api/reference-js/modules/uxp/persistent-file-storage/storage)
+
+```js
+require("uxp").storage.localFileSystem.getDataFolder().then(folder => console.log(folder.nativePath))
+```
+
+The default level is `info`. For more detail, run `localStorage.setItem("sudoLiquidGlass.logLevel", "debug")` in the same console before reproducing the problem. Supported levels are `error`, `warn`, `info`, and `debug`. Restore the default with `localStorage.removeItem("sudoLiquidGlass.logLevel")`.
+
+Send the newest `crashes/err-*.txt`, `ps.log`, and `ps.1.log` if present, along with the steps to reproduce. Reports include the stack, versions, OS, and up to 64 recent steps. Review host error text before sharing. The plugin keeps the last ten reports and one rotated log at the 1 MB limit. If file storage fails, check the debug console for diagnostics.
+
+If Photoshop itself crashes, the panel cannot catch it. Instead it keeps the last 64 steps in `steps.txt` (saved every 2 seconds) and marks the session open in `session.open`. On the next start, a marker left behind becomes `crashes/err-…-previous-session.txt` with those steps. Quitting Photoshop with the panel open can also produce one of these.
+
 **Illustrator**
 1. Select a shape, group or text and choose **Effect › Stylize › Liquid Glass…**.
 2. Pick a look and adjust it in the settings window; **Preview** shows changes on the artboard.
