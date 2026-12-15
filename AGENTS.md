@@ -25,6 +25,7 @@ core/Cargo.toml          crate types: rlib (preview), cdylib (wasm for Photoshop
 photoshop/manifest.json  UXP manifest v5 (MUST be saved without a UTF-8 BOM, or Adobe's installer fails with -267)
 photoshop/index.html     panel markup and CSS: same look as the Illustrator window (fixed dark palette, SUDO green)
 photoshop/index.js       panel UI, glass detection, history-suspension reads, live poller, Make Glass
+photoshop/log.js         buffered diagnostics in UXP PluginData (ps.log, ps.1.log, crashes/), paths in README
 photoshop/engine.js      loads glass_core.wasm (or a native addon if one exists); render() and fill()
 photoshop/paths.js       Photoshop vector path (batchPlay pathComponents) → fill_paths stream
 photoshop/looks.js       SHARED with Illustrator: DEFAULTS, the built-in looks, pad()/applyLook()/lookOf(), line icons
