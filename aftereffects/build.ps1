@@ -73,14 +73,23 @@ if ($CopyOnly) {
 New-Item -ItemType Directory -Force $out | Out-Null
 
 # Rust engine as a static lib (MSVC, /MD).
-cargo build -p glass_core --release --manifest-path (Join-Path $here "..\Cargo.toml")
+$cargoOut = Join-Path $out 'cargo'
+cargo build -p glass_core --release --target-dir $cargoOut --manifest-path (Join-Path $here "..\Cargo.toml")
 if ($LASTEXITCODE) { throw "cargo build failed" }
 
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $vs = & $vswhere -latest -products * -property installationPath
 $inc = "/I`"$SDK\Headers`" /I`"$SDK\Headers\SP`" /I`"$SDK\Headers\Win`" /I`"$SDK\Resources`" /I`"$SDK\Util`" /I`"$here\Source`""
 if ($Test) { $inc += " /DLG_TEST" }
-$engine = Join-Path $here "..\target\release\glass_core.lib"
+$engine = Join-Path $cargoOut 'release\glass_core.lib'
+$versionHeader = Get-Content -LiteralPath (Join-Path $here 'Source\LiquidGlassNames.h') -Encoding UTF8 -Raw
+$version = (('MAJOR', 'MINOR', 'PATCH') | ForEach-Object {
+    if ($versionHeader -notmatch "(?m)^#define LG_VERSION_$_ (\d+)") { throw "Missing plug-in version component $_" }
+    $Matches[1]
+}) -join '.'
+$symbols = Join-Path $out "symbols\$version"
+if ($Test) { $symbols = Join-Path $symbols 'test' }
+New-Item -ItemType Directory -Force $symbols | Out-Null
 foreach ($name in @("LiquidGlass", "LiquidGlassBrightness")) {
     $variantInc = $inc
     if ($name -eq "LiquidGlassBrightness") { $variantInc += " /DLG_BRIGHTNESS" }
@@ -90,13 +99,16 @@ foreach ($name in @("LiquidGlass", "LiquidGlassBrightness")) {
         "`"$SDK\Resources\PiPLTool.exe`" LiquidGlassPiPL.rr LiquidGlassPiPL.rrc && " +
         "cl /nologo /D MSWindows /EP LiquidGlassPiPL.rrc > LiquidGlassPiPL.rc && " +
         "rc /nologo /fo LiquidGlassPiPL.res LiquidGlassPiPL.rc && " +
-        "cl /nologo /std:c++17 /EHsc /O2 /MD /W3 /DMSWindows /DWIN32 /D_WINDOWS /DNOMINMAX $variantInc /Fe:$name.aex " +
+        "cl /nologo /std:c++17 /EHsc /O2 /Zi /Fd:$name-compile.pdb /MD /W3 /DMSWindows /DWIN32 /D_WINDOWS /DNOMINMAX $variantInc /Fe:$name.aex " +
         "`"$here\Source\LiquidGlassAE.cpp`" `"$SDK\Util\AEFX_SuiteHelper.c`" `"$SDK\Util\MissingSuiteError.cpp`" LiquidGlassPiPL.res " +
-        "`"$engine`" /link /DLL /NOLOGO kernel32.lib user32.lib ntdll.lib userenv.lib ws2_32.lib dbghelp.lib bcrypt.lib advapi32.lib"
+        "`"$engine`" /link /DLL /NOLOGO /DEBUG:FULL /INCREMENTAL:NO /OPT:REF /OPT:ICF /PDB:$name.pdb /MAP:$name.map " +
+        "kernel32.lib user32.lib ntdll.lib userenv.lib ws2_32.lib dbghelp.lib version.lib bcrypt.lib advapi32.lib"
     cmd /c $cmd
     if ($LASTEXITCODE) { throw "build failed" }
+    Copy-Item -LiteralPath (Join-Path $out "$name.pdb"), (Join-Path $out "$name.map") -Destination $symbols
     Write-Host "Built $(Join-Path $out "$name.aex")"
 }
+Write-Host "Symbols $symbols"
 if ($Test) {
     $check = "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && cd /d `"$out`" && " +
         "cl /nologo /std:c++17 /EHsc /O2 /MD /DNOMINMAX /DLG_BRIGHTNESS /Fe:brightness_param_test.exe " +

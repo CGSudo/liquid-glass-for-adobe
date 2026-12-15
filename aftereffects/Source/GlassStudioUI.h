@@ -451,6 +451,20 @@ static PF_Err Draw(PF_InData* in, PF_OutData* out, PF_ParamDef* params[], PF_Eve
 
 static PF_Err Event(PF_InData* in, PF_OutData* out, PF_ParamDef* params[], PF_EventExtra* e)
 {
+	static constexpr const char* events[] = { "new context", "activate", "click", "drag", "draw", "deactivate",
+		"close context", "idle", "obsolete keydown", "adjust cursor", "keydown", "mouse exited" };
+	static constexpr const char* targets[] = { "none", "blob", "look", "tab", "control", "about link" };
+	static_assert(_countof(events) == PF_Event_NUM_EVENTS);
+	auto crumb = CommandCrumb(PF_Cmd_EVENT, in);
+	crumb.command = "Glass Studio";
+	crumb.event = e && e->e_type >= 0 && e->e_type < PF_Event_NUM_EVENTS ? events[e->e_type] : "unknown";
+	crumb.tab = state.tab >= 0 && state.tab < (int)tabs.size() ? tabs[state.tab].label : "unknown";
+	const auto recordHit = [&](Hit hit) {
+		crumb.hit = hit.type >= 0 && hit.type < _countof(targets) ? targets[hit.type] : "unknown";
+		crumb.hitIndex = hit.index;
+		glass_log::Record(crumb);
+	};
+	recordHit(state.hover);
 	// Premiere uses this control only when all required PF and Drawbot suites are available.
 	if ((in->appl_id == kAppID_Premiere && !PremiereStudioAvailable(in)) || !e || !e->contextH || (*e->contextH)->w_type != PF_Window_EFFECT ||
 		e->effect_win.index != IndexOf(P_LOOK) || e->effect_win.area != PF_EA_CONTROL) return PF_Err_NONE;
@@ -463,6 +477,7 @@ static PF_Err Event(PF_InData* in, PF_OutData* out, PF_ParamDef* params[], PF_Ev
 	if (e->e_type == PF_Event_ADJUST_CURSOR) {
 		const auto& point = e->u.adjust_cursor.screen_point;
 		Hit h = HitTest(point.h - (float)e->effect_win.current_frame.left, point.v - (float)e->effect_win.current_frame.top, w);
+		recordHit(h);
 		e->u.adjust_cursor.set_cursor = h.type == Blob ? PF_Cursor_PAN : h.type == None ? PF_Cursor_ARROW : PF_Cursor_FINGER_POINTER;
 		if (h.type == Control) {
 			Kind kind = kRows[tabs[state.tab].rows[h.index]].kind;
@@ -481,6 +496,7 @@ static PF_Err Event(PF_InData* in, PF_OutData* out, PF_ParamDef* params[], PF_Ev
 	// AE can deliver a drag as a continued DO_CLICK, as in the SDK's CCU sample.
 	const bool first = e->e_type == PF_Event_DO_CLICK && !click.send_drag;
 	Hit hit = first ? HitTest(x, y, w) : Hit{ (Target)click.continue_refcon[0], (int)click.continue_refcon[1] };
+	recordHit(hit);
 	state.hover = hit;
 	state.pressed = click.last_time ? Hit{} : hit;
 	if (first) {

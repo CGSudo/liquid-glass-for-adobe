@@ -17,10 +17,11 @@
 #include "GlassHost.h"
 #include "GlassConvert.h"
 #include "GlassStudioModel.h"
-#include "LiquidGlassNames.h"
+#include "GlassLog.h"
 #include "GlassPremiereSDK.h"
 
-enum { MAJOR = 0, MINOR = 8, BUG = 0, BUILD = 0 };
+enum { MAJOR = LG_VERSION_MAJOR, MINOR = LG_VERSION_MINOR, BUG = LG_VERSION_PATCH, BUILD = 0 };
+using glass_log::Level;
 static AEGP_PluginID gPlugin = 0; // both written once in GLOBAL_SETUP, before any render thread exists
 static SPBasicSuite* gBasic = nullptr;
 
@@ -34,36 +35,34 @@ static PF_Err About(PF_InData* in_data, PF_OutData* out_data)
 	return PF_Err_NONE;
 }
 
-// Errors the plug-in catches go to %APPDATA%\Sudo Liquid Glass\ae.log, one line each, so a failed render or conversion
-// leaves a trace for support. Never throws; a missing folder just means no log.
-static void LogLine(const char* what)
+static const char* SelectorName(PF_Cmd cmd)
 {
-#ifdef _WIN32
-	wchar_t dir[MAX_PATH] = {};
-	if (!GetEnvironmentVariableW(L"APPDATA", dir, MAX_PATH)) return;
-	std::wstring path = std::wstring(dir) + L"\\Sudo Liquid Glass";
-	CreateDirectoryW(path.c_str(), nullptr);
-	path += L"\\ae.log";
-	HANDLE h = CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-	if (h == INVALID_HANDLE_VALUE) return;
-	SYSTEMTIME t;
-	GetLocalTime(&t);
-	char line[600];
-	const int n = snprintf(line, sizeof line, "%04d-%02d-%02d %02d:%02d:%02d %s %d.%d.%d: %s\r\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond,
-		LG_NAME, MAJOR, MINOR, BUG, what);
-	DWORD written = 0;
-	if (n > 0) WriteFile(h, line, (DWORD)std::min(n, (int)sizeof line - 1), &written, nullptr);
-	CloseHandle(h);
-#else
-	(void)what; // shortcut: no log on macOS yet; write to ~/Library/Logs when the Mac build exists
-#endif
+	static constexpr const char* names[] = {
+		"PF_Cmd_ABOUT", "PF_Cmd_GLOBAL_SETUP", "PF_Cmd_UNUSED_0", "PF_Cmd_GLOBAL_SETDOWN", "PF_Cmd_PARAMS_SETUP",
+		"PF_Cmd_SEQUENCE_SETUP", "PF_Cmd_SEQUENCE_RESETUP", "PF_Cmd_SEQUENCE_FLATTEN", "PF_Cmd_SEQUENCE_SETDOWN",
+		"PF_Cmd_DO_DIALOG", "PF_Cmd_FRAME_SETUP", "PF_Cmd_RENDER", "PF_Cmd_FRAME_SETDOWN", "PF_Cmd_USER_CHANGED_PARAM",
+		"PF_Cmd_UPDATE_PARAMS_UI", "PF_Cmd_EVENT", "PF_Cmd_GET_EXTERNAL_DEPENDENCIES", "PF_Cmd_COMPLETELY_GENERAL",
+		"PF_Cmd_QUERY_DYNAMIC_FLAGS", "PF_Cmd_AUDIO_RENDER", "PF_Cmd_AUDIO_SETUP", "PF_Cmd_AUDIO_SETDOWN",
+		"PF_Cmd_ARBITRARY_CALLBACK", "PF_Cmd_SMART_PRE_RENDER", "PF_Cmd_SMART_RENDER", "PF_Cmd_RESERVED1",
+		"PF_Cmd_RESERVED2", "PF_Cmd_RESERVED3", "PF_Cmd_GET_FLATTENED_SEQUENCE_DATA", "PF_Cmd_TRANSLATE_PARAMS_TO_PREFS",
+		"PF_Cmd_RESERVED4", "PF_Cmd_SMART_RENDER_GPU", "PF_Cmd_GPU_DEVICE_SETUP", "PF_Cmd_GPU_DEVICE_SETDOWN"
+	};
+	static_assert(_countof(names) == PF_Cmd_NUM_CMDS);
+	return cmd >= 0 && cmd < PF_Cmd_NUM_CMDS ? names[cmd] : "PF_Cmd_UNKNOWN";
+}
+
+static glass_log::Breadcrumb CommandCrumb(PF_Cmd cmd, const PF_InData* in)
+{
+	return { SelectorName(cmd), int(cmd), in ? int(in->width) : 0, in ? int(in->height) : 0,
+		0, 0, 0, in ? int(in->num_params) : 0 };
 }
 
 static A_Err OnIdle(AEGP_GlobalRefcon, AEGP_IdleRefcon, A_long*);
 static void RegisterIdle(PF_InData* in_data, PF_OutData* out_data)
 {
 	AEFX_SuiteScoper<AEGP_RegisterSuite5> reg(in_data, kAEGPRegisterSuite, kAEGPRegisterSuiteVersion5, out_data);
-	reg->AEGP_RegisterIdleHook(gPlugin, OnIdle, nullptr);
+	if (const A_Err err = reg->AEGP_RegisterIdleHook(gPlugin, OnIdle, nullptr))
+		glass_log::Write(Level::Error, "PF_Cmd_GLOBAL_SETUP: AEGP_RegisterIdleHook returned %ld", long(err));
 }
 
 static PF_Err GlobalSetup(PF_InData* in_data, PF_OutData* out_data)
@@ -71,7 +70,12 @@ static PF_Err GlobalSetup(PF_InData* in_data, PF_OutData* out_data)
 #ifdef LG_BRIGHTNESS
 	if (in_data->appl_id == kAppID_Premiere) return PF_Err_INVALID_CALLBACK;
 #endif
-	if (lg_param_count() != kCoreCount) { LogLine("engine and plug-in built from different versions (param count)"); return PF_Err_INTERNAL_STRUCT_DAMAGED; }
+	if (!glass_log::Install(in_data->version.major, in_data->version.minor))
+		glass_log::Write(Level::Warn, "PF_Cmd_GLOBAL_SETUP: crash capture unavailable");
+	if (lg_param_count() != kCoreCount) {
+		glass_log::Write(Level::Error, "engine and plug-in built from different versions (param count)");
+		return PF_Err_INTERNAL_STRUCT_DAMAGED;
+	}
 	out_data->my_version = PF_VERSION(MAJOR, MINOR, BUG, PF_Stage_RELEASE, BUILD);
 	// WIDE_TIME_INPUT: Liquid motion reads the shape at earlier times; AE then knows those frames feed this one.
 	out_data->out_flags = PF_OutFlag_DEEP_COLOR_AWARE | PF_OutFlag_I_EXPAND_BUFFER | PF_OutFlag_CUSTOM_UI | PF_OutFlag_WIDE_TIME_INPUT;
@@ -87,10 +91,13 @@ static PF_Err GlobalSetup(PF_InData* in_data, PF_OutData* out_data)
 		pf->AddSupportedPixelFormat(in_data->effect_ref, PrPixelFormat_BGRA_4444_8u);
 	} else {
 		AEFX_SuiteScoper<AEGP_UtilitySuite6> util(in_data, kAEGPUtilitySuite, kAEGPUtilitySuiteVersion6, out_data);
-		util->AEGP_RegisterWithAEGP(nullptr, LG_NAME, &gPlugin);
+		if (const A_Err err = util->AEGP_RegisterWithAEGP(nullptr, LG_NAME, &gPlugin))
+			glass_log::Write(Level::Error, "PF_Cmd_GLOBAL_SETUP: AEGP_RegisterWithAEGP returned %ld", long(err));
 		gBasic = in_data->pica_basicP;
 		RegisterIdle(in_data, out_data);
 	}
+	glass_log::Write(Level::Info, "PF_Cmd_GLOBAL_SETUP: host %s, effect API %d.%d", glass_log::hostVersion,
+		in_data->version.major, in_data->version.minor);
 	return PF_Err_NONE;
 }
 
@@ -205,6 +212,7 @@ static void MakeBackdropLayer(const PF_InData* in_data, PF_OutData* out_data, co
 			if (!fx->AEGP_GetEffectMatchName(key, match) && !std::strcmp(match, "ADBE Slider Control")) {
 				AEGP_EffectRefH slider = nullptr;
 				e = fx->AEGP_ApplyEffect(gPlugin, helper, key, &slider);
+				if (e) glass_log::Write(Level::Error, "backdrop conversion: AEGP_ApplyEffect returned %ld", long(e));
 				if (slider) fx->AEGP_DisposeEffect(slider);
 				break;
 			}
@@ -213,7 +221,8 @@ static void MakeBackdropLayer(const PF_InData* in_data, PF_OutData* out_data, co
 		A_long at = 0;
 		ls->AEGP_GetLayerIndex(layer, &at);
 		e = ls->AEGP_ReorderLayer(helper, at);
-	}
+		if (e) glass_log::Write(Level::Error, "backdrop conversion: AEGP_ReorderLayer returned %ld", long(e));
+	} else glass_log::Write(Level::Error, "backdrop conversion: AEGP_CreateVectorLayerInComp returned %ld, layer=%p", long(e), helper);
 	if (selected) {
 		cs->AEGP_SetSelection(comp, selected);
 		coll->AEGP_DisposeCollection(selected);
@@ -270,6 +279,7 @@ static bool ConvertToAdjustment(PF_InData* host, PF_OutData* out, const AEGP_Mem
 	const std::string js = ConvertScript(g.compItem, g.layer, LG_MATCH, P_SHAPE_LAYER, P_MERGE, P_LIQUID_LETTERS, P_SLOT2);
 	AEGP_MemHandle result = nullptr, error = nullptr;
 	const A_Err e = util->AEGP_ExecuteScript(gPlugin, js.c_str(), FALSE, &result, &error);
+	if (e) glass_log::Write(Level::Error, "adjustment conversion: AEGP_ExecuteScript returned %ld", long(e));
 	bool ok = false;
 	if (result) {
 		void* p = nullptr;
@@ -281,20 +291,23 @@ static bool ConvertToAdjustment(PF_InData* host, PF_OutData* out, const AEGP_Mem
 	if (error) {
 		void* p = nullptr;
 		mem->AEGP_LockMemHandle(error, &p);
-		if (p && *static_cast<const char*>(p)) LogLine((std::string("conversion script error: ") + static_cast<const char*>(p)).substr(0, 500).c_str());
+		if (p && *static_cast<const char*>(p)) glass_log::Write(Level::Error, "conversion script error: %.500s", static_cast<const char*>(p));
 		mem->AEGP_UnlockMemHandle(error);
 		mem->AEGP_FreeMemHandle(error);
 	}
-	if (!ok && !e) LogLine("conversion did not report ok; used the backdrop layer instead");
+	if (!ok && !e) glass_log::Write(Level::Warn, "conversion did not report ok; trying the backdrop layer");
 	return ok;
 }
 
 // Nothing else is running here, so changing the project is safe. Ids, not handles: the layer may be gone by now (undo, project closed).
 static A_Err OnIdle(AEGP_GlobalRefcon, AEGP_IdleRefcon, A_long*)
 try {
+	glass_log::PrepareThread();
+	glass_log::Record({ "AEGP idle" });
 	if (gNewGlass.empty() || !gBasic) return A_Err_NONE;
 	const std::vector<NewGlass> todo = std::move(gNewGlass);
 	gNewGlass.clear();
+	glass_log::Write(Level::Debug, "AEGP idle: processing %zu queued conversions", todo.size());
 	PF_InData host = {}; // the suite helpers only read the suite pointer from it
 	PF_OutData suiteOut = {};
 	host.pica_basicP = gBasic;
@@ -327,17 +340,25 @@ try {
 		AEGP_LayerH below = nullptr;
 		if (ls->AEGP_GetLayerIndex(layer, &at) || ls->AEGP_GetCompNumLayers(comp, &count)) continue;
 		if (at + 1 < count && !ls->AEGP_GetCompLayerByIndex(comp, at + 1, &below) && below && IsBackdropLayer(ls.get(), mem.get(), below)) continue;
+		A_long width = 0, height = 0;
+		is->AEGP_GetItemDimensions(item, &width, &height);
+		glass_log::Breadcrumb conversion{ "adjustment conversion" };
+		conversion.compWidth = width;
+		conversion.compHeight = height;
 #ifndef LG_BRIGHTNESS
+		glass_log::Record(conversion);
 		if (ConvertToAdjustment(&host, &suiteOut, mem.get(), g)) continue;
 #endif
+		conversion.command = "backdrop conversion";
+		glass_log::Record(conversion);
 		MakeBackdropLayer(&host, &suiteOut, ls.get(), comp, layer); // fallback, and the Brightness effect (its mask comes from the layer itself)
 	}
 	return A_Err_NONE;
 } catch (PF_Err& e) {
-	LogLine(("idle: error " + std::to_string(e)).c_str());
+	glass_log::Write(Level::Error, "AEGP idle: PF_Err %ld", long(e));
 	return e;
 } catch (...) {
-	LogLine("idle: unexpected exception");
+	glass_log::Write(Level::Error, "AEGP idle: unexpected C++ exception");
 	return PF_Err_OUT_OF_MEMORY;
 }
 
@@ -359,6 +380,13 @@ static PF_Err SequenceSetup(PF_InData* in_data, PF_OutData* out_data)
 	AEGP_ItemH item = nullptr;
 	NewGlass g = {};
 	if (ls->AEGP_GetLayerParentComp(layer, &comp) || cs->AEGP_GetItemFromComp(comp, &item) || is->AEGP_GetItemID(item, &g.compItem) || ls->AEGP_GetLayerID(layer, &g.layer)) return PF_Err_NONE;
+	A_long width = 0, height = 0;
+	if (!is->AEGP_GetItemDimensions(item, &width, &height)) {
+		auto crumb = CommandCrumb(PF_Cmd_SEQUENCE_SETUP, in_data);
+		crumb.compWidth = width;
+		crumb.compHeight = height;
+		glass_log::Record(crumb);
+	}
 	gNewGlass.push_back(g);
 	return PF_Err_NONE;
 }
@@ -867,6 +895,13 @@ static PF_Err Draw(PF_InData* in_data, PF_OutData* out_data, const Settings& s, 
 	PixFmt fmt = FMT_ARGB8;
 	PF_Err err = WorldFormat(in_data, out_data, out, fmt);
 	if (err) return err;
+	if (!smart || under) {
+		auto crumb = CommandCrumb(smart ? PF_Cmd_SMART_RENDER : PF_Cmd_RENDER, in_data);
+		crumb.depth = fmt == FMT_ARGB8 ? 8 : fmt == FMT_ARGB16 ? 16 : 32;
+		// The legacy helper's world is in composition pixels at the render scale.
+		if (under) { crumb.compWidth = under->w; crumb.compHeight = under->h; }
+		glass_log::Record(crumb);
+	}
 	World wIn, wShape, wBack;
 	if (in && in->data) wIn = ToWorld(*in, smart);
 	const bool hasShape = shape && shape->data, hasBack = back && back->data;
@@ -927,6 +962,9 @@ static PF_Err RenderPremiere(PF_InData* in_data, PF_OutData* out_data, PF_ParamD
 	if (err) return err;
 	PixFmt fmt, inputFmt;
 	if ((err = WorldFormat(in_data, out_data, output, fmt))) return err;
+	auto crumb = CommandCrumb(PF_Cmd_RENDER, in_data);
+	crumb.depth = fmt == FMT_BGRAF ? 32 : 8;
+	glass_log::Record(crumb);
 	if ((err = WorldFormat(in_data, out_data, &params[0]->u.ld, inputFmt))) return err;
 	if (fmt != inputFmt) return PF_Err_BAD_CALLBACK_PARAM;
 	struct Checkout {
@@ -990,33 +1028,56 @@ try {
 	PF_Err result = PF_Err_INVALID_CALLBACK;
 	result = PF_REGISTER_EFFECT_EXT2(inPtr, inPluginDataCallBackPtr, LG_NAME, LG_MATCH, "CGSudo", AE_RESERVED_INFO, "EffectMain",
 		"https://github.com/CGSudo/liquid-glass-for-adobe");
+	if (result) glass_log::Write(Level::Error, "PluginDataEntryFunction2 returned PF_Err %ld", long(result));
 	return result;
 } catch (PF_Err& e) {
+	glass_log::Write(Level::Error, "PluginDataEntryFunction2 threw PF_Err %ld", long(e));
 	return e;
 } catch (...) {
+	glass_log::Write(Level::Error, "PluginDataEntryFunction2: unexpected C++ exception");
 	return PF_Err_OUT_OF_MEMORY;
+}
+
+static PF_Err Dispatch(PF_Cmd cmd, PF_InData* in_data, PF_OutData* out_data, PF_ParamDef* params[], PF_LayerDef* output, void* extra)
+{
+	switch (cmd) {
+	case PF_Cmd_ABOUT: return About(in_data, out_data);
+	case PF_Cmd_GLOBAL_SETUP: return GlobalSetup(in_data, out_data);
+	case PF_Cmd_SEQUENCE_SETUP: return SequenceSetup(in_data, out_data);
+	case PF_Cmd_PARAMS_SETUP: return ParamsSetup(in_data, out_data);
+	case PF_Cmd_USER_CHANGED_PARAM: return UserChangedParam(in_data, out_data, params, (const PF_UserChangedParamExtra*)extra);
+	case PF_Cmd_EVENT: return studio_ui::Event(in_data, out_data, params, (PF_EventExtra*)extra);
+	case PF_Cmd_SMART_PRE_RENDER: return SmartPreRender(in_data, out_data, (PF_PreRenderExtra*)extra);
+	case PF_Cmd_SMART_RENDER: return SmartRender(in_data, out_data, (PF_SmartRenderExtra*)extra);
+	case PF_Cmd_RENDER: return Render(in_data, out_data, params, output);
+	default: return PF_Err_NONE;
+	}
 }
 
 extern "C" DllExport PF_Err EffectMain(PF_Cmd cmd, PF_InData* in_data, PF_OutData* out_data, PF_ParamDef* params[], PF_LayerDef* output, void* extra)
 {
-	try {
-		switch (cmd) {
-		case PF_Cmd_ABOUT: return About(in_data, out_data);
-		case PF_Cmd_GLOBAL_SETUP: return GlobalSetup(in_data, out_data);
-		case PF_Cmd_SEQUENCE_SETUP: return SequenceSetup(in_data, out_data);
-		case PF_Cmd_PARAMS_SETUP: return ParamsSetup(in_data, out_data);
-		case PF_Cmd_USER_CHANGED_PARAM: return UserChangedParam(in_data, out_data, params, (const PF_UserChangedParamExtra*)extra);
-		case PF_Cmd_EVENT: return studio_ui::Event(in_data, out_data, params, (PF_EventExtra*)extra);
-		case PF_Cmd_SMART_PRE_RENDER: return SmartPreRender(in_data, out_data, (PF_PreRenderExtra*)extra);
-		case PF_Cmd_SMART_RENDER: return SmartRender(in_data, out_data, (PF_SmartRenderExtra*)extra);
-		case PF_Cmd_RENDER: return Render(in_data, out_data, params, output);
-		default: return PF_Err_NONE;
-		}
-	} catch (PF_Err& e) {
-		LogLine(("command " + std::to_string(cmd) + ": error " + std::to_string(e)).c_str());
-		return e;
-	} catch (...) {
-		LogLine(("command " + std::to_string(cmd) + ": out of memory or unexpected exception").c_str());
-		return PF_Err_OUT_OF_MEMORY; // std::bad_alloc from the scratch buffers
+	glass_log::PrepareThread();
+	auto crumb = CommandCrumb(cmd, in_data);
+	if (cmd == PF_Cmd_SMART_PRE_RENDER && extra) {
+		if (const auto* input = static_cast<PF_PreRenderExtra*>(extra)->input) crumb.depth = input->bitdepth;
+	} else if (cmd == PF_Cmd_SMART_RENDER && extra) {
+		if (const auto* input = static_cast<PF_SmartRenderExtra*>(extra)->input) crumb.depth = input->bitdepth;
 	}
+	glass_log::Record(crumb);
+	PF_Err err = PF_Err_NONE;
+	const char* reason = "returned";
+	try {
+		err = Dispatch(cmd, in_data, out_data, params, output, extra);
+	} catch (PF_Err& e) {
+		err = e;
+		reason = "threw";
+	} catch (...) {
+		err = PF_Err_OUT_OF_MEMORY; // std::bad_alloc from the scratch buffers
+		reason = "converted an unexpected C++ exception to";
+	}
+	if (err) glass_log::Write(err == PF_Interrupt_CANCEL ? Level::Info : Level::Error,
+		"%s (%ld) %s PF_Err %ld", crumb.command, long(cmd), reason, long(err));
+	if (cmd == PF_Cmd_GLOBAL_SETDOWN) glass_log::Write(Level::Debug, "PF_Cmd_GLOBAL_SETDOWN");
+	if (cmd == PF_Cmd_GLOBAL_SETDOWN || (cmd == PF_Cmd_GLOBAL_SETUP && err)) glass_log::Remove();
+	return err;
 }
