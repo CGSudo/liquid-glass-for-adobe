@@ -15,6 +15,7 @@ struct DialogHost {
 	void (*refresh)(const float* p, void* ctx) = nullptr; // re-read the artwork behind the glass and redraw
 	void* ctx = nullptr;
 	const wchar_t* selfTest = nullptr;                // test only: script run once the panel is ready
+	const wchar_t* testDataDir = nullptr;             // test only: isolate presets and the browser profile
 };
 
 // Modal. Edits `p` in place and returns true on OK; on Cancel `p` is left as it came in.

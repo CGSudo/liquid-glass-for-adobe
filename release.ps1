@@ -109,15 +109,15 @@ https://github.com/CGSudo/liquid-glass-for-adobe
     Zip (Join-Path $out "$name-AfterEffects-$ver-Windows.zip") $ae
 
     # Source of each plugin carries the engine and workspace; explicit tracked paths exclude Adobe SDKs.
-    $common = "core", "preview", "Cargo.toml", "Cargo.lock", "LICENSE", "README.md", "AGENTS.md"
+    $common = "core", "preview", "Cargo.toml", "Cargo.lock", "LICENSE", "README.md", "AGENTS.md", "tools/crash_report.ps1"
     git archive --format=zip --prefix="$name-Photoshop-$ver-source/" -o (Join-Path $out "$name-Photoshop-$ver-source.zip") HEAD `
         @common photoshop install.ps1 install.sh package.json package-lock.json
     if ($LASTEXITCODE) { throw "Photoshop source archive failed" }
     git archive --format=zip --prefix="$name-Illustrator-$ver-source/" -o (Join-Path $out "$name-Illustrator-$ver-source.zip") HEAD `
-        @common illustrator photoshop/looks.js photoshop/logo.png
+        @common illustrator native photoshop/looks.js photoshop/logo.png
     if ($LASTEXITCODE) { throw "git archive failed" }
     git archive --format=zip --prefix="$name-AfterEffects-$ver-source/" -o (Join-Path $out "$name-AfterEffects-$ver-source.zip") HEAD `
-        @common aftereffects photoshop/looks.js photoshop/logo.png setup/InstallPaths.h
+        @common aftereffects native photoshop/looks.js photoshop/logo.png setup/InstallPaths.h
     if ($LASTEXITCODE) { throw "After Effects source archive failed" }
 
     Get-ChildItem $out | Select-Object Name, Length | Format-Table -AutoSize

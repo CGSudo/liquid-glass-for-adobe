@@ -1,6 +1,6 @@
 // Runs the settings window without Illustrator: applies the "Ice" preset, saves a screenshot, presses OK, then
 // checks the values that come back. Build and run with run_test.ps1.
-#include "../Source/LiquidGlassDialog.h"
+#include "../Source/GlassLogHost.h"
 #include <windows.h>
 #include <cstdio>
 #include <cstring>
@@ -44,11 +44,14 @@ static void Shoot(const char* out)
 
 int main(int argc, char** argv)
 {
+	constexpr auto logger = glass_log::Config();
+	static_assert(logger.tag[0] == 'A' && logger.tag[1] == 'I' && logger.tag[2] == '\0');
 	SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 	float p[kParamCount];
 	memcpy(p, kDefaults, sizeof p);
 	p[3] = 40; // a size-scaled edge width: presets must keep it
 	DialogHost h;
+	h.testDataDir = _wgetenv(L"LG_LOG_DIR");
 	h.preview = [](const float*, void*) { previews++; };
 	h.selfTest = L"document.querySelectorAll('.card')[4].click();document.querySelectorAll('nav button')[3].click();"
 		L"const sec=(t)=>[...document.querySelectorAll('section')].find((s)=>s.querySelector('h2').textContent===t);"
@@ -59,10 +62,17 @@ int main(int argc, char** argv)
 	std::thread shot(Shoot, argc > 1 ? argv[1] : "panel.bmp");
 	bool ok = RunDialog(p, h);
 	shot.join();
+	bool opened = false, closed = false, receivedOk = false;
+	glass_log::breadcrumbs.Visit([&](auto, DWORD, const glass_log::Breadcrumb& crumb) {
+		opened |= !strcmp(crumb.command, "settings window open");
+		closed |= !strcmp(crumb.command, "settings window close");
+		receivedOk |= !strcmp(crumb.command, "WebView2 message") && !strcmp(crumb.event, "ok");
+	});
+	printf("AI breadcrumbs: open=%d WebView2 OK=%d close=%d\n", opened, receivedOk, closed);
 	printf("ok=%d previews=%d edge=%g tint=%g glow=%g glowSize=%g blend=%g stroke=%g shadow=%g\n", ok, previews, p[3], p[12],
 		p[25], p[26], p[30], p[31], p[13]);
-	bool pass = ok && previews > 0 && p[3] == 40 && p[12] > 0.34f && p[12] < 0.36f && p[25] > 0.39f && p[26] == 14 &&
-		p[30] == 1 && p[31] == 2 && p[13] > 0;
+	bool pass = opened && receivedOk && closed && ok && previews > 0 && p[3] == 40 && p[12] > 0.34f && p[12] < 0.36f && p[25] > 0.39f && p[26] == 14 &&
+		p[30] == 1 && p[31] == 2 && p[13] == 0;
 	puts(pass ? "PASS" : "FAIL");
 	return pass ? 0 : 1;
 }

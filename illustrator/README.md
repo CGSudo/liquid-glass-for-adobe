@@ -17,7 +17,7 @@ A native Illustrator **Live Effect**: **Effect › Stylize › Liquid Glass…**
   - automatic: a document-changed notifier compares the newest edit time and item count of the art below each glass, and marks the glass dirty so Illustrator re-runs it;
   - manual: **Object › Refresh All Liquid Glass**, or **Refresh** in the settings window.
 - **Refused, with the reason shown:** pixel images (raster or placed), groups that contain an image, and a second Liquid Glass on an object that has one. A CMYK document gets a one-time warning that colours are worked out in RGB.
-- **Log for bug reports:** `%APPDATA%\Sudo Liquid Glass\log.txt`.
+- **Diagnostics:** see [Logs and crash reports](../README.md#logs-and-crash-reports).
 
 ## Tried and removed
 - **A toolbar tool** and **Alt + double-click** to open the settings were built in 0.7.0 development and removed: the owner found neither worked reliably in Illustrator 2026. Illustrator also doesn't let plug-ins add clickable widgets to its own Selection tool.

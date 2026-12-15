@@ -17,7 +17,7 @@
 #include "GlassHost.h"
 #include "GlassConvert.h"
 #include "GlassStudioModel.h"
-#include "GlassLog.h"
+#include "GlassLogHost.h"
 #include "GlassPremiereSDK.h"
 
 enum { MAJOR = LG_VERSION_MAJOR, MINOR = LG_VERSION_MINOR, BUG = LG_VERSION_PATCH, BUILD = 0 };

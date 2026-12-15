@@ -45,6 +45,12 @@ $winsdk = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Include" -Dir
 if ($LASTEXITCODE) { throw "msbuild failed" }
 $aip = Join-Path $here "build\LiquidGlass.aip"
 Write-Host "Built $aip"
+$versionHeader = Get-Content -LiteralPath (Join-Path $here "Source\LiquidGlassDialog.h") -Raw -Encoding UTF8
+if ($versionHeader -notmatch 'kVersion = "([0-9]+\.[0-9]+\.[0-9]+)"') { throw "Missing plug-in version" }
+$symbols = Join-Path $here "build\symbols\$($Matches[1])"
+New-Item -ItemType Directory -Force $symbols | Out-Null
+Copy-Item -LiteralPath (Join-Path $here "build\LiquidGlass.pdb"), (Join-Path $here "build\LiquidGlass.map") -Destination $symbols
+Write-Host "Symbols $symbols"
 if ($NoInstall) { return }
 
 # Program Files needs admin: copy through one elevated process (UAC prompt). Also removes the old

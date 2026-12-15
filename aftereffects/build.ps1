@@ -79,7 +79,7 @@ if ($LASTEXITCODE) { throw "cargo build failed" }
 
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $vs = & $vswhere -latest -products * -property installationPath
-$inc = "/I`"$SDK\Headers`" /I`"$SDK\Headers\SP`" /I`"$SDK\Headers\Win`" /I`"$SDK\Resources`" /I`"$SDK\Util`" /I`"$here\Source`""
+$inc = "/I`"$SDK\Headers`" /I`"$SDK\Headers\SP`" /I`"$SDK\Headers\Win`" /I`"$SDK\Resources`" /I`"$SDK\Util`" /I`"$here\Source`" /I`"$here\..\native`""
 if ($Test) { $inc += " /DLG_TEST" }
 $engine = Join-Path $cargoOut 'release\glass_core.lib'
 $versionHeader = Get-Content -LiteralPath (Join-Path $here 'Source\LiquidGlassNames.h') -Encoding UTF8 -Raw

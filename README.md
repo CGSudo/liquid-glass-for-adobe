@@ -83,7 +83,25 @@ After Effects 2026 is tested on Windows. Premiere Pro is coming; Illustrator for
 - **Moving:** move your shapes or the whole group. Leave the `◆ glass render (automatic)` folder alone; the plugin manages it.
 - **Pixel layers** can't become glass. Use a shape or text layer.
 
-### Logs and error reports
+**Illustrator**
+1. Select a shape, group or text and choose **Effect › Stylize › Liquid Glass…**.
+2. Pick a look and adjust it in the settings window; **Preview** shows changes on the artboard.
+3. To change it later, double-click **Liquid Glass** in the Appearance panel, or use **Object › Edit Liquid Glass…**.
+4. **Object › Refresh All Liquid Glass** re-reads the background of every glass. The glass also refreshes by itself when the art behind it changes.
+
+Liquid Glass refuses things that can't work and tells you why: pixel images, groups that contain an image, and a second Liquid Glass on the same object.
+
+## Logs and crash reports
+
+### After Effects and Illustrator on Windows
+
+Both native plug-ins write to `%APPDATA%\Sudo Liquid Glass`. After Effects writes `ae.log` and `ae.1.log`. Illustrator writes `ai.log` and `ai.1.log`. Each log rotates at 1 MB. Earlier Illustrator builds wrote `log.txt`.
+
+The default level is `info`. Set `LG_LOG_LEVEL` to `debug`, `info`, `warn`, or `error` before launching the app, or put the level on the first line of `loglevel.txt` in the same folder. The environment variable takes precedence. Restart the app to apply changes.
+
+A fatal fault inside a Liquid Glass native module produces a text report with the fault address, stack, registers, and up to 64 breadcrumbs in `crashes\crash-*`. Windows may also write a minidump there. The native plug-ins share the ten most recent crash folders. Builds save matching PDB and MAP files in `aftereffects/build/symbols/<version>/` and `illustrator/build/symbols/<version>/`. Keep the symbols with the exact binaries.
+
+### Photoshop
 
 Photoshop diagnostics are stored in the plugin's UXP data folder. In these paths, `<version>` is the Photoshop major version, such as `27`.
 
@@ -96,19 +114,21 @@ UXP Developer Tool installs use `Developer` in place of `External`. For the exac
 require("uxp").storage.localFileSystem.getDataFolder().then(folder => console.log(folder.nativePath))
 ```
 
-The default level is `info`. For more detail, run `localStorage.setItem("sudoLiquidGlass.logLevel", "debug")` in the same console before reproducing the problem. Supported levels are `error`, `warn`, `info`, and `debug`. Restore the default with `localStorage.removeItem("sudoLiquidGlass.logLevel")`.
+The default level is `info`. In the same console, run `localStorage.setItem("sudoLiquidGlass.logLevel", "debug")` before reproducing the problem. Levels are `error`, `warn`, `info`, and `debug`. Restore the default with `localStorage.removeItem("sudoLiquidGlass.logLevel")`.
 
-Send the newest `crashes/err-*.txt`, `ps.log`, and `ps.1.log` if present, along with the steps to reproduce. Reports include the stack, versions, OS, and up to 64 recent steps. Review host error text before sharing. The plugin keeps the last ten reports and one rotated log at the 1 MB limit. If file storage fails, check the debug console for diagnostics.
+PluginData holds `ps.log`, the 1 MB rotated `ps.1.log`, up to ten `crashes/err-*.txt` reports, and the last 64 steps in `steps.txt`. A leftover `session.open` marker becomes a previous-session report the next time the panel starts. The marker can also be present while the panel is open or after quitting Photoshop with the panel open. Check the debug console if file storage fails.
 
-If Photoshop itself crashes, the panel cannot catch it. Instead it keeps the last 64 steps in `steps.txt` (saved every 2 seconds) and marks the session open in `session.open`. On the next start, a marker left behind becomes `crashes/err-…-previous-session.txt` with those steps. Quitting Photoshop with the panel open can also produce one of these.
+### Collect and share diagnostics
 
-**Illustrator**
-1. Select a shape, group or text and choose **Effect › Stylize › Liquid Glass…**.
-2. Pick a look and adjust it in the settings window; **Preview** shows changes on the artboard.
-3. To change it later, double-click **Liquid Glass** in the Appearance panel, or use **Object › Edit Liquid Glass…**.
-4. **Object › Refresh All Liquid Glass** re-reads the background of every glass. The glass also refreshes by itself when the art behind it changes.
+On Windows, run this from the repository root. `-App` accepts `All` (default), `AE`, `AI`, or `PS`.
 
-Liquid Glass refuses things that can't work and tells you why: pixel images, groups that contain an image, and a second Liquid Glass on the same object.
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/crash_report.ps1 -Out "$env:TEMP\liquid-glass-report.md"
+```
+
+The Markdown report includes available logs and crash text, After Effects Sentry data, Illustrator crash records retained by Windows, and Windows Application events naming the plug-in modules. It resolves offsets when the matching build map is available. For an older Sentry record without build metadata, pass `-SentryMap` with the map from the exact crashing binary.
+
+Review the report and send it with the app version and steps to reproduce. On macOS, send the newest Photoshop `crashes/err-*.txt` and the available logs and `steps.txt` from PluginData. Share minidumps privately. They can contain artwork or other project data from memory.
 
 ## FAQ
 **How do I make Apple's Liquid Glass effect in Photoshop?**

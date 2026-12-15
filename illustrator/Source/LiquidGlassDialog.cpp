@@ -1,6 +1,6 @@
 // Settings window: ui/panel.html (embedded as resource 101) in a WebView2 control, inside a modal popup.
 // The page talks back with postMessage strings, "kind:payload" (see the top of panel.html).
-#include "LiquidGlassDialog.h"
+#include "GlassLogHost.h"
 #include <windows.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -43,8 +43,9 @@ std::string Narrow(const std::wstring& w)
 }
 
 // %APPDATA%\Sudo Liquid Glass\<name>, creating the folder.
-std::wstring DataPath(const wchar_t* name)
+std::wstring DataPath(const State& st, const wchar_t* name)
 {
+	if (st.host.testDataDir) return std::wstring(st.host.testDataDir) + L"\\" + name;
 	PWSTR base = nullptr;
 	std::wstring dir;
 	if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &base))) dir = std::wstring(base) + L"\\Sudo Liquid Glass"; // pre-rename folder: keeps saved presets
@@ -131,11 +132,20 @@ void OnMessage(State& st, const std::wstring& msg)
 {
 	size_t colon = msg.find(L':');
 	std::wstring kind = msg.substr(0, colon), body = colon == std::wstring::npos ? L"" : msg.substr(colon + 1);
+	const auto type = Narrow(kind);
+	const char* event = "unknown";
+	for (const char* name : { "cancel", "presets", "link", "ok", "params", "preview-off", "refresh" }) {
+		if (type == name) { event = name; break; }
+	}
+	glass_log::Breadcrumb crumb{ "WebView2 message" };
+	crumb.event = event;
+	glass_log::Record(crumb);
+	glass_log::Write(glass_log::Level::Debug, "WebView2 message: %s", event);
 	float v[kParamCount];
 	if (kind == L"cancel") {
 		st.done = true;
 	} else if (kind == L"presets") {
-		WriteFile(DataPath(L"presets.json"), Narrow(body));
+		WriteFile(DataPath(st, L"presets.json"), Narrow(body));
 	} else if (kind == L"link") {
 		if (body.rfind(L"https://www.linkedin.com/", 0) == 0) ShellExecuteW(nullptr, L"open", body.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 	} else if (ParseCsv(body, v)) {
@@ -158,18 +168,18 @@ void Ready(State& st)
 {
 	std::wstring opts = L"{docWidth:" + std::to_wstring(st.host.docWidthPt) + L",version:\"" + Widen(kVersion) +
 		L"\",allowPreview:" + (st.host.allowPreview ? L"true" : L"false") + L"}";
-	std::wstring script = L"init([" + Csv(st.p) + L"]," + Quote(Widen(ReadFile(DataPath(L"presets.json")))) + L"," + opts + L");";
+	std::wstring script = L"init([" + Csv(st.p) + L"]," + Quote(Widen(ReadFile(DataPath(st, L"presets.json")))) + L"," + opts + L");";
 	if (st.host.selfTest) script += st.host.selfTest;
 	st.view->ExecuteScript(script.c_str(), nullptr);
 }
 
 void Create(State& st)
 {
-	std::wstring data = DataPath(L"WebView2"); // the default sits next to Illustrator.exe, which isn't writable
+	std::wstring data = DataPath(st, L"WebView2"); // the default sits next to Illustrator.exe, which isn't writable
 	HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, data.c_str(), nullptr,
 		Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([&st](HRESULT hr, ICoreWebView2Environment* env) -> HRESULT {
 			if (FAILED(hr) || !env) return st.failed = FAILED(hr) ? hr : E_FAIL, st.done = true, st.creating = false, S_OK;
-			return env->CreateCoreWebView2Controller(st.wnd,
+			const HRESULT create = env->CreateCoreWebView2Controller(st.wnd,
 				Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>([&st](HRESULT hr, ICoreWebView2Controller* c) -> HRESULT {
 					st.creating = false;
 					if (FAILED(hr) || !c) return st.failed = FAILED(hr) ? hr : E_FAIL, st.done = true, S_OK;
@@ -190,21 +200,34 @@ void Create(State& st)
 						[&st](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* a) -> HRESULT {
 							LPWSTR m = nullptr;
 							if (SUCCEEDED(a->TryGetWebMessageAsString(&m)) && m) OnMessage(st, m);
+							else glass_log::Record({ "WebView2 message unreadable" });
 							CoTaskMemFree(m);
 							return S_OK;
 						}).Get(), nullptr);
 					st.view->add_NavigationCompleted(Callback<ICoreWebView2NavigationCompletedEventHandler>(
-						[&st](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs*) -> HRESULT {
+						[&st](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs* args) -> HRESULT {
+							BOOL success = FALSE;
+							args->get_IsSuccess(&success);
+							glass_log::Record({ success ? "WebView2 navigation ready" : "WebView2 navigation failed" });
+							if (!success) {
+								COREWEBVIEW2_WEB_ERROR_STATUS status{};
+								args->get_WebErrorStatus(&status);
+								glass_log::Write(glass_log::Level::Error, "WebView2 navigation failed: %d", int(status));
+								if (st.host.selfTest) st.failed = E_FAIL, st.done = true;
+							}
 							Ready(st);
 							return S_OK;
 						}).Get(), nullptr);
 					// Links open in the default browser, never inside the panel.
 					st.view->add_NewWindowRequested(Callback<ICoreWebView2NewWindowRequestedEventHandler>(
 						[](ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs* a) -> HRESULT { return a->put_Handled(TRUE); }).Get(), nullptr);
-					st.view->NavigateToString(PanelHtml().c_str());
+					const HRESULT navigate = st.view->NavigateToString(PanelHtml().c_str());
+					if (FAILED(navigate)) st.failed = navigate, st.done = true;
 					c->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
 					return S_OK;
 				}).Get());
+			if (FAILED(create)) st.failed = create, st.done = true, st.creating = false;
+			return S_OK;
 		}).Get());
 	if (FAILED(hr)) st.failed = hr, st.done = true, st.creating = false;
 }
@@ -239,6 +262,8 @@ bool RunDialog(float* p, const DialogHost& host)
 {
 	// One window at a time: a second click in the Appearance panel brings the open one forward instead.
 	static HWND open = nullptr;
+	glass_log::Record({ "settings window open" });
+	glass_log::Write(glass_log::Level::Debug, "settings window open");
 	if (open) {
 		SetForegroundWindow(open);
 		FlashWindow(open, TRUE);
@@ -276,7 +301,10 @@ bool RunDialog(float* p, const DialogHost& host)
 	DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME;
 	st.wnd = CreateWindowExW(WS_EX_DLGMODALFRAME, L"SudoLiquidGlassPanel", L"Liquid Glass for Adobe", style,
 		r.left, r.top, r.right - r.left, r.bottom - r.top, parent, nullptr, inst, &st);
-	if (!st.wnd) return false;
+	if (!st.wnd) {
+		glass_log::Write(glass_log::Level::Error, "settings window creation failed: %lu", GetLastError());
+		return false;
+	}
 	open = st.wnd;
 	for (HWND w : blocked) EnableWindow(w, FALSE);
 	BOOL dark = TRUE;
@@ -294,15 +322,19 @@ bool RunDialog(float* p, const DialogHost& host)
 	for (HWND w : blocked) EnableWindow(w, TRUE);
 	if (parent) SetActiveWindow(parent);
 	GetWindowRect(st.wnd, &last);
+	glass_log::Record({ "settings window close" });
+	glass_log::Write(glass_log::Level::Debug, "settings window close");
 	if (st.controller) st.controller->Close();
 	st.view.Reset();
 	st.controller.Reset();
 	DestroyWindow(st.wnd);
 	open = nullptr;
-	if (FAILED(st.failed))
-		MessageBoxW(parent, L"Liquid Glass for Adobe needs the Microsoft Edge WebView2 Runtime to show its settings.\n"
+	if (FAILED(st.failed)) {
+		glass_log::Write(glass_log::Level::Error, "WebView2 initialization failed: 0x%08lX", static_cast<unsigned long>(st.failed));
+		if (!host.selfTest) MessageBoxW(parent, L"Liquid Glass for Adobe needs the Microsoft Edge WebView2 Runtime to show its settings.\n"
 			L"It comes with Windows 11; on Windows 10 install it from microsoft.com/edge/webview2.",
 			L"Liquid Glass for Adobe", MB_ICONWARNING);
+	}
 	if (!st.ok) memcpy(p, st.orig.data(), sizeof(float) * kParamCount);
 	if (com == S_OK || com == S_FALSE) CoUninitialize();
 	return st.ok;

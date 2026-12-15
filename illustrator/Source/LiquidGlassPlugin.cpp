@@ -3,15 +3,18 @@
 // Lives in the Appearance panel like any effect: double-click it there to edit, and Illustrator re-runs it whenever
 // the shape changes or moves. Go: rasterize the art *below* the shape (the backdrop) and the shape itself (the mask),
 // run the Rust engine in-process, return [shadow raster, glass raster] in place of the shape.
+#include "GlassLogHost.h"
 #include "LiquidGlass.h"
 #include <vector>
 #include <cmath>
 #include <cstring>
 #include <cstdio>
 #include <algorithm>
-#include <cstdarg>
-#include <share.h>
 #include <string>
+
+using glass_log::Level;
+
+constexpr int kEffectMajor = 1, kEffectMinor = 0;
 
 const float kDefaults[kParamCount] = { -45, 0.75f, 80, 16, 20, 3, 30, 0.06f, 1.2f, 1, 1, 1, 0, 0, 24, 8, 0, 1.5f, 0, 40, 24, 0.32f, 1.2f, 1.5f, 1, 0, 12, 1, 1, 1,
 	0, 0, 1, 0.2f, 0, -45, 1, 1, 1, 1, 1, 1,
@@ -215,6 +218,8 @@ static void BackdropChanged()
 		AddArtBelow(g.src, nullptr, now);
 		if (now != g.below) {
 			g.below = now;
+			glass_log::Record({ "notifier re-run" });
+			glass_log::Write(Level::Debug, "notifier re-run");
 			sAIArt->MarkDirty(g.src, true); // dirty the art style: Illustrator re-runs Go on the next redraw
 		}
 		i++;
@@ -234,6 +239,11 @@ static AIErr RenderGlass(AILiveEffectGoMessage* msg)
 	AIRealRect b;
 	AIErr e = sAIArt->GetArtBounds(art, &b);
 	if (e) return e;
+	glass_log::Breadcrumb render{ "Live Effect go" };
+	render.artWidthPt = b.right - b.left;
+	render.artHeightPt = b.top - b.bottom;
+	render.params = kParamCount;
+	glass_log::Record(render);
 	// Room for lens reach, shadow, dim halo and liquid bridges (pt).
 	// Lens reach mirrors glass_core::lens_reach (at the usual 2 px per pt), so the lens never samples past the backdrop.
 	float lensPx = std::min(48.f, p[3] * 2) + std::max(0.f, p[3] * 2 - 48) * 0.25f, lens = std::min(150.f, lensPx * p[2] / 100 * 2);
@@ -274,6 +284,9 @@ static AIErr RenderGlass(AILiveEffectGoMessage* msg)
 			w = img.w;
 			h = img.h;
 			mat = img.m;
+			render.width = w;
+			render.height = h;
+			glass_log::Record(render);
 		}
 		size_t base = masks.size();
 		masks.resize(base + size_t(w) * h, 0);
@@ -308,7 +321,13 @@ static AIErr RenderGlass(AILiveEffectGoMessage* msg)
 	memcpy(px, p, sizeof px);
 	for (int i : kLengths) px[i] = p[i] * float(ppi / 72);
 	std::vector<unsigned char> glass(size_t(w) * h * 4), under(size_t(w) * h * 4);
-	if (lg_render(px, bd.data(), masks.data(), unsigned(masks.size() / (size_t(w) * h)), w, h, glass.data(), under.data())) {
+	glass_log::Write(Level::Debug, "Live Effect go: art %gx%g pt, %dx%d px, %d params",
+		render.artWidthPt, render.artHeightPt, w, h, render.params);
+	render.command = "lg_render";
+	glass_log::Record(render);
+	const int renderError = lg_render(px, bd.data(), masks.data(), unsigned(masks.size() / (size_t(w) * h)), w, h, glass.data(), under.data());
+	if (renderError) {
+		glass_log::Write(Level::Error, "lg_render returned %d", renderError);
 		sAIArt->DisposeArt(group);
 		return kCantHappenErr;
 	}
@@ -396,27 +415,6 @@ static void RefreshAll(AILiveEffectHandle effect)
 	sAIDocument->RedrawDocument();
 }
 
-// Diagnostics for bug reports: %APPDATA%\Sudo Liquid Glass\log.txt, restarted when it passes 256 KB.
-static void Log(const char* fmt, ...)
-{
-	const char* appdata = getenv("APPDATA");
-	if (!appdata) return;
-	std::string dir = std::string(appdata) + "\\Sudo Liquid Glass", path = dir + "\\log.txt";
-	CreateDirectoryA(dir.c_str(), nullptr);
-	FILE* f = _fsopen(path.c_str(), "ab", _SH_DENYNO); // plain fopen is redefined by the SDK headers
-	if (f && ftell(f) > 256 * 1024) fclose(f), f = _fsopen(path.c_str(), "wb", _SH_DENYNO);
-	if (!f) return;
-	SYSTEMTIME t;
-	GetLocalTime(&t);
-	fprintf(f, "%04d-%02d-%02d %02d:%02d:%02d  ", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
-	va_list a;
-	va_start(a, fmt);
-	vfprintf(f, fmt, a);
-	va_end(a);
-	fputs("\r\n", f);
-	fclose(f);
-}
-
 static void Alert(const wchar_t* text, UINT icon = MB_ICONINFORMATION)
 {
 	AIWindowRef parent = nullptr;
@@ -494,8 +492,8 @@ protected:
 		d.self = message->d.self;
 		d.name = "LiquidGlass";
 		d.title = (char*)"Liquid Glass";
-		d.majorVersion = 1;
-		d.minorVersion = 0;
+		d.majorVersion = kEffectMajor;
+		d.minorVersion = kEffectMinor;
 		// Strokes arrive outlined, so a stroke (variable-width profiles included) becomes part of the glass shape.
 		d.prefersAsInput = kGroupInputArt | kPathInputArt | kCompoundPathInputArt | kOutlinedStrokeInputArt;
 		d.styleFilterFlags = kPostEffectFilter;
@@ -507,7 +505,7 @@ protected:
 		menu.options = 0;
 		AIMenuItemHandle item = nullptr;
 		e = sAILiveEffect->AddLiveEffectMenuItem(fEffect, "LiquidGlass", &menu, &item, nullptr);
-		Log("started %s (error %d)", kVersion, int(e));
+		glass_log::Write(Level::Info, "started %s (error %d)", kVersion, int(e));
 		return e;
 	}
 
@@ -563,7 +561,7 @@ protected:
 				sAIMdMemory->MdMemoryDisposeHandle((AIMdMemoryHandle)matches);
 			}
 			if (why) {
-				Log("apply refused");
+				glass_log::Write(Level::Info, "apply refused");
 				Alert(why);
 				return kCanceledErr;
 			}
@@ -644,3 +642,36 @@ private:
 
 Plugin* AllocatePlugin(SPPluginRef pluginRef) { return new LiquidGlassPlugin(pluginRef); }
 void FixupReload(Plugin* plugin) { LiquidGlassPlugin::FixupVTable((LiquidGlassPlugin*)plugin); }
+
+extern "C" ASAPI ASErr SDKPluginMain(char* caller, char* selector, void* message);
+
+// SDKPluginMain handles SuitePea lifecycle calls that bypass Plugin::Message.
+extern "C" ASAPI ASErr PluginMain(char* caller, char* selector, void* message)
+{
+	glass_log::PrepareThread();
+	glass_log::Breadcrumb entry{ "Plug-in message" };
+	strncpy_s(entry.caller, caller, _TRUNCATE);
+	strncpy_s(entry.selectorName, selector, _TRUNCATE);
+	glass_log::Record(entry);
+
+	const bool interfaceCall = strcmp(caller, kSPInterfaceCaller) == 0;
+	const bool access = strcmp(caller, kSPAccessCaller) == 0;
+	const bool starting = (interfaceCall && strcmp(selector, kSPInterfaceStartupSelector) == 0) ||
+		(access && strcmp(selector, kSPAccessReloadSelector) == 0);
+	const bool stopping = (interfaceCall && strcmp(selector, kSPInterfaceShutdownSelector) == 0) ||
+		(access && strcmp(selector, kSPAccessUnloadSelector) == 0);
+	if (starting && !glass_log::Install(kEffectMajor, kEffectMinor))
+		glass_log::Write(Level::Warn, "%s: crash capture unavailable", selector);
+	glass_log::Write(Level::Debug, "%s / %s", caller, selector);
+	ASErr error = kNoErr;
+	try {
+		error = SDKPluginMain(caller, selector, message);
+	} catch (ai::Error& ex) {
+		error = ex;
+	} catch (...) {
+		error = kCantHappenErr;
+	}
+	if (error) glass_log::Write(Level::Error, "%s / %s returned %ld", caller, selector, long(error));
+	if (stopping || (starting && error)) glass_log::Remove();
+	return error;
+}

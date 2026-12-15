@@ -188,7 +188,7 @@ powershell -ExecutionPolicy Bypass -File install.ps1 -NoInstall
   - Apply Liquid Glass directly to a shape, text, image, footage or pre-comp. Input alpha defines glass; colour is ignored. Liquid Glass Brightness uses layer brightness. Text letters stay separate unless Liquid letters is enabled.
   - Applied to a layer, an AEGP idle hook runs `GlassConvert.h` (ExtendScript via `AEGP_ExecuteScript`): the glass moves to a full-frame adjustment layer above, the art goes to 0% opacity and stays the outline through `Shape from layer` (layer params are read without the layer's opacity and effects). AE feeds adjustment layers the composite below for free. The old route, a hidden `Liquid Glass backdrop` helper rendered with `AEGP_RenderAndCheckoutLayerFrame`, is kept for 0.8.0 projects, the Brightness effect and as a fallback: it cost ~8x render time when glass layers stack.
   - Glass Studio is a Drawbot control in Effect Controls. Install the effects into After Effects only until Premiere is verified, not MediaCore.
-  - Windows writes `ae.log` and crash captures under `%APPDATA%\Sudo Liquid Glass`. See [Logs and crash reports](aftereffects/README.md#logs-and-crash-reports) for collection and matching symbols.
+  - Native diagnostics use `native/GlassLog.h`. Collect AE, AI, and Photoshop diagnostics with `tools/crash_report.ps1`. See [Logs and crash reports](README.md#logs-and-crash-reports).
   - Testing next to someone's open After Effects: `AfterFX.exe -m -r` starts a second instance that may reopen their last project, so the test script checks an environment variable only that launch has. Never force-kill a test instance: the next launch shows the Crash Repair prompt.
 - **Engine work that helps every host:**
   - linear-light blur and refraction;

@@ -1,4 +1,4 @@
-// Windows diagnostics shared by the two effects and the SDK-free test.
+// Windows diagnostics shared by the native plug-ins and SDK-free tests.
 #pragma once
 #include <windows.h>
 #include <dbghelp.h>
@@ -8,9 +8,16 @@
 #include <cstring>
 #include <cwchar>
 #include <initializer_list>
-#include "LiquidGlassNames.h"
 
 namespace glass_log {
+struct Host {
+	const char* tag;
+	const wchar_t* logStem;
+	const char* name;
+	const char* version;
+};
+constexpr Host Config() noexcept;
+
 enum class Level { Error, Warn, Info, Debug };
 inline constexpr const char* kLevels[] = { "error", "warn", "info", "debug" };
 inline constexpr size_t kCapacity = 64;
@@ -23,6 +30,8 @@ struct Breadcrumb {
 	const char* tab = "-";
 	const char* hit = "-";
 	int hitIndex = -1;
+	char caller[64]{}, selectorName[64]{};
+	double artWidthPt = 0, artHeightPt = 0;
 };
 
 class Ring {
@@ -97,7 +106,7 @@ inline int FormatLine(char* line, size_t size, const SYSTEMTIME& t, DWORD pid, D
 {
 	const int prefix = snprintf(line, size, "%04u-%02u-%02uT%02u:%02u:%02u.%03uZ pid=%lu tid=%lu %s %s %s ",
 		t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, t.wMilliseconds, pid, tid,
-		kLevels[static_cast<int>(level)], LG_NAME, LG_VERSION);
+		kLevels[static_cast<int>(level)], Config().name, Config().version);
 	if (prefix < 0 || size_t(prefix) + 3 > size) return 0;
 	size_t end = prefix;
 	for (; *message && end + 3 < size; ++message) {
@@ -141,8 +150,8 @@ inline BOOL CALLBACK InitPaths(PINIT_ONCE, PVOID, PVOID*) noexcept
 	// Reports use the same 54-character crash name for both the folder and the file.
 	if (length >= MAX_PATH || wcslen(root) + 123 >= MAX_PATH) return TRUE;
 	CreateDirectoryW(root, nullptr);
-	swprintf_s(logPath, L"%ls\\ae.log", root);
-	swprintf_s(rotatedPath, L"%ls\\ae.1.log", root);
+	swprintf_s(logPath, L"%ls\\%ls.log", root, Config().logStem);
+	swprintf_s(rotatedPath, L"%ls\\%ls.1.log", root, Config().logStem);
 	swprintf_s(crashesPath, L"%ls\\crashes", root);
 	char level[64]{};
 	length = GetEnvironmentVariableA("LG_LOG_LEVEL", level, sizeof level);
@@ -177,8 +186,10 @@ inline void Write(Level level, const char* format, ...) noexcept
 	const int length = FormatLine(line, sizeof line, time, GetCurrentProcessId(), GetCurrentThreadId(), level, message);
 	if (!length) return;
 
-	// Both DLLs and multiple AE processes can share this log and rotate it.
-	HANDLE mutex = CreateMutexW(nullptr, FALSE, L"Local\\CGSudo.LiquidGlass.AE.Log");
+	// Multiple modules or processes for the same host can rotate one log.
+	wchar_t mutexName[64];
+	swprintf_s(mutexName, L"Local\\CGSudo.LiquidGlass.%hs.Log", Config().tag);
+	HANDLE mutex = CreateMutexW(nullptr, FALSE, mutexName);
 	if (!mutex) return;
 	const DWORD wait = WaitForSingleObject(mutex, 250);
 	if (wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED) {
@@ -320,8 +331,8 @@ inline void Capture(EXCEPTION_POINTERS* exception, ULONG_PTR rva) noexcept
 	const HANDLE text = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (text == INVALID_HANDLE_VALUE) { RemoveDirectoryW(dir); return; }
 	const auto& e = *exception->ExceptionRecord;
-	Print(text, "Plugin: %s %s\r\nHost version: %s (effect API %s)\r\nImage timestamp: %08lX\r\nTimestamp UTC: %04u-%02u-%02uT%02u:%02u:%02u.%03uZ\r\nPID: %lu TID: %lu\r\n",
-		LG_NAME, LG_VERSION, hostVersion, apiVersion, imageTimestamp, time.wYear, time.wMonth, time.wDay,
+	Print(text, "Plugin: %s %s\r\nHost: %s\r\nHost version: %s (effect API %s)\r\nImage timestamp: %08lX\r\nTimestamp UTC: %04u-%02u-%02uT%02u:%02u:%02u.%03uZ\r\nPID: %lu TID: %lu\r\n",
+		Config().name, Config().version, Config().tag, hostVersion, apiVersion, imageTimestamp, time.wYear, time.wMonth, time.wDay,
 		time.wHour, time.wMinute, time.wSecond, time.wMilliseconds, pid, tid);
 	Print(text, "Exception: 0x%08lX\r\nFault RVA: 0x%llX\r\n", e.ExceptionCode, (unsigned long long)rva);
 	if (e.ExceptionCode == EXCEPTION_ACCESS_VIOLATION || e.ExceptionCode == EXCEPTION_IN_PAGE_ERROR) {
@@ -341,8 +352,16 @@ inline void Capture(EXCEPTION_POINTERS* exception, ULONG_PTR rva) noexcept
 #endif
 	Print(text, "Breadcrumbs (oldest first, dimensions and depth 0 when unavailable):\r\n");
 	breadcrumbs.Visit([&](auto seq, DWORD thread, const Breadcrumb& b) {
-		Print(text, "  %llu tid=%lu %s %s selector=%d layer=%dx%d comp=%dx%d depth=%d params=%d event=%s tab=%s hit=%s[%d]\r\n",
-			seq, thread, LG_NAME, b.command, b.selector, b.width, b.height, b.compWidth, b.compHeight, b.depth, b.params, b.event, b.tab, b.hit, b.hitIndex);
+		if (*b.caller) {
+			Print(text, "  %llu tid=%lu %s %s caller=%s selector=%s\r\n",
+				seq, thread, Config().name, b.command, b.caller, b.selectorName);
+		} else if (b.artWidthPt || b.artHeightPt) {
+			Print(text, "  %llu tid=%lu %s %s art=%gx%g pt pixels=%dx%d params=%d\r\n",
+				seq, thread, Config().name, b.command, b.artWidthPt, b.artHeightPt, b.width, b.height, b.params);
+		} else {
+			Print(text, "  %llu tid=%lu %s %s selector=%d layer=%dx%d comp=%dx%d depth=%d params=%d event=%s tab=%s hit=%s[%d]\r\n",
+				seq, thread, Config().name, b.command, b.selector, b.width, b.height, b.compWidth, b.compHeight, b.depth, b.params, b.event, b.tab, b.hit, b.hitIndex);
+		}
 	});
 	Print(text, "Stack (fault first, followed by exception-dispatch stack):\r\n");
 	PrintFrame(text, 0, e.ExceptionAddress);
@@ -353,7 +372,7 @@ inline void Capture(EXCEPTION_POINTERS* exception, ULONG_PTR rva) noexcept
 
 	// shortcut: an in-process DbgHelp dump is best effort; use a separate dumper if host deadlocks are observed.
 	wchar_t mutexName[64];
-	swprintf_s(mutexName, L"Local\\CGSudo.LiquidGlass.AE.Dump.%lu", pid);
+	swprintf_s(mutexName, L"Local\\CGSudo.LiquidGlass.%hs.Dump.%lu", Config().tag, pid);
 	HANDLE mutex = CreateMutexW(nullptr, FALSE, mutexName);
 	const DWORD wait = mutex ? WaitForSingleObject(mutex, 0) : WAIT_FAILED;
 	if (wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED) {
@@ -379,7 +398,7 @@ inline LONG CALLBACK OnException(EXCEPTION_POINTERS* exception) noexcept
 	if (!Fatal(e.ExceptionCode)) return EXCEPTION_CONTINUE_SEARCH;
 	const auto rva = reinterpret_cast<ULONG_PTR>(e.ExceptionAddress) - reinterpret_cast<ULONG_PTR>(module);
 	if (rva >= imageSize || capturing.test_and_set(std::memory_order_acquire)) return EXCEPTION_CONTINUE_SEARCH;
-	// If diagnostic APIs fault on damaged process state, let the original exception reach AE.
+	// If diagnostics fault on damaged process state, let the original exception reach the host.
 	__try {
 		if (ModuleAt(e.ExceptionAddress) == module) Capture(exception, rva);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {}

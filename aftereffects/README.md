@@ -94,15 +94,7 @@ Saved parameter IDs and the 42-value core Params layout are unchanged. Liquid le
 
 ## Logs and crash reports
 
-Windows writes `ae.log` under `%APPDATA%\Sudo Liquid Glass` and rotates it to `ae.1.log` at 1 MB. The default level is `info`. Set `LG_LOG_LEVEL` to `debug`, `info`, `warn` or `error` before launching After Effects, or put the level on the first line of `loglevel.txt` in the same folder. The environment variable takes precedence. Restart After Effects to apply changes.
-
-If a fatal exception starts in either plug-in binary, `crashes\crash-*` holds a text file with the fault address, registers, stack and recent commands. A minidump is saved when Windows can write it. The plug-in keeps the newest ten crash folders and After Effects still handles the exception. The build saves matching PDB and MAP files for both effects in `aftereffects/build/symbols/<version>/`. Keep those files with the corresponding release binaries.
-
-```powershell
-powershell -ExecutionPolicy Bypass -File aftereffects/tools/crash_report.ps1 -Out "$env:TEMP\liquid-glass-report.md"
-```
-
-Send the Markdown report and the corresponding minidump privately. The dump can contain project data from memory. The script also includes relevant entries from the latest After Effects Sentry run. For an older Sentry run without build metadata, use `-SentryMap` with the MAP from the exact crashing binary.
+See the [package diagnostics guide](../README.md#logs-and-crash-reports) for After Effects log levels, crash files, and symbol matching.
 
 ## Tests
 - `npm test` includes `aftereffects/params.test.js`: same defaults, looks, labels and ranges as the Photoshop panel.
