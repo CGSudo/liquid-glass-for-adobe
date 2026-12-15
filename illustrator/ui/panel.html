@@ -7,50 +7,43 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Liquid Glass for Adobe</title>
+<link rel="stylesheet" href="../../photoshop/panel.css">
 <style>
-  :root {
-    --bg: #1b1d1c; --panel: #242726; --raise: #2e3230; --line: rgba(255, 255, 255, 0.07); --field: #171918;
-    --text: #e9efec; --dim: #9aa6a0; --faint: #6c7671;
-    --brand: #0d4431; --accent: #2fae7c; --accent-hi: #45c891;
-  }
+
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
-    font: 12px/1.35 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: var(--ink); color: var(--text);
+    font: 13px/1.35 var(--font); user-select: none; overflow: hidden; }
   /* Every block has a fixed height except the settings list, which scrolls: nothing jumps while you work. */
   body { display: flex; flex-direction: column; }
-  header, .presets, .quick, nav, .help, footer { flex: none; }
+  header, .help, footer { flex: none; }
   button { font: inherit; color: inherit; cursor: pointer; }
   svg.i { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.35;
     stroke-linecap: round; stroke-linejoin: round; }
 
-  header { display: flex; align-items: center; gap: 10px; height: 58px; padding: 0 14px;
-    background: radial-gradient(120% 140% at 0% 0%, #17694c 0%, var(--brand) 55%, #08281d 100%);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-  header img { width: 34px; height: 34px; border-radius: 9px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
-  .title { font-size: 14px; font-weight: 650; letter-spacing: 0.2px; }
-  .by { color: #b7e6d1; font-size: 11px; cursor: pointer; }
-  .by:hover { color: #fff; text-decoration: underline; }
-  .ver { margin-left: auto; font-size: 10px; color: #a6d9c2; background: rgba(0, 0, 0, 0.25); padding: 2px 7px; border-radius: 99px; }
+  header { display: flex; align-items: center; gap: 8px; padding: 14px 20px 0; }
+  .title { font-size: 15px; font-weight: 600; letter-spacing: -0.015em; }
+  button.mark { cursor: pointer; }
+  button.mark:hover, button.mark:focus { color: var(--text); border-color: var(--blue); }
 
-  h2 { margin: 0; font-size: 10.5px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.9px; color: var(--dim);
+  h2 { margin: 0; font-size: 10.5px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.9px; color: var(--text-2);
     display: flex; align-items: center; gap: 6px; }
-  .presets { position: relative; padding: 10px 14px 0; }
+  .presets { position: relative; padding-top: 8px; }
   .label-row { display: flex; align-items: center; justify-content: space-between; height: 20px; margin-bottom: 6px; }
-  .link { background: none; border: 0; color: var(--accent); font-size: 11px; padding: 0; display: flex; align-items: center; gap: 4px; }
-  .link:hover { color: var(--accent-hi); }
-  .looks { display: flex; align-items: center; gap: 4px; height: 82px; }
+  .link { background: none; border: 0; color: var(--blue); font-size: 11px; padding: 0; display: flex; align-items: center; gap: 4px; }
+  .link:hover { color: #1665ff; }
+  .looks { display: flex; align-items: center; gap: 4px; height: 72px; }
   .strip { flex: 1; min-width: 0; display: flex; gap: 8px; overflow: hidden; padding: 1px; }
-  .pg { flex: none; width: 22px; height: 76px; border: 0; border-radius: 8px; background: none; color: var(--dim);
+  .pg { flex: none; width: 22px; height: 70px; border: 0; border-radius: 8px; background: none; color: var(--text-2);
     display: flex; align-items: center; justify-content: center; }
-  .pg:hover:not(:disabled) { background: var(--raise); color: var(--text); }
+  .pg:hover:not(:disabled) { background: #1d2129; color: var(--text); }
   .pg:disabled { opacity: 0.2; cursor: default; }
   .dots { display: flex; justify-content: center; gap: 5px; height: 8px; margin-top: 2px; }
-  .dots b { width: 5px; height: 5px; border-radius: 50%; background: #3c4240; cursor: pointer; }
-  .dots b.on { background: var(--accent); }
-  .card { position: relative; flex: none; width: 72px; height: 76px; border: 1px solid var(--line); background: var(--panel);
+  .dots b { width: 5px; height: 5px; border-radius: 50%; background: rgba(255, 255, 255, 0.14); cursor: pointer; }
+  .dots b.on { background: var(--blue); }
+  .card { position: relative; flex: none; width: 72px; height: 76px; border: 1px solid var(--hairline); background: var(--ink-2);
     border-radius: 10px; padding: 5px 5px 0; text-align: center; transition: border-color 0.15s, background 0.15s; }
-  .card:hover { border-color: rgba(47, 174, 124, 0.6); background: var(--raise); }
-  .card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .card:hover { border-color: var(--blue); background: #1d2129; }
+  .card.on { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue) inset; }
   .thumb { height: 44px; border-radius: 7px; position: relative; overflow: hidden;
     background: radial-gradient(circle at 22% 34%, #ff5f6d 0 17%, transparent 18%),
       radial-gradient(circle at 78% 72%, #ffc371 0 21%, transparent 22%),
@@ -58,96 +51,86 @@
       repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.12) 0 1px, transparent 1px 6px),
       linear-gradient(135deg, #1e3c72, #5b2a86); }
   .pane { position: absolute; inset: 8px 11px; border-radius: 9px; }
-  .card span { display: block; margin-top: 4px; font-size: 10.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card span { display: block; margin-top: 4px; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .card.on span { color: var(--text); }
   .card .x { position: absolute; top: 3px; right: 3px; width: 17px; height: 17px; border-radius: 50%; border: 0;
     background: rgba(20, 20, 20, 0.75); color: #ffb3b3; font-size: 12px; line-height: 17px; padding: 0; visibility: hidden; }
   .card:hover .x { visibility: visible; }
   .card.add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-    border-style: dashed; color: var(--dim); padding: 0; }
+    border-style: dashed; color: var(--text-2); padding: 0; }
   .card.add svg.i { width: 20px; height: 20px; }
   .card.add span { margin: 0; }
   /* The save box overlays the strip instead of pushing everything down. */
-  .save { position: absolute; left: 14px; right: 14px; top: 36px; height: 80px; display: none; flex-direction: column;
-    justify-content: center; gap: 8px; padding: 0 12px; background: var(--raise); border: 1px solid var(--accent); border-radius: 10px; }
+  .save { position: absolute; left: 0; right: 0; top: 32px; height: 80px; display: none; flex-direction: column;
+    justify-content: center; gap: 8px; padding: 0 12px; background: #1d2129; border: 1px solid var(--blue); border-radius: 10px; }
   .save.open { display: flex; }
   .save div { display: flex; gap: 6px; }
-  .save small { color: var(--dim); }
+  .save small { color: var(--text-2); }
 
-  .quick { margin: 2px 14px 0; padding: 4px 11px; background: var(--panel); border: 1px solid var(--line); border-radius: 11px; }
-  nav { display: flex; gap: 2px; height: 36px; margin: 8px 14px 0; padding: 3px; background: var(--panel); border-radius: 9px; }
-  nav button { flex: 1; border: 0; background: none; border-radius: 7px; color: var(--dim); font-weight: 600;
-    display: flex; align-items: center; justify-content: center; gap: 6px; }
-  nav button:hover { color: var(--text); }
-  nav button.on { background: var(--raise); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
-
-  main { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 9px 8px 12px 14px;
-    scrollbar-width: thin; scrollbar-color: #3b403e transparent; }
-  section { background: var(--panel); border: 1px solid var(--line); border-radius: 11px; padding: 8px 11px 6px; margin-bottom: 8px; }
-  section > .head { display: flex; align-items: center; gap: 8px; height: 22px; margin-bottom: 4px; }
-  section > .head h2 { flex: 1; }
-  section.off .body { opacity: 0.4; pointer-events: none; }
-  section.closed .body { display: none; }
-  section.closed > .head { margin-bottom: 0; }
-  .chev { border: 0; background: none; color: var(--dim); padding: 0 2px; transition: transform 0.15s; }
-  section.closed .chev { transform: rotate(-90deg); }
-
+  main { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 20px;
+    scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.12) transparent; }
+  #hero .thumb { height: 138px; border-radius: 16px;
+    background: radial-gradient(125% 95% at 16% 18%, rgba(246, 190, 140, 0.78), transparent 68%),
+      radial-gradient(95% 85% at 84% 24%, rgba(122, 178, 232, 0.72), transparent 74%),
+      radial-gradient(120% 95% at 54% 92%, rgba(40, 96, 116, 0.90), rgba(16, 28, 42, 0.96) 64%),
+      #1d2b3e; }
+  #hero .pane { inset: 24% 27%; }
+  #quick { margin-top: 8px; }
+  #quick .row label { width: 78px; }
+  #quick .row label svg { display: none; }
   .row { display: flex; align-items: center; gap: 8px; height: 30px; }
-  .row label { width: 118px; flex: none; color: var(--dim); display: flex; align-items: center; gap: 7px; white-space: nowrap; overflow: hidden; }
-  .row label svg.i { color: var(--faint); }
+  .row label { width: 118px; flex: none; color: var(--text-2); display: flex; align-items: center; gap: 7px; white-space: nowrap; overflow: hidden; }
+  .row label svg.i { color: var(--text-dim); }
   .row:hover label, .row:hover label svg.i { color: var(--text); }
-  input[type=range] { flex: 1; min-width: 40px; height: 18px; margin: 0; background: none; -webkit-appearance: none; appearance: none; }
-  input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px;
-    background: linear-gradient(90deg, var(--accent) var(--fill, 50%), #3c4240 var(--fill, 50%)); }
-  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px;
-    border-radius: 50%; background: #f4f8f6; border: 0; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
-  input[type=range]:hover::-webkit-slider-thumb { background: #fff; box-shadow: 0 0 0 4px rgba(47, 174, 124, 0.25); }
-  input.num, input.text { width: 52px; flex: none; background: var(--field); border: 1px solid var(--line); color: var(--text);
+  input[type=range] { flex: 1; min-width: 40px; margin: 0; }
+  input.num, input.text { width: 48px; flex: none; font-variant-numeric: tabular-nums; background: var(--ink); border: 1px solid var(--hairline); color: var(--text);
     border-radius: 6px; padding: 3px 6px; font: inherit; text-align: right; }
   input.hex { width: 74px; }
   input.text { text-align: left; width: auto; flex: 1; }
-  input.num:focus, input.text:focus { outline: none; border-color: var(--accent); }
-  input[type=color] { width: 30px; height: 22px; flex: none; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
+  input.num:focus, input.text:focus { outline: none; border-color: var(--blue); }
+  input[type=color] { width: 30px; height: 22px; flex: none; padding: 0; border: 1px solid var(--hairline); border-radius: 6px; background: none; cursor: pointer; }
   input[type=color]::-webkit-color-swatch-wrapper { padding: 2px; }
   input[type=color]::-webkit-color-swatch { border: 0; border-radius: 4px; }
-  select { flex: 1; min-width: 0; background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font: inherit; }
+  select { flex: 1; min-width: 0; background: var(--ink); color: var(--text); border: 1px solid var(--hairline); border-radius: 6px; padding: 3px 6px; font: inherit; }
   .switch { position: relative; width: 30px; height: 17px; flex: none; }
   .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
-  .switch i { position: absolute; inset: 0; border-radius: 99px; background: #444a48; transition: background 0.15s; cursor: pointer; }
+  .switch input:focus + i { outline: 1px solid var(--blue); outline-offset: 2px; }
+  .switch i { position: absolute; inset: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.14); transition: background 0.15s; cursor: pointer; }
   .switch i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff; transition: left 0.15s; }
-  .switch input:checked + i { background: var(--accent); }
+  .switch input:checked + i { background: var(--blue); }
   .switch input:checked + i::after { left: 15px; }
-  .dial { width: 28px; height: 28px; border-radius: 50%; background: var(--field); border: 1px solid var(--line); position: relative; cursor: grab; flex: none; }
-  .dial b { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--accent-hi); }
-  .note { color: var(--dim); margin: 2px 0 4px; display: flex; gap: 8px; }
+  .dial { width: 28px; height: 28px; border-radius: 50%; background: var(--ink); border: 1px solid var(--hairline); position: relative; cursor: grab; flex: none; }
+  .dial b { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #1665ff; }
+  .note { color: var(--text-2); margin: 2px 0 4px; display: flex; gap: 8px; }
 
   /* Two lines, always: longer help is cut, so the buttons below never move. */
-  .help { height: 46px; padding: 7px 14px; border-top: 1px solid var(--line); color: var(--dim); font-size: 11px; background: var(--field);
+  .help { height: 46px; padding: 5px 20px; border-top: 1px solid var(--hairline); color: var(--text-2); font-size: 13px; background: var(--ink);
     display: flex; gap: 8px; align-items: flex-start; }
-  .help span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .help svg.i { margin-top: 1px; color: var(--accent); }
-  footer { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 14px; border-top: 1px solid var(--line); background: var(--panel); }
-  .btn { border: 1px solid var(--line); background: var(--raise); height: 30px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-  .btn:hover { border-color: rgba(255, 255, 255, 0.2); }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #062418; font-weight: 650; min-width: 72px; justify-content: center; }
-  .btn.primary:hover { background: var(--accent-hi); }
+  #help { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #helpIcon { flex: none; color: var(--text-dim); }
+  .help svg.i { margin-top: 2px; color: var(--text-dim); }
+  footer { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 20px; }
+  .btn { border: 1px solid var(--hairline); background: var(--ink-2); height: 30px; padding: 0 14px; border-radius: 999px; font-weight: 500; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .btn:hover { background: #1d2129; }
+  .btn.primary { background: var(--blue); border-color: var(--blue); color: var(--pearl); min-width: 72px; justify-content: center; }
+  .btn.primary:hover { background: #1665ff; }
   .grow { flex: 1; }
-  .check { display: flex; align-items: center; gap: 6px; color: var(--dim); }
+  .check { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
 </style>
 </head>
 <body>
 <header>
-  <img id="logo" src="{{LOGO}}" alt="SUDO">
-  <div>
-    <div class="title">Liquid Glass for Adobe</div>
-    <div class="by" id="by" data-help="Made by CGSudo. Click to open LinkedIn.">by CGSudo · LinkedIn ↗</div>
-  </div>
+  <button type="button" class="mark" id="by" aria-label="CGSudo on LinkedIn" data-help="Made by CGSudo. Click to open LinkedIn.">S</button>
+  <div class="title">Liquid Glass</div>
   <span class="ver" id="ver">v0.8.0</span>
 </header>
 
+<main id="panelBody">
+<div id="hero" role="img" aria-label="Preview of the current Liquid Glass settings"></div>
 <div class="presets">
   <div class="label-row">
     <h2 data-icon="presets">Looks</h2>
+    <button class="link" id="suggestion" type="button"></button>
     <button class="link" id="reset" data-help="Back to the default Liquid Glass look.">Reset</button>
   </div>
   <div class="looks">
@@ -167,9 +150,10 @@
 </div>
 <div class="quick" id="quick"></div>
 
-<nav id="tabs"></nav>
-<main id="params"></main>
-<div class="help"><svg class="i" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v4M8 4.9v.1"/></svg><span id="help"></span></div>
+<div id="context"></div>
+<div id="more"><div id="moreFolders"></div></div>
+</main>
+<div class="help"><span id="helpIcon"></span><span id="help"></span></div>
 <footer>
   <button class="btn" id="refresh" data-help="Re-reads the artwork behind the glass and redraws it now.">
     <svg class="i" viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"/></svg>Refresh</button>
@@ -180,90 +164,94 @@
 </footer>
 
 <script src="../../photoshop/looks.js"></script>
+<script src="../../photoshop/help.js"></script>
+<script src="../../photoshop/panel.js"></script>
 <script>
 "use strict";
 // Defaults, looks and icons are shared with Photoshop (photoshop/looks.js). Lengths are in points here.
 const { DEFAULTS, KEEP, LOOKS: BUILTIN, icon, pad, applyLook, lookOf, curved, toSlider, fromSlider } = window.SudoLooks;
+const HELP = window.LiquidGlassHelp;
+const { disclosure, info, infoIcon, suggestedLook } = window.LiquidGlassPanel;
 const DEPTH = 3, SHADOW = 13, GRAIN = 16, GRAIN_SIZE = 17, DIM = 18, MERGE = 20, GLOW = 25, STROKE = 31;
 const BLENDS = ["Normal", "Screen", "Overlay", "Soft light", "Add", "Multiply"];
 const FORMATS = [["Super 8", 5.79], ["16 mm", 10.26], ["35 mm (36×24)", 36], ["Medium format 6×6", 56], ["Large format 4×5", 120]];
 const GRAIN_MM = 0.018;
 const LINKEDIN = "https://www.linkedin.com/in/cgsudo";
 
-// Rows are [index, label, min, max, step, help, icon]; objects are special rows. Sections live in tabs.
-const TABS = [["Glass", "glass"], ["Light", "sun"], ["Shadow", "shadow"], ["Finish", "finish"]];
-// Always visible under the looks: the settings people change most, so any look can be fine-tuned at once.
+// Slider rows hold the parameter index, compatibility label, range, step, help ID and icon.
 const QUICK = [
-  [5, "Frost", 0, 200, 1, "How frosted the glass is: blurs everything behind it. 0 = crystal clear.", "frost"],
-  [2, "Lens", 0, 200, 1, "How much the glass bends the picture behind it, like a magnifying lens. 0 = flat window.", "lens"],
-  [3, "Edge width", 1, 300, 1, "How wide the rounded rim is, in points. Wider = rounder glass, but a smaller clear middle.", "edge"],
-  [1, "Shine", 0, 1, 0.01, "How bright the shiny highlights on the edge are.", "sparkle"],
+  [5, "Frost", 0, 200, 1, "frost", "frost"],
+  [2, "Lens", 0, 200, 1, "lens-bend", "lens"],
+  [3, "Edge width", 1, 300, 1, "edge-width", "edge"],
+  [1, "Shine", 0, 1, 0.01, "shine", "sparkle"],
 ];
-const SECTIONS = [
-  { tab: 0, title: "Lens", icon: "lens", items: [
-    [6, "Edge softness", 0, 100, 1, "Low = a crisp, sharp rim. High = a soft, bubble-like rim.", "soft"],
-    [4, "Dispersion", 0, 100, 1, "Splits light into a thin rainbow where the edge bends it, like a prism.", "prism"],
+const GROUPS = [
+  { title: "Shape", icon: "glass", items: [
+    [6, "Edge softness", 0, 100, 1, "edge-softness", "soft"],
+    [20, "Merge", 0, 200, 1, "merge", "merge"],
   ] },
-  { tab: 0, title: "Liquid merge", icon: "merge", items: [
-    [20, "Merge", 0, 200, 1, "Shapes in a group closer than this many points melt together like drops of liquid.", "merge"],
+  { title: "Light", icon: "sun", items: [
+    { dial: 0, label: "Direction", icon: "direction", help: "light-direction" },
   ] },
-  { tab: 0, title: "Advanced", icon: "advanced", collapsed: true, help: "Fine control of the glass optics. Click to open or close.", items: [
-    [21, "Emboss", 0, 1, 0.01, "How raised the edge looks: the side facing the light gets brighter, the far side darker.", "emboss"],
-    [22, "Rim line", 0.2, 8, 0.1, "Width of the thin bright line that runs around the edge, in points.", "rim"],
-    [23, "Glass type", 1, 2.4, 0.01, "How strongly the material bends light: 1.0 = air (no bend), 1.5 = glass, 2.4 = diamond.", "diamond"],
-    [24, "Sheen", 0, 2, 0.01, "Soft, broad shine across the curved edge. 1 = default, 0 = none.", "sheen"],
+  { title: "Colour", icon: "palette", items: [
+    [7, "Brightness", -1, 1, 0.01, "brightness", "bright"],
+    [8, "Vividness", 0, 2, 0.01, "vividness", "drop"],
+    { color: [9, 10, 11], label: "Tint colour", icon: "palette", help: "tint-colour" },
+    [12, "Tint amount", 0, 1, 0.01, "tint-amount", "amount"],
   ] },
-  { tab: 1, title: "Light", icon: "sun", items: [
-    { dial: 0, label: "Direction", icon: "direction", help: "Where the light comes from. Drag the dial; 0° is the top." },
+  { title: "Effects", icon: "finish", items: [
   ] },
-  { tab: 1, title: "Colour", icon: "palette", items: [
-    [7, "Brightness", -1, 1, 0.01, "Makes the glass darker (left) or lighter (right).", "bright"],
-    [8, "Vividness", 0, 2, 0.01, "How colourful things look through the glass. 1 = unchanged.", "drop"],
-    { color: [9, 10, 11], label: "Tint colour", icon: "palette", help: "Colours the glass, like tinted sunglasses." },
-    [12, "Tint amount", 0, 1, 0.01, "How strongly the tint colour shows. 0 = no tint.", "amount"],
+  { title: "Advanced", icon: "advanced", items: [
+    [4, "Dispersion", 0, 100, 1, "rainbow-edge", "prism"],
+    [21, "Emboss", 0, 1, 0.01, "edge-bevel", "emboss"],
+    [22, "Rim line", 0.2, 8, 0.1, "rim-line", "rim"],
+    [23, "Glass type", 1, 2.4, 0.01, "refractive-index", "diamond"],
+    [24, "Sheen", 0, 2, 0.01, "surface-sheen", "sheen"],
   ] },
-  { tab: 2, title: "Drop shadow", icon: "shadow", toggle: SHADOW, on: 0.25, help: "A soft shadow under the glass, so it seems to float.", items: [
-    [13, "Darkness", 0, 1, 0.01, "How dark the shadow under the glass is.", "amount"],
-    [14, "Softness", 0, 100, 1, "How blurry the shadow's edge is, in points.", "blur"],
-    [15, "Drop", -50, 50, 1, "How far the shadow falls below the glass, in points.", "down"],
+];
+const EFFECTS = [
+  { title: "Drop shadow", icon: "shadow", toggle: SHADOW, on: 0.25, items: [
+    [13, "Darkness", 0, 1, 0.01, "shadow-darkness", "amount"],
+    [14, "Softness", 0, 100, 1, "shadow-blur", "blur"],
+    [15, "Drop", -50, 50, 1, "shadow-drop", "down"],
   ] },
-  { tab: 2, title: "Dim background", icon: "moon", toggle: DIM, on: 0.3, help: "Darkens what's behind and around the glass so it stands out on busy images.", items: [
-    [18, "Amount", 0, 1, 0.01, "How much the background behind the glass is darkened.", "amount"],
-    [19, "Spread", 0, 200, 1, "How far the darkening reaches outside the glass, in points.", "spread"],
+  { title: "Dim background", icon: "moon", toggle: DIM, on: 0.3, items: [
+    [18, "Amount", 0, 1, 0.01, "backdrop-dim", "amount"],
+    [19, "Spread", 0, 200, 1, "dim-spread", "spread"],
   ] },
-  { tab: 3, title: "Inner glow", icon: "glow", toggle: GLOW, on: 0.5, help: "A soft light just inside the edge, like light caught inside the glass.", items: [
-    [25, "Amount", 0, 1, 0.01, "How strong the glow is.", "amount"],
-    [26, "Size", 1, 100, 1, "How far the glow reaches in from the edge, in points.", "inward"],
-    { color: [27, 28, 29], label: "Colour", icon: "palette", help: "The colour of the glow." },
-    { select: 30, label: "Blend mode", icon: "blend", options: BLENDS, help: "How the glow mixes with the glass. Normal paints the colour; Screen and Add only brighten; Overlay and Soft light add contrast; Multiply darkens." },
+  { title: "Inner glow", icon: "glow", toggle: GLOW, on: 0.5, items: [
+    [25, "Amount", 0, 1, 0.01, "inner-glow", "amount"],
+    [26, "Size", 1, 100, 1, "inner-glow-size", "inward"],
+    { color: [27, 28, 29], label: "Colour", icon: "palette", help: "inner-glow-colour" },
+    { select: 30, label: "Blend mode", icon: "blend", options: BLENDS, help: "inner-glow-blend" },
   ] },
-  { tab: 3, title: "Stroke", icon: "stroke", toggle: STROKE, on: 2, help: "A line just inside the edge of the glass, in one colour or a gradient.", items: [
-    [31, "Width", 0, 50, 0.5, "How thick the stroke is, in points. It sits just inside the edge.", "width"],
-    { select: 34, label: "Fill", icon: "fill", options: ["Solid colour", "Gradient"], help: "Solid: one colour. Gradient: blends from the colour to the end colour across the shape." },
-    { color: [36, 37, 38], label: "Colour", icon: "palette", help: "The stroke colour (where a gradient starts)." },
-    [32, "Opacity", 0, 1, 0.01, "How solid the stroke is (where a gradient starts).", "opacity"],
-    { color: [39, 40, 41], label: "End colour", icon: "gradient", help: "The colour the gradient blends to." },
-    [33, "End opacity", 0, 1, 0.01, "How solid the stroke is where the gradient ends. Low = a line that fades away.", "opacity"],
-    [35, "Angle", -180, 180, 1, "Which way the gradient runs. 0 puts the start colour at the top.", "angle"],
+  { title: "Stroke", icon: "stroke", toggle: STROKE, on: 2, items: [
+    [31, "Width", 0, 50, 0.5, "stroke-width", "width"],
+    { select: 34, label: "Fill", icon: "fill", options: ["Solid colour", "Gradient"], help: "stroke-fill" },
+    { color: [36, 37, 38], label: "Colour", icon: "palette", help: "stroke-colour" },
+    [32, "Opacity", 0, 1, 0.01, "stroke-opacity", "opacity"],
+    { color: [39, 40, 41], label: "End colour", icon: "gradient", help: "stroke-end-colour" },
+    [33, "End opacity", 0, 1, 0.01, "stroke-end-opacity", "opacity"],
+    [35, "Angle", -180, 180, 1, "stroke-angle", "angle"],
   ] },
-  { tab: 3, title: "Film grain", icon: "grain", toggle: GRAIN, on: 0.25, help: "Adds a fine, black-and-white film-photo texture to the glass.", items: [
-    { formats: true, label: "Film size", icon: "film", help: "Pick a film size. Smaller film (Super 8) = bigger, rougher grain; large format = very fine grain." },
-    [16, "Amount", 0, 1, 0.01, "How visible the grain is.", "amount"],
-    [17, "Size", 0.25, 6, 0.05, "Size of each grain speck, in points. Set by the film size; fine-tune here.", "size"],
-  ] },
-  { tab: 3, title: "Edge effects", icon: "pen", items: [
-    { note: "Outside strokes, outer glows and shadows: add them in the Appearance panel, above Liquid Glass." },
+  { title: "Film grain", icon: "grain", toggle: GRAIN, on: 0.25, items: [
+    { formats: true, label: "Film size", icon: "film", help: "film-size" },
+    [16, "Amount", 0, 1, 0.01, "grain-amount", "amount"],
+    [17, "Size", 0.25, 6, 0.05, "grain-size", "size"],
   ] },
 ];
 const GRADIENT_ONLY = [33, 35, 39]; // rows shown only while the stroke fill is a gradient
-const IDLE_HELP = "Hover over any setting to see what it does.";
+const IDLE_HELP = "Select an info button for setting help.";
 
 const $ = (id) => document.getElementById(id);
 const host = window.chrome && window.chrome.webview;
 const send = (s) => host && host.postMessage(s);
 let params = DEFAULTS.slice(), userPresets = [], docWidth = 612, active = "Liquid Glass";
 const refresh = []; // functions that push params into the controls
-const sync = () => refresh.forEach((f) => f());
+const sync = () => {
+  refresh.forEach((f) => f());
+  $("hero").replaceChildren(thumb(params, true));
+};
 
 const fmt = (v) => String(Math.round(v * 100) / 100);
 const hex = (rgb) => "#" + rgb.map((i) => Math.round(Math.min(1, Math.max(0, params[i])) * 255).toString(16).padStart(2, "0")).join("");
@@ -282,18 +270,26 @@ function set(i, v) {
 }
 
 function help(el, text) {
-  el.addEventListener("mouseenter", () => ($("help").textContent = text));
-  el.addEventListener("mouseleave", () => ($("help").textContent = IDLE_HELP));
+  const show = () => ($("help").textContent = text);
+  const hide = () => ($("help").textContent = IDLE_HELP);
+  el.addEventListener("mouseenter", show);
+  el.addEventListener("mouseleave", () => { if (document.activeElement !== el) hide(); });
+  el.addEventListener("focus", show);
+  el.addEventListener("blur", hide);
+  el.addEventListener("click", show);
 }
 
-function row(label, ico, text, ...controls) {
+function row(label, ico, id, ...controls) {
+  const entry = HELP[id];
+  if (!entry) throw new Error("Missing help setting: " + id);
+  label = label || entry.label;
   const r = document.createElement("div");
   r.className = "row";
   const l = document.createElement("label");
   l.innerHTML = icon(ico);
   l.append(label);
-  r.append(l, ...controls);
-  help(r, text);
+  for (const c of controls) if (["INPUT", "SELECT"].includes(c.tagName)) c.setAttribute("aria-label", label);
+  r.append(l, ...controls, info(label, id, entry, help));
   return r;
 }
 
@@ -314,7 +310,7 @@ function slider([i, label, min, max, step, text, ico]) {
     s.style.setProperty("--fill", (curved(min, max) ? Math.sqrt(t) : t) * 100 + "%");
     if (document.activeElement !== n) n.value = fmt(params[i]);
   });
-  return Object.assign(row(label, ico, text, s, n), { id: "row" + i });
+  return Object.assign(row(null, ico, text, s, n), { id: "row" + i });
 }
 
 function dial({ dial: i, label, icon: ico, help: text }) {
@@ -343,7 +339,7 @@ function dial({ dial: i, label, icon: ico, help: text }) {
     knob.style.top = 14 - 9 * Math.cos(a) + "px";
     if (document.activeElement !== n) n.value = fmt(params[i]);
   });
-  return row(label, ico, text, d, spacer(), n);
+  return row(null, ico, text, d, spacer(), n);
 }
 
 function color({ color: rgb, label, icon: ico, help: text }) {
@@ -362,7 +358,7 @@ function color({ color: rgb, label, icon: ico, help: text }) {
     c.value = hex(rgb);
     if (document.activeElement !== n) n.value = hex(rgb);
   });
-  return Object.assign(row(label, ico, text, spacer(), c, n), { id: "row" + rgb[0] });
+  return Object.assign(row(null, ico, text, spacer(), c, n), { id: "row" + rgb[0] });
 }
 
 function choice({ select: i, label, icon: ico, options, help: text }) {
@@ -370,7 +366,7 @@ function choice({ select: i, label, icon: ico, options, help: text }) {
   s.innerHTML = options.map((o, k) => `<option value="${k}">${o}</option>`).join("");
   s.addEventListener("change", () => set(i, +s.value));
   refresh.push(() => (s.value = String(Math.round(params[i]))));
-  return row(label, ico, text, s);
+  return row(null, ico, text, s);
 }
 
 function formats({ label, icon: ico, help: text }) {
@@ -384,84 +380,87 @@ function formats({ label, icon: ico, help: text }) {
     sync();
     changed();
   });
-  return row(label, ico, text, s);
+  return row(null, ico, text, s);
+}
+
+function appendRows(body, items) {
+  for (const it of items) {
+    if (Array.isArray(it)) body.append(slider(it));
+    else if (it.dial !== undefined) body.append(dial(it));
+    else if (it.color) body.append(color(it));
+    else if (it.select !== undefined) body.append(choice(it));
+    else if (it.formats) body.append(formats(it));
+  }
 }
 
 function build() {
-  for (const [k, [name, ico]] of TABS.entries()) {
-    const b = document.createElement("button");
-    b.innerHTML = icon(ico);
-    b.append(name);
-    b.addEventListener("click", () => showTab(k));
-    $("tabs").append(b);
-  }
-  for (const q of QUICK) $("quick").append(slider(q));
-  for (const s of SECTIONS) {
-    const sec = document.createElement("section");
-    sec.dataset.tab = s.tab;
-    const head = document.createElement("div");
-    head.className = "head";
-    const h = document.createElement("h2");
-    h.innerHTML = icon(s.icon);
-    h.append(s.title);
-    head.append(h);
-    if (s.help) help(head, s.help);
-    if (s.toggle !== undefined) {
-      const sw = document.createElement("label");
-      sw.className = "switch";
-      sw.innerHTML = `<input type="checkbox"><i></i>`;
-      const box = sw.querySelector("input");
-      box.addEventListener("change", () => set(s.toggle, box.checked ? s.on : 0));
-      refresh.push(() => {
-        box.checked = params[s.toggle] > 0;
-        sec.classList.toggle("off", !box.checked);
-      });
-      head.append(sw);
-    }
-    if (s.collapsed) {
-      sec.classList.add("closed");
-      head.append(Object.assign(document.createElement("button"), { className: "chev", textContent: "▾" }));
-      head.style.cursor = "pointer";
-      head.addEventListener("click", () => sec.classList.toggle("closed"));
-    }
+  appendRows($("quick"), QUICK);
+  const letters = row("Letters", "glass", "merge-text-letters", "Separate");
+  letters.id = "letters";
+  $("context").append(letters);
+  const more = $("moreFolders");
+  $("more").prepend(disclosure("More", "", more, true));
+  for (const group of GROUPS) {
+    const section = document.createElement("section");
     const body = document.createElement("div");
-    body.className = "body";
-    for (const it of s.items) {
-      if (Array.isArray(it)) body.append(slider(it));
-      else if (it.dial !== undefined) body.append(dial(it));
-      else if (it.color) body.append(color(it));
-      else if (it.select !== undefined) body.append(choice(it));
-      else if (it.formats) body.append(formats(it));
-      else if (it.note) {
-        const p = document.createElement("p");
-        p.className = "note";
-        p.innerHTML = icon(s.icon);
-        p.append(it.note);
-        body.append(p);
+    if (group.title === "Shape") body.id = "shapeFolder";
+    appendRows(body, group.items);
+    if (group.title === "Effects") {
+      for (const effect of EFFECTS) {
+        const sw = document.createElement("label");
+        sw.className = "switch";
+        sw.innerHTML = '<input type="checkbox"><i></i>';
+        const box = sw.querySelector("input");
+        box.setAttribute("aria-label", effect.title);
+        box.addEventListener("change", () => set(effect.toggle, box.checked ? effect.on : 0));
+        refresh.push(() => { box.checked = params[effect.toggle] > 0; });
+        const id = effect.items.find((it) => Array.isArray(it) && it[0] === effect.toggle)[5];
+        const head = row(effect.title, effect.icon, id, sw);
+        head.classList.add("effect-head");
+        const rows = document.createElement("div");
+        appendRows(rows, effect.items);
+        body.append(head, rows);
       }
+      const note = document.createElement("span");
+      note.className = "note";
+      note.textContent = "Use the Appearance panel.";
+      body.append(row("Edge effects", "pen", "edge-effects", note));
     }
-    sec.append(head, body);
-    $("params").append(sec);
+    section.append(disclosure(group.title, icon(group.icon), body), body);
+    more.append(section);
   }
   refresh.push(() => GRADIENT_ONLY.forEach((i) => ($("row" + i).style.display = params[34] >= 0.5 ? "" : "none")));
   for (const el of document.querySelectorAll("[data-icon]")) el.insertAdjacentHTML("afterbegin", icon(el.dataset.icon));
   for (const el of document.querySelectorAll("[data-help]")) help(el, el.dataset.help);
+  $("helpIcon").innerHTML = infoIcon;
   $("help").textContent = IDLE_HELP;
-  showTab(0);
 }
 
-function showTab(k) {
-  [...$("tabs").children].forEach((b, i) => b.classList.toggle("on", i === k));
-  for (const s of $("params").children) s.style.display = +s.dataset.tab === k ? "" : "none";
-  $("params").scrollTop = 0;
+let suggestion;
+function updateContext(context = {}) {
+  $("letters").style.display = context.text ? "" : "none";
+  const merge = $("row20");
+  const target = context.masks > 1 ? $("context") : $("shapeFolder");
+  if (merge.parentNode !== target) target.append(merge);
+  suggestion = BUILTIN.find((look) => look.name === suggestedLook(context.rgb));
+  $("suggestion").textContent = "Try " + suggestion.name;
+}
+
+function useLook(look) {
+  params = applyLook(params, look);
+  sync();
+  changed();
+  active = look.name;
+  markPreset();
 }
 
 // A CSS stand-in for each look: blur, brightness, tint, rim, glow and stroke drawn over a colourful backdrop.
-function thumb(v) {
+function thumb(v, hero = false) {
   const t = document.createElement("div");
   t.className = "thumb";
   const p = document.createElement("div");
   p.className = "pane";
+  if (hero) p.style.borderRadius = Math.min(28, 8 + v[3] * 0.35) + "px";
   p.style.backdropFilter = `blur(${Math.min(8, v[5] / 3)}px) brightness(${1 + v[7] * 0.9}) saturate(${v[8]})`;
   const rgb = (a) => a.map((i) => Math.round(v[i] * 255)).join(",");
   p.style.background = `rgba(${rgb([9, 10, 11])},${v[12] * 0.6})`;
@@ -484,13 +483,7 @@ function card(preset, user) {
   const label = document.createElement("span");
   label.textContent = preset.name;
   c.append(thumb(preset.values), label);
-  c.addEventListener("click", () => {
-    params = applyLook(params, preset);
-    sync();
-    changed();
-    active = preset.name;
-    markPreset();
-  });
+  c.addEventListener("click", () => useLook(preset));
   help(c, user ? `Your look "${preset.name}". Click to apply, then fine-tune it below. × deletes it.`
     : `${preset.name}: click to apply, then fine-tune it with the sliders below. Edge width and merge stay as they are.`);
   if (user) {
@@ -576,12 +569,14 @@ function init(values, presetsJson, opts) {
     $("preview").checked = false;
     $("preview").disabled = true;
   }
+  updateContext(opts && opts.context);
   active = lookOf(params, BUILTIN.concat(userPresets));
   sync();
   drawPresets();
 }
 
 build();
+$("suggestion").addEventListener("click", () => useLook(suggestion));
 $("by").addEventListener("click", () => (host ? send("link:" + LINKEDIN) : window.open(LINKEDIN)));
 $("reset").addEventListener("click", () => $("strip").children[0].click());
 $("prev").innerHTML = icon("left");
@@ -605,7 +600,6 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("save").classList.contains("open")) send("cancel");
   if (e.key === "Enter" && e.target.tagName !== "INPUT" && e.target.tagName !== "BUTTON") send("ok:" + params.join(","));
 });
-if ($("logo").getAttribute("src").startsWith("{{")) $("logo").src = "../../photoshop/logo.png"; // demo mode in a browser
 if (!host) init(DEFAULTS, "[]", {});
 </script>
 </body>

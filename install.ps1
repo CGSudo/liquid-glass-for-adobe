@@ -4,11 +4,12 @@
 param([switch]$NoInstall)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
+if (-not (Test-Path (Join-Path $root "photoshop\help.js") -PathType Leaf)) { throw "Missing photoshop/help.js. Run node photoshop/gen_help.js." }
 
 # Photoshop: package the UXP plugin (a .ccx is a zip of the plugin folder).
 $stage = Join-Path $env:TEMP ("lg-ccx-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $stage | Out-Null
-Copy-Item (Join-Path $root "photoshop\*") $stage -Exclude *.test.js
+Copy-Item (Join-Path $root "photoshop\*") $stage -Exclude *.test.js, gen_help.js
 New-Item -ItemType Directory -Force (Join-Path $root "dist") | Out-Null
 $zip = Join-Path $root "dist\LiquidGlass-for-Adobe.zip"
 Compress-Archive -Path "$stage\*" -DestinationPath $zip -Force

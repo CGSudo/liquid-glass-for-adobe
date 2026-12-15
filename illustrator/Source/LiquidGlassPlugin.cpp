@@ -181,19 +181,21 @@ struct Tracked {
 	AIDocumentHandle doc;
 	AIArtHandle src;
 	Below below;
+	PanelContext panel;
 };
 static std::vector<Tracked> gGlasses;
 
-static void Track(AIArtHandle src, const Below& below)
+static void Track(AIArtHandle src, const Below& below, const PanelContext& panel)
 {
 	AIDocumentHandle doc = nullptr;
 	sAIDocument->GetDocument(&doc);
 	for (auto& g : gGlasses)
 		if (g.doc == doc && g.src == src) {
 			g.below = below;
+			g.panel = panel;
 			return;
 		}
-	gGlasses.push_back({ doc, src, below });
+	gGlasses.push_back({ doc, src, below, panel });
 }
 
 // Illustrator re-runs an effect when its own art changes, not when the art below it does: re-run those glasses here.
@@ -306,15 +308,26 @@ static AIErr RenderGlass(AILiveEffectGoMessage* msg)
 		sAIArtSet->NewArtSet(&set);
 		Below sig;
 		AddArtBelow(msg->srcArt, set, sig);
-		Track(msg->srcArt, sig);
+		PanelContext panel;
+		panel.text = srcType == kTextFrameArt;
+		panel.masks = int(parts.size());
 		size_t n = 0;
 		sAIArtSet->CountArtSet(set, &n);
 		if (n && !Rasterize(set, kRasterizeRGB, ppi, r, group, img)) {
 			for (int y = 0; y < std::min(h, img.h); y++)
 				for (int x = 0; x < std::min(w, img.w); x++)
 					for (int c = 0; c < 3; c++) bd[(size_t(y) * w + x) * 4 + c] = img.px[(size_t(y) * img.w + x) * img.ch + c];
+			int totals[3] = {};
+			for (int y = 0; y < 8; y++) {
+				for (int x = 0; x < 8; x++) {
+					const size_t i = (size_t((2 * y + 1) * h / 16) * w + (2 * x + 1) * w / 16) * 4;
+					for (int c = 0; c < 3; c++) totals[c] += bd[i + c];
+				}
+			}
+			for (int c = 0; c < 3; c++) panel.rgb[c] = totals[c] / 64;
 		}
 		sAIArtSet->DisposeArtSet(&set);
+		Track(msg->srcArt, sig, panel);
 	}
 
 	float px[kParamCount];
@@ -427,6 +440,33 @@ static short ArtType(AIArtHandle a)
 	short t = kUnknownArt;
 	sAIArt->GetArtType(a, &t);
 	return t;
+}
+
+static PanelContext SelectedPanelContext(void*)
+{
+	PanelContext panel;
+	AIArtHandle** matches = nullptr;
+	ai::int32 count = 0;
+	if (sAIMatchingArt->GetSelectedArt(&matches, &count) || !matches) return panel;
+	AIArtHandle art = count ? (*matches)[0] : nullptr;
+	sAIMdMemory->MdMemoryDisposeHandle((AIMdMemoryHandle)matches);
+	if (!art) return panel;
+
+	AIDocumentHandle doc = nullptr;
+	sAIDocument->GetDocument(&doc);
+	for (const auto& tracked : gGlasses)
+		if (tracked.doc == doc && tracked.src == art) return tracked.panel;
+
+	const short type = ArtType(art);
+	panel.text = type == kTextFrameArt;
+	if (type == kGroupArt) {
+		panel.masks = 0;
+		AIArtHandle child = nullptr;
+		if (!sAIArt->GetArtFirstChild(art, &child))
+			for (; child; ++panel.masks)
+				if (sAIArt->GetArtSibling(child, &child)) break;
+	}
+	return panel;
 }
 
 static bool HasImage(AIArtHandle a)
@@ -584,6 +624,7 @@ protected:
 		host.parent = parent;
 		host.docWidthPt = docW;
 		host.allowPreview = msg->allowPreview != 0;
+		host.panelContext = SelectedPanelContext;
 		host.ctx = msg;
 		host.preview = [](const float* q, void* c) {
 			auto m = (AILiveEffectEditParamMessage*)c;
