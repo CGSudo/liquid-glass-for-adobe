@@ -4,6 +4,8 @@ Liquid Glass for Adobe by CGSudo. Tested in After Effects 2027 on Windows.
 
 **Get it:** run [`LiquidGlass-Showcase.jsx`](https://github.com/CGSudo/liquid-glass-for-adobe/raw/main/aftereffects/templates/LiquidGlass-Showcase.jsx) with **File › Scripts › Run Script File…**. It builds every comp below into a folder named *Liquid Glass showcase*. Or open [`LiquidGlass-Showcase.aep`](https://github.com/CGSudo/liquid-glass-for-adobe/raw/main/aftereffects/templates/LiquidGlass-Showcase.aep) (After Effects 2027 or later).
 
+**Every value, layer by layer:** [Exact settings](showcase-settings.md), generated from the saved project.
+
 ## How every comp is built
 1. **Background:** a solid with **Generate › 4-Color Gradient**. Where noted, its colour points are keyframed so the light drifts. The glass needs colour and detail behind it to look like glass.
 2. **Glass shapes:** shape or text layers set to **0% Opacity**. They stay selectable and movable.

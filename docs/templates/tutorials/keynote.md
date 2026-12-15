@@ -1,5 +1,7 @@
 # Rebuild the Liquid Glass Keynote template
 
+**Every value, layer by layer:** [Exact settings](keynote-settings.md), generated from the saved project.
+
 Build the template with Liquid Glass for Adobe by CGSudo. The supplied template was tested in After Effects 2027 on Windows. Install the plug-in, Inter Tight SemiBold and Inter Medium before you start.
 
 ![White headline, four glass icons and a glass tab bar over a multicolour wallpaper](../img/keynote.jpg)
