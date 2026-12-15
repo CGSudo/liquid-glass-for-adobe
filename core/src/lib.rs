@@ -173,6 +173,8 @@ impl Default for Params {
 /// (alpha = exact shape, so host layer styles like strokes trace the shape); without it they're composited
 /// into `out`. Panics if buffer sizes don't match.
 pub fn render(p: &Params, backdrop: &[u8], masks: &[u8], w: usize, h: usize, out: &mut [u8], under: Option<&mut [u8]>) {
+    #[cfg(test)]
+    let mut timer = perf::Timer::frame();
     let n = w * h;
     assert!(backdrop.len() == n * 4 && out.len() == n * 4, "buffer size mismatch");
     assert!(under.as_ref().map_or(true, |u| u.len() == n * 4), "under buffer size mismatch");
@@ -184,6 +186,79 @@ pub fn render(p: &Params, backdrop: &[u8], masks: &[u8], w: usize, h: usize, out
         union = smooth_union(masks, w, h, p.merge.max(0.0));
         &union[..]
     };
+    #[cfg(test)]
+    timer.mark(perf::UNION);
+    let Some((l, t, r, b)) = mask_bounds(mask, w, 1) else {
+        out.fill(0);
+        if let Some(under) = under {
+            under.fill(0);
+        }
+        return;
+    };
+    let rim = p.depth.max(1.0);
+    let dome = p.dome.clamp(0.0, 1.0);
+    let backdrop = Backdrop { rgba: backdrop, w, h };
+    if p.shadow_opacity == 0.0 && p.dim == 0.0 {
+        // Preserve the support of every blur pass, bilinear lookup and displaced
+        // sample. The nearest outside pixel can only get closer inside this box.
+        let radius = (r - l).min(b - t).div_ceil(2) as f32;
+        let depth = rim + (radius - rim).max(0.0) * dome;
+        // Clear glass samples the full byte backdrop directly. A frosted crop
+        // keeps the farthest bent sample plus the support of all three passes.
+        let sampling = if p.frost >= 1.0 {
+            let strength = lens_strength(p, rim, dome, depth);
+            let (bend, _) = refract(1.0, 0.0, 3.0, p.ior, strength);
+            let dispersion = 1.0 + (p.dispersion / 100.0).clamp(0.0, 1.0) * 0.25;
+            let flutes = if p.flutes > 0.0 { 0.4 * p.flutes.min(1.0) * p.flute_width.max(1.0) } else { 0.0 };
+            let frost = 3.0 * (p.frost * 0.5).round().max(1.0);
+            bend.abs() * dispersion + flutes + p.thickness.max(0.0) + frost
+        } else {
+            0.0
+        };
+        let surface = 2.0 * (depth / 6.0).round().max(1.0);
+        if sampling.is_finite() && surface.is_finite() {
+            let pad = (sampling.max(surface).ceil() as usize).saturating_add(2);
+            let (x, y) = (l.saturating_sub(pad), t.saturating_sub(pad));
+            let (cw, ch) = (r.saturating_add(pad).min(w) - x, b.saturating_add(pad).min(h) - y);
+            // Use a crop only when it saves enough work to cover staging the buffers.
+            if cw * ch <= n / 2 {
+                let mut crop_mask = Vec::with_capacity(cw * ch);
+                for row in y..y + ch {
+                    let i = row * w + x;
+                    crop_mask.extend_from_slice(&mask[i..i + cw]);
+                }
+                let mut crop_out = vec![0; cw * ch * 4];
+                #[cfg(test)]
+                timer.mark(perf::REGION);
+                render_mask(p, backdrop, &crop_mask, [cw, ch], [x, y], &mut crop_out, None);
+                #[cfg(test)]
+                timer.reset();
+                out.fill(0);
+                for j in t..b {
+                    let dst = (j * w + l) * 4;
+                    let src = ((j - y) * cw + l - x) * 4;
+                    let len = (r - l) * 4;
+                    out[dst..dst + len].copy_from_slice(&crop_out[src..src + len]);
+                }
+                if let Some(under) = under {
+                    under.fill(0);
+                }
+                #[cfg(test)]
+                timer.mark(perf::REGION);
+                return;
+            }
+        }
+    }
+    #[cfg(test)]
+    timer.mark(perf::REGION);
+    render_mask(p, backdrop, mask, [w, h], [0, 0], out, under);
+}
+
+fn render_mask(p: &Params, backdrop: Backdrop<'_>, mask: &[u8], [w, h]: [usize; 2], origin: [usize; 2],
+    out: &mut [u8], under: Option<&mut [u8]>) {
+    #[cfg(test)]
+    let mut timer = perf::Timer::frame();
+    let n = w * h;
     let rim = p.depth.max(1.0); // Edge width as set: the band that stays sharp with Sharp rim
     let dome = p.dome.clamp(0.0, 1.0);
 
@@ -196,6 +271,8 @@ pub fn render(p: &Params, backdrop: &[u8], masks: &[u8], w: usize, h: usize, out
     }
     // Dome: the curve spans the whole shape, like a lens or a bubble.
     let depth = rim + (deepest - rim).max(0.0) * dome;
+    #[cfg(test)]
+    timer.mark(perf::DISTANCE);
     // Surface height in px: squircle bevel h(t) = (1 - (1-t)^k)^(1/k) over the edge distance, then blurred.
     // Normals come from this field, so corners round off instead of creasing along the distance field's diagonals.
     let k = (3.0 - 1.8 * (p.splay / 100.0).clamp(0.0, 1.0)) * (1.0 - dome) + 2.0 * dome; // higher = bend hugs the edge; dome = circular
@@ -203,19 +280,26 @@ pub fn render(p: &Params, backdrop: &[u8], masks: &[u8], w: usize, h: usize, out
         .iter()
         .map(|&d| if d <= 0.0 { 0.0 } else { depth * (1.0 - (1.0 - (d / depth).min(1.0)).powf(k)).powf(1.0 / k) })
         .collect();
+    #[cfg(test)]
+    timer.mark(perf::SURFACE);
     box_blur(&mut height, w, h, (depth / 6.0).round().max(1.0) as usize, 2);
+    #[cfg(test)]
+    timer.mark(perf::HEIGHT_BLUR);
 
-    // Backdrop planes (sRGB, 0..1), frosted if asked.
-    let mut planes = [vec![0f32; n], vec![0f32; n], vec![0f32; n]];
-    for i in 0..n {
-        for c in 0..3 {
-            planes[c][i] = backdrop[i * 4 + c] as f32 / 255.0;
+    // Frosted backdrop planes (sRGB, 0..1). The unfiltered pixels stay in RGBA8.
+    let planes = (p.frost >= 1.0).then(|| {
+        let mut planes = [vec![0f32; n], vec![0f32; n], vec![0f32; n]];
+        for y in 0..h {
+            let start = ((y + origin[1]) * backdrop.w + origin[0]) * 4;
+            for (x, rgba) in backdrop.rgba[start..start + w * 4].chunks_exact(4).enumerate() {
+                for c in 0..3 {
+                    planes[c][y * w + x] = rgba[c] as f32 / 255.0;
+                }
+            }
         }
-    }
-    // Sharp rim keeps an unfrosted copy for the edge band.
-    let sharp = if p.sharp_rim > 0.0 && p.frost >= 1.0 { Some(planes.clone()) } else { None };
-    // Blur radius = half of `frost`, so low values frost gently: three box passes approximate a Gaussian behind the glass.
-    if p.frost >= 1.0 {
+        #[cfg(test)]
+        timer.mark(perf::BACKDROP);
+        // Blur radius = half of `frost`, so low values frost gently: three box passes approximate a Gaussian behind the glass.
         let r = (p.frost * 0.5).round().max(1.0) as usize;
         std::thread::scope(|s| {
             if threads() > 1 {
@@ -228,54 +312,73 @@ pub fn render(p: &Params, backdrop: &[u8], masks: &[u8], w: usize, h: usize, out
                 }
             }
         });
-    }
+        planes
+    });
+    #[cfg(test)]
+    timer.mark(perf::FROST);
 
     // Shadow = blurred coverage, sampled with a vertical offset. Dim halo = blurred coverage, no offset.
-    let cov: Vec<f32> = mask.iter().map(|&m| m as f32 / 255.0).collect();
-    let blurred = |radius: f32, on: bool| {
-        let mut v = cov.clone();
-        if on {
-            box_blur(&mut v, w, h, (radius / 2.0).round().max(1.0) as usize, 3);
-        }
-        v
+    let blurred = |radius: f32, amount: f32| {
+        (amount != 0.0).then(|| {
+            let mut v: Vec<f32> = mask.iter().map(|&m| m as f32 / 255.0).collect();
+            if amount > 0.0 {
+                box_blur(&mut v, w, h, (radius / 2.0).round().max(1.0) as usize, 3);
+            }
+            v
+        })
     };
-    let shadow = blurred(p.shadow_blur, p.shadow_opacity > 0.0);
-    let halo = blurred(p.dim_spread, p.dim > 0.0);
+    let shadow = blurred(p.shadow_blur, p.shadow_opacity);
+    let halo = blurred(p.dim_spread, p.dim);
+    #[cfg(test)]
+    timer.mark(perf::SHADOW);
 
     let th = std::f32::consts::PI / 180.0 * p.light_angle;
     let light = (th.sin(), -th.cos()); // screen space, y down
     // Domes bend across their whole radius, so the edge-lens cap doesn't apply to them.
-    let reach = lens_reach(rim) * (1.0 - dome) + depth * 0.5 * dome;
-    let strength = reach * (p.refraction / 100.0).max(0.0) * 4.0;
+    let strength = lens_strength(p, rim, dome, depth);
     let disp_c = (p.dispersion / 100.0).clamp(0.0, 1.0) * 0.25;
     let separate = under.is_some();
     // Shape bounds, so a gradient stroke spans the shape rather than the whole canvas.
-    let (mut bx0, mut by0, mut bx1, mut by1) = (w, h, 0, 0);
-    for (i, _) in mask.iter().enumerate().filter(|(_, &m)| m > 0) {
-        let (x, y) = (i % w, i / w);
-        (bx0, by0, bx1, by1) = (bx0.min(x), by0.min(y), bx1.max(x), by1.max(y));
-    }
-    let bounds = [bx0 as f32, by0 as f32, bx1 as f32, by1 as f32];
+    let (l, t, r, b) = mask_bounds(mask, w, 1).unwrap();
+    let bounds = [l as f32, t as f32, (r - 1) as f32, (b - 1) as f32];
     let (flute_sin, flute_cos) = p.flute_angle.to_radians().sin_cos();
     let flute_axis = (flute_cos, flute_sin); // across the reeds
     let (side_sin, side_cos) = p.thickness_angle.to_radians().sin_cos();
     let side_dir = (side_sin, -side_cos);
-    let ctx = Ctx { p, w, h, depth, rim, strength, disp_c, light, flute_axis, side_dir, planes: &planes, sharp: sharp.as_ref(), dist: &dist, height: &height, shadow: &shadow, halo: &halo, mask, separate, bounds };
+    let ctx = Ctx { p, w, h, origin, depth, rim, strength, disp_c, light, flute_axis, side_dir, backdrop, planes: planes.as_ref(), dist: &dist, height: &height, shadow: shadow.as_deref(), halo: halo.as_deref(), mask, separate, bounds };
 
+    #[cfg(test)]
+    timer.mark(perf::PREP);
     par_rows(out, w * 4, h, |y, row| ctx.shade_row(y, row));
+    #[cfg(test)]
+    timer.mark(perf::SHADE);
     if let Some(u) = under {
-        par_rows(u, w * 4, h, |y, row| {
-            for x in 0..w {
-                row[x * 4..x * 4 + 4].copy_from_slice(&[0, 0, 0, to_u8(ctx.under_alpha(x, y))]);
-            }
-        });
+        if shadow.is_none() && halo.is_none() {
+            u.fill(0);
+        } else {
+            par_rows(u, w * 4, h, |y, row| {
+                for x in 0..w {
+                    row[x * 4..x * 4 + 4].copy_from_slice(&[0, 0, 0, to_u8(ctx.under_alpha(x, y))]);
+                }
+            });
+        }
     }
+    #[cfg(test)]
+    timer.mark(perf::UNDER);
+}
+
+#[derive(Clone, Copy)]
+struct Backdrop<'a> {
+    rgba: &'a [u8],
+    w: usize,
+    h: usize,
 }
 
 struct Ctx<'a> {
     p: &'a Params,
     w: usize,
     h: usize,
+    origin: [usize; 2],
     depth: f32,
     rim: f32,
     strength: f32,
@@ -283,12 +386,12 @@ struct Ctx<'a> {
     light: (f32, f32),
     flute_axis: (f32, f32),
     side_dir: (f32, f32),
-    planes: &'a [Vec<f32>; 3],
-    sharp: Option<&'a [Vec<f32>; 3]>,
+    backdrop: Backdrop<'a>,
+    planes: Option<&'a [Vec<f32>; 3]>,
     dist: &'a [f32],
     height: &'a [f32],
-    shadow: &'a [f32],
-    halo: &'a [f32],
+    shadow: Option<&'a [f32]>,
+    halo: Option<&'a [f32]>,
     mask: &'a [u8],
     separate: bool,
     bounds: [f32; 4],
@@ -298,6 +401,21 @@ struct Ctx<'a> {
 /// wide edges stay round without pulling the picture from far outside the glass (which reads as haze).
 pub fn lens_reach(depth: f32) -> f32 {
     depth.min(24.0) + (depth - 24.0).max(0.0) * 0.25
+}
+
+fn lens_strength(p: &Params, rim: f32, dome: f32, depth: f32) -> f32 {
+    let reach = lens_reach(rim) * (1.0 - dome) + depth * 0.5 * dome;
+    reach * (p.refraction / 100.0).max(0.0) * 4.0
+}
+
+/// Normal tilts outward where the surface rises inward. Refract a view ray along -Z.
+fn refract(gx: f32, gy: f32, slope: f32, ior: f32, strength: f32) -> (f32, f32) {
+    let (nx, ny, nz) = normalize(-slope * gx, -slope * gy, 1.0);
+    let eta = 1.0 / ior.clamp(1.0, 3.0);
+    let k2 = 1.0 - eta * eta * (1.0 - nz * nz);
+    let f = eta * nz - k2.max(0.0).sqrt();
+    let (rx, ry, rz) = (f * nx, f * ny, -eta + f * nz);
+    (rx / -rz * strength, ry / -rz * strength)
 }
 
 /// One channel of `top` blended onto `base` (Photoshop-style modes), 0..1.
@@ -313,11 +431,26 @@ fn blend(mode: f32, base: f32, top: f32) -> f32 {
 }
 
 impl Ctx<'_> {
+    fn clear_sample(&self, channel: usize, x: f32, y: f32) -> f32 {
+        let Backdrop { rgba, w, h } = self.backdrop;
+        bilinear(w, h, x + self.origin[0] as f32, y + self.origin[1] as f32, |i| {
+            rgba[i * 4 + channel] as f32 / 255.0
+        })
+    }
+
+    fn backdrop_sample(&self, channel: usize, x: f32, y: f32) -> f32 {
+        if let Some(planes) = self.planes {
+            sample(&planes[channel], self.w, self.h, x, y)
+        } else {
+            self.clear_sample(channel, x, y)
+        }
+    }
+
     /// Shadow and dim halo combined (both black).
     fn under_alpha(&self, x: usize, y: usize) -> f32 {
         let p = self.p;
-        let sa = p.shadow_opacity * sample(self.shadow, self.w, self.h, x as f32, y as f32 - p.shadow_offset_y);
-        let da = p.dim.clamp(0.0, 1.0) * self.halo[y * self.w + x];
+        let sa = self.shadow.map_or(0.0, |shadow| p.shadow_opacity * sample(shadow, self.w, self.h, x as f32, y as f32 - p.shadow_offset_y));
+        let da = self.halo.map_or(0.0, |halo| p.dim.clamp(0.0, 1.0) * halo[y * self.w + x]);
         1.0 - (1.0 - sa) * (1.0 - da)
     }
 
@@ -336,6 +469,8 @@ impl Ctx<'_> {
                 continue;
             }
 
+            #[cfg(test)]
+            let mut timer = perf::Timer::pixel(x, y);
             let d = self.dist[i];
             let t = (d / self.depth).min(1.0);
 
@@ -347,12 +482,7 @@ impl Ctx<'_> {
             let slope = sl.min(3.0);
 
             // Normal tilts outward where the surface rises inward; refract the view ray I = (0,0,-1).
-            let (nx, ny, nz) = normalize(-slope * gx, -slope * gy, 1.0);
-            let eta = 1.0 / p.ior.clamp(1.0, 3.0);
-            let k2 = 1.0 - eta * eta * (1.0 - nz * nz);
-            let f = eta * nz - k2.max(0.0).sqrt();
-            let (rx, ry, rz) = (f * nx, f * ny, -eta + f * nz);
-            let (dx, dy) = (rx / -rz * self.strength, ry / -rz * self.strength);
+            let (dx, dy) = refract(gx, gy, slope, p.ior, self.strength);
 
             // Red bends least, blue most.
             let (mut fx, mut fy) = (x as f32, y as f32);
@@ -370,17 +500,23 @@ impl Ctx<'_> {
                 fx += ax * shift;
                 fy += ay * shift;
             }
-            let cr = sample(&self.planes[0], w, h, fx + dx * (1.0 - self.disp_c), fy + dy * (1.0 - self.disp_c));
-            let cg = sample(&self.planes[1], w, h, fx + dx, fy + dy);
-            let cb = sample(&self.planes[2], w, h, fx + dx * (1.0 + self.disp_c), fy + dy * (1.0 + self.disp_c));
+            #[cfg(test)]
+            timer.mark(perf::REFRACTION);
+            let cg = self.backdrop_sample(1, fx + dx, fy + dy);
+            #[cfg(test)]
+            timer.mark(perf::GREEN_SAMPLE);
+            let cr = self.backdrop_sample(0, fx + dx * (1.0 - self.disp_c), fy + dy * (1.0 - self.disp_c));
+            let cb = self.backdrop_sample(2, fx + dx * (1.0 + self.disp_c), fy + dy * (1.0 + self.disp_c));
+            #[cfg(test)]
+            timer.mark(perf::DISPERSION);
             let (mut cr, mut cg, mut cb) = (cr, cg, cb);
-            if let Some(s) = self.sharp {
+            if p.sharp_rim > 0.0 && self.planes.is_some() {
                 // Clear at the edge, frosted inside: the rim band is the Edge width.
                 let m = p.sharp_rim.clamp(0.0, 1.0) * (1.0 - (d / self.rim).min(1.0)).powi(2);
                 if m > 0.0 {
-                    cr += (sample(&s[0], w, h, fx + dx * (1.0 - self.disp_c), fy + dy * (1.0 - self.disp_c)) - cr) * m;
-                    cg += (sample(&s[1], w, h, fx + dx, fy + dy) - cg) * m;
-                    cb += (sample(&s[2], w, h, fx + dx * (1.0 + self.disp_c), fy + dy * (1.0 + self.disp_c)) - cb) * m;
+                    cr += (self.clear_sample(0, fx + dx * (1.0 - self.disp_c), fy + dy * (1.0 - self.disp_c)) - cr) * m;
+                    cg += (self.clear_sample(1, fx + dx, fy + dy) - cg) * m;
+                    cb += (self.clear_sample(2, fx + dx * (1.0 + self.disp_c), fy + dy * (1.0 + self.disp_c)) - cb) * m;
                 }
             }
             if d < p.thickness {
@@ -394,8 +530,8 @@ impl Ctx<'_> {
                     let (sx, sy) = (fx + dx - ax * band, fy + dy - ay * band);
                     let shade = 0.78 + 0.1 * facing;
                     let mix = band.min(1.0);
-                    for (v, plane) in [&mut cr, &mut cg, &mut cb].into_iter().zip(self.planes) {
-                        *v += (sample(plane, w, h, sx, sy) * shade - *v) * mix;
+                    for (channel, v) in [&mut cr, &mut cg, &mut cb].into_iter().enumerate() {
+                        *v += (self.backdrop_sample(channel, sx, sy) * shade - *v) * mix;
                     }
                 }
             }
@@ -448,6 +584,8 @@ impl Ctx<'_> {
             // Edge glare: two peaks round the rim, facing the light and opposite it (the far one a little weaker),
             // brightening and saturating the colour behind rather than painting white over it.
             if p.glare > 0.0 && (gx != 0.0 || gy != 0.0) {
+                #[cfg(test)]
+                timer.reset();
                 let pw = 1.0 + p.glare_focus.clamp(0.0, 1.0) * 12.0;
                 let front = face.max(0.0).powf(pw);
                 let rear = 0.8 * (-face).max(0.0).powf(pw);
@@ -459,6 +597,8 @@ impl Ctx<'_> {
                     let colour = if coloured && a > 0.0 { (front * p.light_color[j] + rear * p.light2_color[j]) / a } else { 1.0 };
                     *v = vivid + (1.0 - vivid) * g * 0.85 * colour;
                 }
+                #[cfg(test)]
+                timer.mark(perf::GLARE);
             }
             // Reeds read as glass only with their light: a soft highlight on each reed's lit flank and a dark seam where
             // two reeds meet (without them, flutes look like a blocky shift of the picture).
@@ -510,7 +650,8 @@ impl Ctx<'_> {
             // octaves of clumps, strongest in the midtones like silver halide; fixed to the glass so it never flickers.
             if p.grain > 0.0 {
                 let s = p.grain_size;
-                let n = 0.65 * grain_noise(x as f32, y as f32, s) + 0.35 * grain_noise(x as f32 + 71.3, y as f32 + 19.7, s * 0.5);
+                let (x, y) = ((x + self.origin[0]) as f32, (y + self.origin[1]) as f32);
+                let n = 0.65 * grain_noise(x, y, s) + 0.35 * grain_noise(x + 71.3, y + 19.7, s * 0.5);
                 let l = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]).clamp(0.0, 1.0);
                 let g = (n - 0.5) * p.grain * (0.35 + 2.6 * l * (1.0 - l)) * 0.9;
                 // Limit the shift so no channel clips: clipping one channel but not the others would tint the grain.
@@ -542,12 +683,19 @@ impl Ctx<'_> {
             }
 
             // Glass over its shadow and dim halo (both black, so they only add alpha).
+            #[cfg(test)]
+            timer.reset();
             let a = cov + under * (1.0 - cov);
             let s = cov / a.max(1e-6);
             o.copy_from_slice(&[to_u8(c[0] * s), to_u8(c[1] * s), to_u8(c[2] * s), to_u8(a)]);
+            #[cfg(test)]
+            timer.mark(perf::COMPOSITE);
         }
     }
 }
+
+#[cfg(test)]
+mod perf;
 
 /// Value noise in 0..1 with feature size `size` px.
 fn grain_noise(x: f32, y: f32, size: f32) -> f32 {
@@ -570,23 +718,68 @@ fn grain_noise(x: f32, y: f32, size: f32) -> f32 {
 /// minimum, so shapes within `k` px grow a bridge and the inner corners where they meet round off.
 fn smooth_union(masks: &[u8], w: usize, h: usize, k: f32) -> Vec<u8> {
     let n = w * h;
+    if k == 0.0 {
+        let mut union = vec![0; n];
+        for mask in masks.chunks_exact(n) {
+            for (a, &b) in union.iter_mut().zip(mask) {
+                *a |= if b >= 128 { 255 } else { 0 };
+            }
+        }
+        return union;
+    }
     let mut sd = vec![f32::MAX; n];
-    for m in masks.chunks(n) {
-        let (inside, outside) = (distance_to(m, w, h, false), distance_to(m, w, h, true));
-        for i in 0..n {
-            let b = if m[i] >= 128 { -(inside[i] - 0.5) } else { outside[i] - 0.5 };
-            let a = sd[i];
-            sd[i] = if a == f32::MAX {
-                b
-            } else if k > 0.0 {
-                let hh = (k - (a - b).abs()).max(0.0) / k;
-                a.min(b) - hh * hh * k * 0.25
-            } else {
-                a.min(b)
-            };
+    // A field farther away than this cannot affect quantized coverage. Each later
+    // smooth minimum either replaces both candidates or carries their difference
+    // forward by at most k pixels toward the edge.
+    let count = masks.len() / n;
+    let mut local = Vec::new();
+    for (plane, m) in masks.chunks(n).enumerate() {
+        let remaining = (count - plane).min(count - 1);
+        let pad = ((remaining as f32 * k).ceil() as usize).saturating_add(2);
+        let (x0, y0, x1, y1) = match mask_bounds(m, w, 128) {
+            Some((l, t, r, b)) => (l.saturating_sub(pad), t.saturating_sub(pad),
+                r.saturating_add(pad).min(w), b.saturating_add(pad).min(h)),
+            None if (pad as f32) < BIG.sqrt() => continue,
+            None => (0, 0, w, h),
+        };
+        let (mw, mh) = (x1 - x0, y1 - y0);
+        let m = if mw == w && mh == h {
+            m
+        } else {
+            local.clear();
+            for row in m[y0 * w..y1 * w].chunks_exact(w) {
+                local.extend_from_slice(&row[x0..x1]);
+            }
+            &local
+        };
+        let (inside, outside) = (distance_to(m, mw, mh, false), distance_to(m, mw, mh, true));
+        for y in 0..mh {
+            let row = &mut sd[(y0 + y) * w + x0..(y0 + y) * w + x1];
+            for (x, a) in row.iter_mut().enumerate() {
+                let i = y * mw + x;
+                let b = if m[i] >= 128 { -(inside[i] - 0.5) } else { outside[i] - 0.5 };
+                *a = if *a == f32::MAX {
+                    b
+                } else {
+                    let hh = (k - (*a - b).abs()).max(0.0) / k;
+                    a.min(b) - hh * hh * k * 0.25
+                };
+            }
         }
     }
     sd.iter().map(|&s| to_u8(0.5 - s)).collect()
+}
+
+/// Tight, half-open bounds of pixels at or above the coverage threshold.
+fn mask_bounds(mask: &[u8], w: usize, threshold: u8) -> Option<(usize, usize, usize, usize)> {
+    let (mut l, mut t, mut r, mut b) = (w, mask.len() / w, 0, 0);
+    for (y, row) in mask.chunks_exact(w).enumerate() {
+        if let Some(left) = row.iter().position(|&a| a >= threshold) {
+            let right = row.iter().rposition(|&a| a >= threshold).unwrap() + 1;
+            (l, t, r, b) = (l.min(left), t.min(y), r.max(right), y + 1);
+        }
+    }
+    (l < r).then_some((l, t, r, b))
 }
 
 /// Rasterizes vector shapes to an anti-aliased mask (exact outlines; no host selection involved).
@@ -712,13 +905,17 @@ fn to_u8(v: f32) -> u8 {
 
 /// Bilinear sample with edge clamping.
 fn sample(pl: &[f32], w: usize, h: usize, x: f32, y: f32) -> f32 {
+    bilinear(w, h, x, y, |i| pl[i])
+}
+
+fn bilinear(w: usize, h: usize, x: f32, y: f32, at: impl Fn(usize) -> f32) -> f32 {
     let x = x.clamp(0.0, (w - 1) as f32);
     let y = y.clamp(0.0, (h - 1) as f32);
     let (x0, y0) = (x as usize, y as usize);
     let (x1, y1) = ((x0 + 1).min(w - 1), (y0 + 1).min(h - 1));
     let (fx, fy) = (x - x0 as f32, y - y0 as f32);
-    let top = pl[y0 * w + x0] * (1.0 - fx) + pl[y0 * w + x1] * fx;
-    let bot = pl[y1 * w + x0] * (1.0 - fx) + pl[y1 * w + x1] * fx;
+    let top = at(y0 * w + x0) * (1.0 - fx) + at(y0 * w + x1) * fx;
+    let bot = at(y1 * w + x0) * (1.0 - fx) + at(y1 * w + x1) * fx;
     top * (1.0 - fy) + bot * fy
 }
 
@@ -730,48 +927,73 @@ pub fn inside_distance(mask: &[u8], w: usize, h: usize) -> Vec<f32> {
 /// Distance from every pixel to the nearest inside pixel (`to_inside`) or outside pixel (`!to_inside`);
 /// pixels beyond the buffer count as outside. Exact separable transform (Felzenszwalb & Huttenlocher), O(w*h).
 fn distance_to(mask: &[u8], w: usize, h: usize, to_inside: bool) -> Vec<f32> {
-    // Pad by one so the border behaves as outside.
-    let (pw, ph) = (w + 2, h + 2);
-    let mut g = vec![if to_inside { BIG } else { 0.0 }; pw * ph];
-    for y in 0..h {
-        for x in 0..w {
-            let feature = (mask[y * w + x] >= 128) == to_inside;
-            g[(y + 1) * pw + x + 1] = if feature { 0.0 } else { BIG };
-        }
-    }
-    let m = pw.max(ph);
-    let (mut f, mut d, mut v, mut z) = (vec![0f32; m], vec![0f32; m], vec![0usize; m], vec![0f32; m + 1]);
-    for x in 0..pw {
-        for y in 0..ph {
-            f[y] = g[y * pw + x];
-        }
-        edt_1d(&f[..ph], &mut d[..ph], &mut v, &mut z);
-        for y in 0..ph {
-            g[y * pw + x] = d[y];
-        }
-    }
-    for y in 0..ph {
-        f[..pw].copy_from_slice(&g[y * pw..(y + 1) * pw]);
-        edt_1d(&f[..pw], &mut d[..pw], &mut v, &mut z);
-        g[y * pw..(y + 1) * pw].copy_from_slice(&d[..pw]);
-    }
     let mut out = vec![0f32; w * h];
-    for y in 0..h {
-        for x in 0..w {
-            out[y * w + x] = g[(y + 1) * pw + x + 1].sqrt();
+    if out.is_empty() {
+        return out;
+    }
+    let mask = &mask[..out.len()];
+    // Pixels outside the inside-distance bounds already have distance zero.
+    let (l, t, r, b) = if to_inside {
+        (0, 0, w, h)
+    } else if let Some(bounds) = mask_bounds(mask, w, 128) {
+        bounds
+    } else {
+        return out;
+    };
+    let width = r - l;
+    let height = b - t;
+    // The input is binary, so along columns only the nearest feature above and
+    // below can win. Sweep contiguous rows in both directions to find them.
+    let boundary = if to_inside { BIG.sqrt() } else { 0.0 };
+    let mut run = vec![boundary; width];
+    let mut vertical = vec![0f32; width * height];
+    for (y, row) in vertical.chunks_exact_mut(width).enumerate() {
+        let source = &mask[(t + y) * w + l..(t + y) * w + r];
+        for ((d, dy), &a) in row.iter_mut().zip(&mut run).zip(source) {
+            *dy = if (a >= 128) == to_inside { 0.0 } else { *dy + 1.0 };
+            *d = *dy;
+        }
+    }
+    run.fill(boundary);
+    for (y, row) in vertical.chunks_exact_mut(width).enumerate().rev() {
+        let source = &mask[(t + y) * w + l..(t + y) * w + r];
+        for ((d, dy), &a) in row.iter_mut().zip(&mut run).zip(source) {
+            *dy = if (a >= 128) == to_inside { 0.0 } else { *dy + 1.0 };
+            let nearest = d.min(*dy);
+            *d = nearest * nearest;
+        }
+    }
+
+    // For inside distances, the pixels just outside the horizontal bounds
+    // are features too. The vertical sweeps used the same boundary rule.
+    let pad = usize::from(!to_inside);
+    let span = width + 2 * pad;
+    let (mut f, mut d, mut v, mut z) = (vec![0f32; span], vec![0f32; span], vec![0usize; span], vec![0f32; span + 1]);
+    for (y, row) in vertical.chunks_exact(width).enumerate() {
+        f[pad..pad + width].copy_from_slice(row);
+        edt_1d(&f, &mut d, &mut v, &mut z);
+        let dst = &mut out[(t + y) * w + l..(t + y) * w + r];
+        for (pixel, squared) in dst.iter_mut().zip(&d[pad..pad + width]) {
+            *pixel = squared.sqrt();
         }
     }
     out
 }
 
 fn edt_1d(f: &[f32], d: &mut [f32], v: &mut [usize], z: &mut [f32]) {
-    let n = f.len();
+    let Some(first) = f.iter().position(|&squared| squared < BIG) else {
+        d.fill(BIG);
+        return;
+    };
     let mut k = 0usize;
-    v[0] = 0;
+    v[0] = first;
     z[0] = -1e30;
     z[1] = 1e30;
-    for q in 1..n {
-        let fq = f[q] + (q * q) as f32;
+    for (q, &squared) in f.iter().enumerate().skip(first + 1) {
+        if squared >= BIG {
+            continue;
+        }
+        let fq = squared + (q * q) as f32;
         loop {
             let p = v[k];
             let s = (fq - (f[p] + (p * p) as f32)) / (2.0 * (q - p) as f32);
@@ -787,13 +1009,13 @@ fn edt_1d(f: &[f32], d: &mut [f32], v: &mut [usize], z: &mut [f32]) {
         }
     }
     k = 0;
-    for q in 0..n {
+    for (q, distance) in d.iter_mut().enumerate() {
         while z[k + 1] < q as f32 {
             k += 1;
         }
         let p = v[k];
         let dq = q as f32 - p as f32;
-        d[q] = dq * dq + f[p];
+        *distance = dq * dq + f[p];
     }
 }
 
@@ -931,6 +1153,75 @@ mod tests {
         let d = inside_distance(&m, 64, 64);
         assert!((d[32 * 64 + 32] - 20.5).abs() < 1.0, "{}", d[32 * 64 + 32]);
         assert_eq!(d[0], 0.0);
+    }
+
+    #[test]
+    fn distance_matches_nearest_binary_pixel_at_edges_and_holes() {
+        for (w, h) in [(1, 7), (13, 1), (9, 11)] {
+            for pattern in 0..3 {
+                let mask: Vec<_> = (0..w * h).map(|i| match pattern {
+                    0 => 127,
+                    1 => 128,
+                    _ => if (i * 17 % 37) < 31 { 128 } else { 127 },
+                }).collect();
+                for inside in [false, true] {
+                    let dist = distance_to(&mask, w, h, inside);
+                    for (i, &actual) in dist.iter().enumerate() {
+                        let (x, y) = ((i % w) as f32, (i / w) as f32);
+                        let mut squared = if inside { BIG } else {
+                            (x + 1.0).min(y + 1.0).min(w as f32 - x).min(h as f32 - y).powi(2)
+                        };
+                        for (j, _) in mask.iter().enumerate().filter(|(_, a)| (**a >= 128) == inside) {
+                            squared = squared.min((x - (j % w) as f32).powi(2) + (y - (j / w) as f32).powi(2));
+                        }
+                        assert_eq!(actual, squared.sqrt(), "pixel {i}, {w}x{h}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn bounded_union_matches_full_field_in_slot_order() {
+        let (w, h) = (113, 79);
+        let circles = [(1.1, 23.6, 8.0), (14.1, 32.0, 8.2), (31.1, 32.2, 7.0),
+            (32.2, 43.0, 6.5), (104.0, 73.2, 12.9)];
+        let masks = [vec![25; w * h], circles.iter().flat_map(|&(x, y, r)| disk(w, h, x, y, r)).collect()].concat();
+        for merge in [0.0f32, 3.5, 8.0, 24.0, 120.0] {
+            let mut full = vec![f32::MAX; w * h];
+            for mask in masks.chunks_exact(w * h) {
+                let inner = distance_to(mask, w, h, false);
+                let outer = distance_to(mask, w, h, true);
+                for (i, a) in full.iter_mut().enumerate() {
+                    let b = if mask[i] >= 128 { 0.5 - inner[i] } else { outer[i] - 0.5 };
+                    let overlap = if merge > 0.0 { (merge - (*a - b).abs()).max(0.0) / merge } else { 0.0 };
+                    *a = a.min(b) - overlap * overlap * merge * 0.25;
+                }
+            }
+            let full: Vec<_> = full.into_iter().map(|d| to_u8(0.5 - d)).collect();
+            assert_eq!(smooth_union(&masks, w, h, merge), full, "merge {merge}");
+        }
+    }
+
+    #[test]
+    fn crop_preserves_frame_edge_and_grain_with_refraction() {
+        let (w, h) = (223, 157);
+        let bd = stripes(w, h);
+        let mask = disk(w, h, 216.2, 88.5, 13.0);
+        for frost in [0.0, 7.0] {
+            let p = Params {
+                depth: 6.0, dome: 0.5, ior: 2.0, refraction: 45.0, dispersion: 85.0, frost,
+                flutes: 0.8, flute_width: 14.0, thickness: 4.0, sharp_rim: 0.6, grain: 0.4,
+                stroke_width: 3.0, stroke_type: 1.0, ..Params::default()
+            };
+            let mut full = vec![0; bd.len()];
+            let mut cropped = vec![0; bd.len()];
+            let mut under = vec![255; bd.len()];
+            render_mask(&p, Backdrop { rgba: &bd, w, h }, &mask, [w, h], [0, 0], &mut full, None);
+            render(&p, &bd, &mask, w, h, &mut cropped, Some(&mut under));
+            assert!(under.iter().all(|&a| a == 0));
+            assert!(full.iter().zip(cropped).all(|(&a, b)| a.abs_diff(b) <= 1), "frost {frost}");
+        }
     }
 
     #[test]
