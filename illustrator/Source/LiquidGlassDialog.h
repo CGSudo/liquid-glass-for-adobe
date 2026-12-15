@@ -7,7 +7,7 @@
 
 constexpr int kParamCount = 62; // = glass_core::Params
 extern const float kDefaults[kParamCount];
-constexpr const char* kVersion = "0.8.0";
+constexpr const char* kVersion = "0.9.0";
 constexpr int kOverrideParams[] = { 47, 2, 5, 9, 10, 11, 12 };
 constexpr float kOverrideLimits[] = { 1, 200, 200, 1, 1, 1, 1 };
 

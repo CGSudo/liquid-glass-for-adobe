@@ -1,7 +1,7 @@
 // Shared by the PiPL and the entry point. build.ps1 -Test makes a separate effect, so it can sit beside the installed one.
 #pragma once
 #define LG_VERSION_MAJOR 0
-#define LG_VERSION_MINOR 8
+#define LG_VERSION_MINOR 9
 #define LG_VERSION_PATCH 0
 #define LG_STRING_IMPL(x) #x
 #define LG_STRING(x) LG_STRING_IMPL(x)

@@ -118,7 +118,7 @@ assert.deepStrictEqual([...$("panelBody").children].map((el) => el.id || el.clas
 assert.deepStrictEqual([...$("quick").querySelectorAll('input[type="range"]')].map((el) => el.id),
   ["p5", "p2", "p3", "p1"], "Frost, Lens, Edge width and Shine are the four primary sliders");
 assert.strictEqual($("mark").getAttribute("src"), "logo-mark.svg", "approved A·Merge mark shown");
-assert.strictEqual($("footVersion").textContent, "v0.8.0");
+assert.strictEqual($("footVersion").textContent, "v0.9.0");
 assert.strictEqual(win.document.querySelector("footer.credit span").textContent, "by CG Sudo");
 for (const id of ["creditGithub", "creditLinkedin"]) {
   assert($(id).getAttribute("aria-label"));
@@ -385,7 +385,7 @@ async function testAsync() {
   log.write("debug", "filtered by default");
   assert(!data.entries.has("ps.log"), "ordinary log writes are buffered");
   await intervals.get(2000)();
-  assert.match(current(), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z PS info v0\.8\.0 panel ready\n$/);
+  assert.match(current(), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z PS info v0\.9\.0 panel ready\n$/);
   win.localStorage.setItem("sudoLiquidGlass.logLevel", "warn");
   log.write("info", "filtered at warn");
   log.write("warn", "warning visible");
@@ -393,14 +393,14 @@ async function testAsync() {
   hide.commandId = "uxphidepanel";
   win.document.dispatchEvent(hide);
   await log.flush();
-  assert.match(current(), / PS warn v0\.8\.0 warning visible\n/);
+  assert.match(current(), / PS warn v0\.9\.0 warning visible\n/);
   assert(!current().includes("filtered"));
 
   win.localStorage.setItem("sudoLiquidGlass.logLevel", "debug");
   for (let i = 0; i < 66; i++) log.breadcrumb("test step " + i);
   log.error("Test report", new Error("ring test"));
   await log.flush();
-  assert.match(current(), / PS debug v0\.8\.0 test step 65\n/);
+  assert.match(current(), / PS debug v0\.9\.0 test step 65\n/);
   assert.deepStrictEqual([...reports()[0].matchAll(/test step (\d+)/g)].map((m) => Number(m[1])),
     Array.from({ length: 64 }, (_, i) => i + 2));
 
@@ -409,7 +409,7 @@ async function testAsync() {
   log.write("info", "é".repeat(12));
   await log.flush();
   assert.strictEqual(data.entries.get("ps.1.log").text, archived);
-  assert.match(current(), / PS info v0\.8\.0 é{12}\n$/);
+  assert.match(current(), / PS info v0\.9\.0 é{12}\n$/);
   for (let i = 0; i < 12; i++) log.error("Retention", new Error("failure " + i));
   await log.flush();
   assert.strictEqual(reports().length, 10);
@@ -432,8 +432,8 @@ async function testAsync() {
   const batchError = reports().find((report) => /Photoshop code -25920/.test(report));
   assert.match(batchError, /batchPlay get vector mask \(get\) layers \[1\/solidColor\]/);
   const renderError = reports().at(-1);
-  assert.match(renderError, /PS error v0\.8\.0 wasm render params=62 w=12 h=12: unreachable/);
-  assert.match(renderError, /Photoshop: 27\.0\.1\nPlugin: 0\.8\.0\nOS: win32 10\.0\.26100/);
+  assert.match(renderError, /PS error v0\.9\.0 wasm render params=62 w=12 h=12: unreachable/);
+  assert.match(renderError, /Photoshop: 27\.0\.1\nPlugin: 0\.9\.0\nOS: win32 10\.0\.26100/);
   assert.match(renderError, /Stack:\nRuntimeError: unreachable/);
   assert.match(renderError, /Breadcrumbs \(oldest first\):[\s\S]*glass count=1[\s\S]*suspendHistory read outlines and backdrop[\s\S]*resumeHistory roll back outline and backdrop read commit=false/);
   assert(!renderError.includes("Rectangle 1"));
@@ -462,7 +462,7 @@ async function testAsync() {
   await restarted.flush();
   const previous = reports().find((report) => /Previous session ended unexpectedly/.test(report));
   assert.match(previous, /Last steps before it ended[\s\S]*last step before crash/);
-  assert.match(current(), /PS error v0\.8\.0 previous session ended without closing the panel/);
+  assert.match(current(), /PS error v0\.9\.0 previous session ended without closing the panel/);
   await restarted.endSession();
   assert(!data.entries.has("session.open"), "a clean close removes the marker");
 

@@ -15,7 +15,7 @@ w.eval(fs.readFileSync(path.join(__dirname, "../photoshop/looks.js"), "utf8"));
 w.eval([...w.document.scripts].find((s) => !s.src).textContent);
 const $ = (id) => w.document.getElementById(id);
 const message = (data) => receive({ data });
-const state = (ps, ai, ae, blocked = false, cc = true) => message({ type: "state", version: "0.8.0", cc, blocked,
+const state = (ps, ai, ae, blocked = false, cc = true) => message({ type: "state", version: "0.9.0", cc, blocked,
   ps: { found: ps, running: false }, ai: { found: ai, running: false }, ae: { found: ae, running: false } });
 state(false, false, false);
 assert($("go").disabled && $("aeRow").hidden);
