@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const { createWasmEngine } = require("./engine.js");
 const { DEFAULTS } = require("./looks.js");
+const { renderLiquid } = require("./liquid.js");
 
 const eng = createWasmEngine(fs.readFileSync(path.join(__dirname, "glass_core.wasm")));
 const w = 64, h = 64;
@@ -38,6 +39,23 @@ assert.strictEqual(eng.render(neutral, bd, two, w, h).glass[gap], 0);
 const merged = Float32Array.from(neutral);
 merged[20] = 24;
 assert.strictEqual(eng.render(merged, bd, two, w, h).glass[gap], 255);
+merged[13] = 0.5;
+const base = eng.render(merged, bd, two, w, h);
+const tinted = merged.slice();
+tinted.set([1, 0, 0, 1], 9);
+const red = eng.render(tinted, bd, two, w, h);
+const left = (32 * w + 17) * 4, right = (32 * w + 47) * 4;
+const render = (...args) => eng.render(...args);
+const mixed = renderLiquid(render, merged, bd, two, [[1, 0, 0, 0, 1, 0, 0, 1]], w, h);
+assert.deepStrictEqual(mixed.glass.slice(left, left + 4), red.glass.slice(left, left + 4));
+assert.deepStrictEqual(mixed.glass.slice(right, right + 4), base.glass.slice(right, right + 4));
+assert.deepStrictEqual([...mixed.glass.slice(gap - 3, gap)], [gap - 3, gap - 2, gap - 1].map((c) =>
+  Math.round((base.glass[c] + red.glass[c]) / 2)));
+assert.deepStrictEqual(mixed.glass.filter((_, i) => i % 4 === 3), base.glass.filter((_, i) => i % 4 === 3));
+assert.deepStrictEqual(mixed.under, base.under);
+let passes = 0;
+renderLiquid((...args) => { passes++; return render(...args); }, merged, bd, two, [[0]], w, h);
+assert.strictEqual(passes, 1);
 
 // Vector fill: a triangle, not its bounding box.
 const tri = eng.fill(new Float32Array([0, 1, 3, 10, 10, 50, 10, 10, 50]), w, h);

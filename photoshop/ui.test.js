@@ -102,7 +102,7 @@ assert.deepStrictEqual([...$("panelBody").children].map((el) => el.id || el.clas
   ["hero", "presets", "quick", "context", "more"]);
 assert.deepStrictEqual([...$("quick").querySelectorAll('input[type="range"]')].map((el) => el.id),
   ["p5", "p2", "p3", "p1"], "Frost, Lens, Edge width and Shine are the four primary sliders");
-assert.strictEqual($("mark").textContent, "S", "compact brand mark shown");
+assert.strictEqual($("mark").getAttribute("src"), "logo-mark.svg", "approved A·Merge mark shown");
 assert.strictEqual($("footVersion").textContent, "v0.8.0");
 for (const row of $("panelBody").querySelectorAll(".param")) {
   const buttons = row.querySelectorAll("button.row-info");
@@ -181,8 +181,14 @@ click($("saveOk"));
 assert.strictEqual(cards().length, 14, "saved look added");
 assert.strictEqual(cards()[12].getAttribute("data-name"), "Mine");
 // A glass saved by 0.5.x (21 values) loads with the new settings at their defaults.
-const old21 = win.T("decodeName(\"◆glass[-45,0.6,80,16,20,4,30,0.06,1.2,1,1,1,0,0.25,24,8,0,1.5,0,40,24]\")");
+const old21 = win.T("decodeName(\"◆glass[-45,0.6,80,16,20,4,30,0.06,1.2,1,1,1,0,0.25,24,8,0,1.5,0,40,24]\").p");
 assert.strictEqual(JSON.stringify(old21.slice(21)), "[0,0.9,1.5,1,0,12,1,1,1,0,0,1,0.2,0,-45,1,1,1,1,1,1,0.85,0.35,24,0.4,0,0,0,10,1,1,1,1,1,1,0,0,24,0,0,135]");
+for (const length of [16, 21, 25, 30, 42, 48, 62]) {
+  const settings = win.T(`decodeName(TAG + JSON.stringify(DEFAULTS.slice(0, ${length})))`);
+  assert.deepStrictEqual([...settings.p], [...looksApi.DEFAULTS]);
+  assert.strictEqual(settings.merge, undefined);
+  assert.deepStrictEqual(Object.keys(settings.overrides), []);
+}
 // Photoshop layer collections throw on symbol keys other than the iterator (that broke concat in 0.5.3).
 const PSList = (arr) => new Proxy(arr, { get(o, k) { if (typeof k === "symbol" && k !== Symbol.iterator) throw new TypeError("Cannot convert a Symbol value to a string"); return o[k]; } });
 assert.throws(() => [].concat(PSList([1])), /Symbol/, "fake reproduces the Photoshop failure");
@@ -210,18 +216,20 @@ assert(og && !og.box && og.sources.length === 1, "pre-0.5.1 layout still recogni
 // Context surfaces relevant rows and keeps suggestions opt-in.
 const mergeRow = $("p20").parentNode;
 assert.strictEqual($("letters").style.display, "none");
-assert.strictEqual(mergeRow.parentNode, $("shapeFolder"));
+assert.strictEqual($("liquidGroup").style.display, "none");
 win.T("updateContext({id: 99}, glassParts(window.__old))");
 assert.notStrictEqual($("letters").style.display, "none");
-assert.strictEqual(mergeRow.parentNode, $("shapeFolder"));
+assert.strictEqual($("liquidGroup").style.display, "none");
 const beforeSuggestion = win.T("params.join(',')");
 win.T("backdropSample = {doc: 99, group: window.__group.id, masks: 2, rgb: [255, 255, 255]}; updateContext({id: 99}, glassParts(window.__group))");
 assert.strictEqual($("letters").style.display, "none");
-assert.strictEqual(mergeRow.parentNode, $("context"));
+assert.notStrictEqual($("liquidGroup").style.display, "none");
+assert.strictEqual(mergeRow.parentNode, $("liquidGroup"));
+assert($("liquidMerge").checked);
 assert.strictEqual($("suggestion").textContent, "Try Smoked");
 assert.strictEqual(win.T("params.join(',')"), beforeSuggestion);
 win.T("backdropSample = null; updateContext(null)");
-assert.strictEqual(mergeRow.parentNode, $("shapeFolder"));
+assert.strictEqual($("liquidGroup").style.display, "none");
 
 // Text layers count as glass sources; preview composites backdrop, shadow and glass.
 win.__t = { kind: "text" };
@@ -248,7 +256,62 @@ async function testAsync() {
   win.T("syncFromSelection()");
   await tick();
   assert.strictEqual(calls.filter((c) => c[0] === "batchPlay").length, 0);
+  assert.notStrictEqual($("sourceOverride").style.display, "none");
   assert.deepStrictEqual(opened, ["https://www.linkedin.com/in/cgsudo", "https://github.com/CGSudo/liquid-glass-for-adobe", "https://www.linkedin.com/in/cgsudo"]);
+
+  const originalName = render.name;
+  win.localStorage.setItem("sudoLiquidGlass.logLevel", "warn");
+  const testBounds = { left: 1, top: 1, right: 3, bottom: 3 };
+  shapeA.bounds = shapeB.bounds = testBounds;
+  Object.assign(fakePS.app.activeDocument, { id: 99, width: 12, height: 12, activeHistoryState: { id: 1 } });
+  fakePS.imaging.getPixels = async () => ({
+    imageData: { width: 2, height: 2, components: 4, getData: async () => new Uint8Array(16).fill(255), dispose() {} },
+    sourceBounds: testBounds,
+  });
+  fakePS.imaging.putPixels = async () => {};
+  const renders = [];
+  win.recordRender = (p) => renders.push([p[20], p[5]]);
+  win.T('window.realEngine = engine; engine = {kind: "test", render(p, ...args) { window.recordRender(p); return window.realEngine.render(p, ...args); }}');
+  const change = async (id, value) => {
+    const input = $(id);
+    if (input.type === "checkbox") input.checked = value;
+    else input.value = value;
+    input.dispatchEvent(new win.Event("change"));
+    await tick();
+    assert(!calls.some(([name]) => name === "alert"));
+  };
+  const settings = () => win.T("decodeName(window.__render.name)");
+  await change("liquidMerge", false);
+  assert.strictEqual(settings().merge, false);
+  assert.strictEqual(settings().p[20], 24);
+  assert.strictEqual(renders.at(-1)[0], 0);
+  await change("liquidMerge", true);
+  assert.strictEqual(renders.at(-1)[0], 24);
+  await change("overrideOn", true);
+  await change("override-frost", 37);
+  await change("override-tint-colour", "#0080ff");
+  assert.deepStrictEqual([...settings().overrides[1]], [1, 0, 80, 37, 0, 0.502, 1, 0]);
+  assert.deepStrictEqual(renders.at(-1), [24, 37]);
+  fakePS.app.activeDocument.activeLayers = [shapeB];
+  win.T("syncFromSelection()");
+  assert(!$("overrideOn").checked);
+  await change("overrideOn", true);
+  await change("override-bulge", 0.7);
+  group.layers = PSList([shapeB, shapeA, box]);
+  fakePS.app.activeDocument.activeLayers = [shapeA];
+  win.T("syncFromSelection()");
+  assert.strictEqual($("override-frost").value, "37");
+  await change("overrideOn", false);
+  assert.deepStrictEqual([...settings().overrides[1]].slice(0, 4), [0, 0, 80, 37]);
+  assert.strictEqual(settings().overrides[2][1], 0.7);
+  assert.strictEqual(settings().p.length, 62);
+  fakePS.app.activeDocument.activeLayers = [shapeA, shapeB];
+  win.T("syncFromSelection()");
+  assert.strictEqual($("sourceOverride").style.display, "none");
+  group.layers = PSList([shapeA, shapeB, box]);
+  render.name = originalName;
+  win.T("engine = window.realEngine");
+  win.localStorage.removeItem("sudoLiquidGlass.logLevel");
 
   const log = win.require("./log.js");
   const current = () => data.entries.get("ps.log").text;

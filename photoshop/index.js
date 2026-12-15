@@ -20,6 +20,7 @@ setInterval(log.flush, 2000);
 const { app, core, action, imaging, constants } = require("photoshop");
 const { loadEngine } = require("./engine.js");
 const { pathStream } = require("./paths.js");
+const { OVERRIDE_PARAMS, renderLiquid } = require("./liquid.js");
 const HELP = require("./help.js");
 const { disclosure, info, infoIcon, suggestedLook } = require("./panel.js");
 // Defaults, built-in looks and icons are shared with the Illustrator plug-in.
@@ -125,7 +126,8 @@ const status = (s) => {
 };
 let engine, engineError = "";
 let params = DEFAULTS.slice();
-let busy = false, queued = null, timer = null;
+let busy = false, timer = null, pendingParams = null;
+const queued = [];
 let seen = ""; // last history state handled by the live poller
 
 // Keep the active step for the alert and the last 64 steps for reports.
@@ -178,16 +180,32 @@ async function resumeHistory(ctx, suspension, commit, operation) {
   }
 }
 
-const encodeName = (p) => TAG + JSON.stringify(p.map((v) => Math.round(v * 100) / 100));
+const rounded = (values) => values.map((v) => Math.round(v * 100) / 100);
+function encodeName(p, merge, overrides = {}) {
+  const values = rounded(p);
+  if (merge === undefined && !Object.keys(overrides).length) return TAG + JSON.stringify(values);
+  while (values.length > 16 && values[values.length - 1] === DEFAULTS[values.length - 1]) values.pop();
+  return TAG + JSON.stringify([values, merge ?? null, overrides]);
+}
 function decodeName(name) {
   try {
     const a = JSON.parse(name.slice(TAG.length));
-    // Older glass stored fewer values (16, 21, 25 or 30): pad() fills the newer settings with defaults.
-    return pad(a);
+    const [values, merge, stored] = Array.isArray(a?.[0]) ? a : [a];
+    const p = pad(values);
+    if (!p) return null;
+    const overrides = {};
+    for (const [id, v] of Object.entries(stored || {})) {
+      if (/^\d+$/.test(id) && Array.isArray(v) && v.length === OVERRIDE_PARAMS.length + 1 && v.every(Number.isFinite)) {
+        overrides[id] = v;
+      }
+    }
+    return { p, merge: typeof merge === "boolean" ? merge : undefined, overrides };
   } catch (e) {
     return null;
   }
 }
+const readSettings = (g) => decodeName(g.render.name) || { p: DEFAULTS, overrides: {} };
+const mergeEnabled = (g, settings) => (settings.merge ?? true) && g.sources.length > 1;
 const isOurs = (l) => l.name.startsWith(TAG) || l.name.startsWith(UNDER) || l.name === BOX;
 // Plain pixel layers crash Photoshop when read as a glass outline: only shapes (and text/smart objects) are sources.
 const isRaster = (l) => l.kind === constants.LayerKind.NORMAL || l.kind === "pixel";
@@ -392,29 +410,42 @@ function regionOf(doc, bs, p) {
 async function renderGlass(ctx, doc, g) {
   const started = Date.now();
   const ref = layerRefs([g.group]);
-  const p = decodeName(g.render.name) || DEFAULTS;
+  const settings = readSettings(g);
+  const p = settings.p.slice();
+  if (!mergeEnabled(g, settings)) p[20] = 0;
+  const overrideValues = g.sources.map((s) => settings.overrides[s.id]);
+  const margin = p.slice();
+  for (const v of overrideValues) {
+    if (v?.[0]) {
+      margin[2] = Math.max(margin[2], v[2]);
+      margin[5] = Math.max(margin[5], v[3]);
+    }
+  }
   if (!engine) throw new Error("glass engine failed to load: " + engineError);
 
   // Peek: measure shapes, read outlines + backdrop, then roll back (restores fill, selection and visibility)
   // so the document is untouched.
   const peek = await suspendHistory(ctx, doc, "Liquid Glass", "read outlines and backdrop", g.sources);
-  const masks = [];
+  const masks = [], overrides = [];
   let backdrop, region, w = 0, h = 0;
   try {
     // Sources sit at fill 0 (they are the glass), and Photoshop then reports them as empty: no bounds, no pixels.
     // Give them their fill back for the peek so they measure and read correctly; the rollback restores fill 0.
     at("measure shapes");
     for (const s of g.sources) if (s.fillOpacity !== 100) s.fillOpacity = 100;
-    region = regionOf(doc, g.sources.map((s) => s.bounds), p);
+    region = regionOf(doc, g.sources.map((s) => s.bounds), margin);
     w = region.right - region.left;
     h = region.bottom - region.top;
     if (w <= 0 || h <= 0) return;
     at(`render glass [${ref}] ${w}x${h} sources=${g.sources.length}`);
     at("read shape outlines");
-    for (const s of g.sources) {
+    for (const [i, s] of g.sources.entries()) {
       at(`read outline layer [${layerRefs([s])}]`);
       const mk = await readShapeMask(doc, s, region);
-      if (mk) masks.push(mk);
+      if (mk) {
+        masks.push(mk);
+        overrides.push(overrideValues[i]);
+      }
     }
     at("hide glass and layers above");
     for (const l of [g.group, ...layersAbove(doc.layers, g.group.id)]) if (l.visible) l.visible = false;
@@ -432,7 +463,7 @@ async function renderGlass(ctx, doc, g) {
   at(`engine render ${w}x${h} (${engine.kind})`);
   const all = new Uint8Array(masks.length * w * h);
   masks.forEach((mk, i) => all.set(mk, i * w * h));
-  const out = renderEngine(p, backdrop, all, w, h);
+  const out = renderLiquid(renderEngine, p, backdrop, all, overrides, w, h);
   at("prepare glass and shadow pixels");
   const opts = { width: w, height: h, components: 4, chunky: true, colorSpace: "RGB" };
   const glassImg = await imaging.createImageDataFromBuffer(out.glass, opts);
@@ -478,17 +509,20 @@ async function renderGlass(ctx, doc, g) {
 const historyKey = (doc) => doc.id + ":" + doc.activeHistoryState.id;
 
 // Runs `fn(ctx, doc)` modally, then re-renders every glass bottom-to-top (lower glass is backdrop for upper).
-async function run(name, fn) {
-  const doc = app.activeDocument;
+async function run(name, fn, doc = app.activeDocument) {
   if (!doc) return;
-  // Latest request wins, but a plain refresh never replaces a queued edit (edits refresh too).
-  if (busy) return void (!queued || fn ? (queued = [name, fn]) : 0);
+  if (busy) {
+    // Preserve edits to different controls and sources while Photoshop is busy.
+    if (fn || !queued.some((request) => request[2].id === doc.id)) queued.push([name, fn, doc]);
+    return;
+  }
   busy = true;
   const t = Date.now();
   try {
     at(name);
     let n = 0;
     await core.executeAsModal(async (ctx) => {
+      if (app.activeDocument?.id !== doc.id) return;
       if (fn) await fn(ctx, doc);
       at("find glass layers");
       const list = allGlass(doc.layers).reverse();
@@ -511,11 +545,7 @@ async function run(name, fn) {
       seen = historyKey(doc); // our own history state must not trigger another render
     } catch (e) { /* document closed meanwhile */ }
     busy = false;
-    if (queued) {
-      const q = queued;
-      queued = null;
-      run(...q);
-    }
+    if (queued.length) run(...queued.shift());
   }
 }
 
@@ -587,18 +617,47 @@ function makeGlass() {
 }
 
 // Writes panel params onto the selected glass, then re-renders.
-function applyParams() {
-  const g = app.activeDocument && glassOf(app.activeDocument.activeLayers[0]);
-  if (!g) return;
-  run("Liquid Glass Settings", async (ctx, doc) => {
+function saveGlassSettings(doc, g, edit) {
+  return run("Liquid Glass Settings", async (ctx) => {
     const h = await suspendHistory(ctx, doc, "Liquid Glass Settings", "apply settings", [g.render]);
-    g.render.name = encodeName(params);
-    await resumeHistory(ctx, h, true, "apply settings");
-  });
+    let commit = false;
+    try {
+      const settings = readSettings(g);
+      edit(settings);
+      g.render.name = encodeName(settings.p, settings.merge, settings.overrides);
+      commit = true;
+    } finally {
+      await resumeHistory(ctx, h, commit, "apply settings");
+    }
+  }, doc);
+}
+function applyParams() {
+  const doc = app.activeDocument;
+  const g = doc && glassOf(doc.activeLayers[0]);
+  if (g) {
+    const p = params.slice();
+    flushParams();
+    saveParams(doc, g, p);
+  }
+}
+function saveParams(doc, g, p) {
+  return saveGlassSettings(doc, g, (settings) => { settings.p = p; });
+}
+function flushParams() {
+  clearTimeout(timer);
+  if (!pendingParams) return;
+  const edit = pendingParams;
+  pendingParams = null;
+  saveParams(...edit);
 }
 function applySoon() {
+  const doc = app.activeDocument;
+  const g = doc && glassOf(doc.activeLayers[0]);
+  if (!g) return;
+  if (pendingParams && (pendingParams[0].id !== doc.id || pendingParams[1].group.id !== g.group.id)) flushParams();
+  pendingParams = [doc, g, params.slice()];
   clearTimeout(timer);
-  timer = setTimeout(applyParams, 120);
+  timer = setTimeout(flushParams, 120);
 }
 
 // Opens Photoshop's Layer Style dialog on a glass shape: strokes (solid/gradient), glows, shadows, all stackable.
@@ -675,9 +734,9 @@ function syncFromSelection() {
   const doc = app.activeDocument;
   const g = doc && doc.activeLayers.length && glassOf(doc.activeLayers[0]);
   updateContext(doc, g);
-  const p = g && decodeName(g.render.name);
-  if (p) {
-    params = p;
+  if (g) {
+    const pending = pendingParams && pendingParams[0].id === doc.id && pendingParams[1].group.id === g.group.id;
+    params = (pending ? pendingParams[2] : readSettings(g).p).slice();
     showParams();
   }
   // Clicking the glass on the canvas lands on an engine layer; hand the selection to the shapes, which are what
@@ -733,12 +792,105 @@ function updateContext(doc, g) {
   const sources = g ? g.sources : doc ? list(doc.activeLayers).filter((l) => !l.layers && !isRaster(l)) : [];
   const sample = g && backdropSample && backdropSample.doc === doc.id && backdropSample.group === g.group.id ? backdropSample : null;
   $("letters").style.display = sources.some(isText) ? "" : "none";
-  const merge = $("p20").parentNode;
-  const target = (sample ? sample.masks : sources.length) > 1 ? $("context") : $("shapeFolder");
-  if (merge.parentNode !== target) target.appendChild(merge);
+  updateLiquidControls(doc, g, sources.length);
   suggestion = LOOKS.find((look) => look.name === suggestedLook(sample && sample.rgb));
   $("suggestion").textContent = "Try " + suggestion.name;
   $("suggestion").style.display = doc ? "" : "none";
+}
+
+function selectedSource(doc, g) {
+  if (g && doc.activeLayers?.length === 1) return g.sources.find((s) => s.id === doc.activeLayers[0].id);
+}
+
+const OVERRIDE_FIELDS = [
+  ["bulge", 1, 1, 0.01], ["lens", 2, 200, 1], ["frost", 3, 200, 1],
+  ["tint-colour", 4], ["tint-amount", 7, 1, 0.01],
+];
+
+function updateLiquidControls(doc, g, count) {
+  const settings = g && readSettings(g);
+  const merge = settings && mergeEnabled(g, settings);
+  $("liquidGroup").style.display = g && count > 1 ? "" : "none";
+  $("liquidMerge").checked = !!merge;
+  $("p20").parentNode.style.display = merge ? "" : "none";
+  const source = selectedSource(doc, g);
+  $("sourceOverride").style.display = source ? "" : "none";
+  if (!source) return;
+  const values = settings.overrides[source.id] || [0, ...OVERRIDE_PARAMS.map((i) => settings.p[i])];
+  $("overrideOn").checked = !!values[0];
+  $("overrideFields").style.display = values[0] ? "" : "none";
+  for (const [field, index, max] of OVERRIDE_FIELDS) {
+    $("override-" + field).value = max === undefined
+      ? "#" + values.slice(index, index + 3).map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("")
+      : fmt(values[index]);
+  }
+}
+
+function editLiquid(edit) {
+  const doc = app.activeDocument;
+  const g = doc && glassOf(doc.activeLayers[0]);
+  if (!g) return;
+  const source = selectedSource(doc, g);
+  flushParams();
+  return saveGlassSettings(doc, g, (settings) => edit(settings, source));
+}
+
+function editOverride(index, replacement) {
+  return editLiquid((settings, source) => {
+    if (!source) return;
+    const values = settings.overrides[source.id] || [0, ...OVERRIDE_PARAMS.map((i) => settings.p[i])];
+    values.splice(index, replacement.length, ...replacement);
+    settings.overrides[source.id] = values.map((v) => Math.round(v * 1000) / 1000);
+  });
+}
+
+function buildLiquidControls() {
+  const checkbox = (id, help, change) => {
+    const input = document.createElement("input");
+    input.id = id;
+    input.setAttribute("type", "checkbox");
+    input.addEventListener("change", () => change(input.checked));
+    return row(null, help, input);
+  };
+  const group = document.createElement("div");
+  group.id = "liquidGroup";
+  group.appendChild(checkbox("liquidMerge", "liquid-merge", (checked) => {
+    $("p20").parentNode.style.display = checked ? "" : "none";
+    editLiquid((settings) => { settings.merge = checked; });
+  }));
+  group.appendChild($("p20").parentNode);
+  $("context").appendChild(group);
+
+  const source = document.createElement("div");
+  source.id = "sourceOverride";
+  source.appendChild(checkbox("overrideOn", "source-override", (checked) => editOverride(0, [Number(checked)])));
+  const fields = document.createElement("div");
+  fields.id = "overrideFields";
+  for (const [field, index, max, step] of OVERRIDE_FIELDS) {
+    const input = document.createElement("input");
+    const isTint = max === undefined;
+    input.id = "override-" + field;
+    input.className = isTint ? "hex" : "num";
+    input.setAttribute("type", isTint ? "text" : "number");
+    if (!isTint) {
+      input.setAttribute("min", "0");
+      input.setAttribute("max", String(max));
+      input.setAttribute("step", String(step));
+    }
+    input.addEventListener("change", () => {
+      if (isTint) {
+        const hex = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(input.value.trim());
+        if (!hex) return status("Colours are hex codes like #3388ff.");
+        editOverride(index, hex.slice(1).map((v) => parseInt(v, 16) / 255));
+      } else {
+        const v = Number(input.value);
+        if (Number.isFinite(v)) editOverride(index, [Math.max(0, Math.min(max, v))]);
+      }
+    });
+    fields.appendChild(row(null, "source-" + field, input));
+  }
+  source.appendChild(fields);
+  $("context").appendChild(source);
 }
 
 function explain(el, title, help) {
@@ -949,6 +1101,7 @@ function updateHero() {
 }
 
 function useLook(look) {
+  flushParams();
   params = applyLook(params, look);
   activeLook = look.name;
   showParams();
@@ -1092,6 +1245,7 @@ function buildUI() {
     folder.appendChild(body);
     more.appendChild(folder);
   }
+  buildLiquidControls();
   $("suggestion").addEventListener("click", () => useLook(suggestion));
   updateContext(null);
   $("make").addEventListener("click", makeGlass);
