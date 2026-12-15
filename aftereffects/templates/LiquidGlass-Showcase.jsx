@@ -1,5 +1,5 @@
 // Liquid Glass showcase: one comp per reference look, built in the open project with Liquid Glass for After Effects.
-// Use: File > Scripts > Run Script File... (any AE the plug-in supports). Each comp is 1080x1350 (portrait) or 1920x1080.
+// Use: File > Scripts > Run Script File... with Liquid Glass 0.9.0 or later.
 // Every glass uses the light set-up: one adjustment layer named "Liquid Glass" per group; art layers at 0% opacity lend
 // their outlines through Shape from layer / Layer 2..8. Fonts: Inter Tight / Inter (free); AE substitutes if missing.
 // No logos or trademarks: shapes are original.
@@ -10,9 +10,28 @@
 	else app.beginUndoGroup("Liquid Glass showcase");
 	var log = "", built = [];
 	var folder = app.project.items.addFolder("Liquid Glass showcase");
+	var chapters = [
+		["00", "Read me"],
+		["01", "Start here", "Follow a single glass lens, then see how separate glass layers overlap."],
+		["02", "Liquid merge & layers", "Fuse shapes with one effect and give each layer its own glass settings."],
+		["03", "Text", "Use editable type as the outline for glass marks and reveals."],
+		["04", "Motion & UI", "Animate controls for widgets, a player and glass ribbons."],
+		["05", "3D & advanced", "Work with camera depth and fluted glass."],
+		["99", "Support precomps", "See the animated backdrop that feeds Launch Mark."]
+	];
+	var folders = {};
+	for (var chapter = 0; chapter < chapters.length; chapter++) {
+		var row = chapters[chapter], item = app.project.items.addFolder(row[0] + " " + row[1]);
+		item.parentFolder = folder;
+		folders[row[0]] = item;
+	}
 
 	// ---- helpers ----
-	function comp(name, w, h, secs) { var c = app.project.items.addComp(name, w, h, 1, secs || 6, 30); c.parentFolder = folder; c.bgColor = [0, 0, 0]; built.push(c); return c; }
+	function comp(chapter, name, w, h) {
+		var c = app.project.items.addComp(chapter + " " + name, w, h, 1, 6, 30);
+		c.parentFolder = folders[chapter]; c.bgColor = [0, 0, 0]; built.push(c);
+		return c;
+	}
 	function solid(c, name, col) { return c.layers.addSolid(col || [0, 0, 0], name, c.width, c.height, 1, c.duration); }
 	function controls(c, entries) {
 		var n = c.layers.addNull(c.duration); n.name = "Controls";
@@ -107,9 +126,12 @@
 	}
 	// Per-layer Override for Liquid layers slot k (0 = Shape from layer): its own Bulge, Lens, Frost, Tint while still merged.
 	// Override controls repeat their names per slot, so they are reached by match name (param ids 126 + 8k onward).
+	function overrideProp(glassLayer, slot, offset) {
+		var id = "000" + (126 + 8 * slot + offset);
+		return effect(glassLayer).property("CGSudo Liquid Glass-" + id.substr(id.length - 4));
+	}
 	function override(glassLayer, k, v) {
-		var fx = glassLayer.property("ADBE Effect Parade").property(1), base = 126 + 8 * k;
-		function p(off) { var s = "000" + (base + off); return fx.property("CGSudo Liquid Glass-" + s.substr(s.length - 4)); }
+		function p(off) { return overrideProp(glassLayer, k, off); }
 		p(0).setValue(1);
 		if (v.bulge !== undefined) p(1).setValue(v.bulge);
 		if (v.lens !== undefined) p(2).setValue(v.lens);
@@ -130,11 +152,59 @@
 	var DOME = { "Shine": 0.6, "Lens": 120, "Dispersion": 40, "Frost": 0, "Brightness": 0.02, "Vividness": 1.1, "Emboss": 0, "Sheen": 0.3, "Edge glare": 1, "Glare focus": 0.6, "Glare size": 20, "Fresnel": 0.6, "Dome": 0.35 };
 	function with_(base, extra) { var o = {}, k; for (k in base) o[k] = base[k]; for (k in extra) o[k] = extra[k]; return o; }
 
+	function readMe() {
+		var c = comp("00", "READ ME", 1920, 1080);
+		var ink = [16 / 255, 18 / 255, 22 / 255], blue = [0, 87 / 255, 1];
+		var left = ParagraphJustification.LEFT_JUSTIFY;
+		solid(c, "Ink", ink);
+		art(c, "Blue rule", 1680, 6, 0, [960, 290], blue);
+		text(c, "Liquid Glass showcase", 84, [120, 155], null, null, 0, left);
+		text(c, "Open any example, then select Controls and press E to see its sliders.",
+			34, [120, 235], "Inter-Regular", null, 0, left);
+		for (var i = 1; i < chapters.length; i++) {
+			var row = chapters[i], y = 385 + (i - 1) * 105;
+			text(c, row[0] + "  " + row[1], 34, [120, y], null, null, 0, left);
+			text(c, row[2], 32, [620, y], "Inter-Regular", null, 0, left);
+		}
+	}
+
+	function threeLayerDemo(name, withOverrides) {
+		var c = comp("02", name, 1920, 1080);
+		four(c, "Backdrop", [[[160, 120], [0.13, 0.25, 0.42]], [[1750, 100], [0.21, 0.32, 0.53]], [[160, 980], [0.36, 0.18, 0.29]], [[1750, 980], [0.47, 0.24, 0.18]]]);
+		for (var i = 0; i < 9; i++) {
+			stroke(c, "Backdrop stripe " + (i + 1), curve([[[-40, 820 + 52 * i]], [[1960, 140 + 52 * i]]]), 5, [0.7, 0.79, 0.92]);
+		}
+		var center = art(c, "1  Shared glass", 310, 310, -1, [960, 540]);
+		var left = art(c, withOverrides ? "2  Blue bulge" : "2  Left disc", 250, 250, -1, [500, 540]);
+		var right = art(c, withOverrides ? "3  Extra frost" : "3  Right disc", 250, 250, -1, [1420, 540]);
+		move(left, [[0, [500, 540]], [3, [750, 540]], [6, [500, 540]]]);
+		move(right, [[0, [1420, 540]], [3, [1170, 540]], [6, [1420, 540]]]);
+		var glass = group(c, [center, left, right], with_(CLEAR, { "Merge": 70, "Edge width": 34, "Liquid": 1 }));
+		effect(glass).property("Layers").setValue(4); // Popup order in GlassHost.h is Auto, 1, 2, 3, ...
+		var sliders = [["Motion amount (%)", 100], ["Merge reach (px)", 70]];
+		if (withOverrides) {
+			override(glass, 1, { bulge: 0.9, lens: 60, frost: 0, tint: [0, 87 / 255, 1, 1], tintAmount: 0.45 });
+			override(glass, 2, { lens: 60, frost: 45 });
+			sliders.push(["Layer 2 Bulge", 0.9], ["Layer 2 Tint amount", 0.45], ["Layer 3 Frost (px)", 45]);
+		}
+		controls(c, sliders);
+		drift(left, "Motion amount (%)"); drift(right, "Motion amount (%)");
+		link(glass, "Merge", "Merge reach (px)", 0, 200);
+		if (withOverrides) {
+			bind(overrideProp(glass, 1, 1), "clamp(" + slider("Layer 2 Bulge") + ", 0, 1)");
+			bind(overrideProp(glass, 1, 5), "clamp(" + slider("Layer 2 Tint amount") + ", 0, 1)");
+			bind(overrideProp(glass, 2, 3), "clamp(" + slider("Layer 3 Frost (px)") + ", 0, 200)");
+		}
+	}
+
 	// ---- scenes ----
 	var scenes = {
+		"READ ME": readMe,
+		"Multi-layer glass": function () { threeLayerDemo("Multi-layer glass", false); },
+		"Per-layer override": function () { threeLayerDemo("Per-layer override", true); },
 		// Ref 2: two big clear discs overlapping on deep green; layered (two groups), so each keeps its own rim.
 		"Green Discs": function () {
-			var c = comp("Green Discs", 1080, 1350);
+			var c = comp("01", "Green Discs", 1080, 1350);
 			four(c, "field", [[[160, 120], [0.06, 0.24, 0.12], [260, 220]], [[960, 260], [0.02, 0.09, 0.05]], [[120, 1250], [0.14, 0.42, 0.2], [240, 1120]], [[1000, 1280], [0.01, 0.05, 0.03]]]);
 			stroke(c, "light curve", curve([[[1150, 380], [0, 0], [-260, 260]], [[560, 980], [160, -260], [-160, 260]], [[-80, 1420]]]), 70, [0.42, 0.85, 0.46], 40);
 			vignette(c, 0.35);
@@ -147,7 +217,7 @@
 		},
 		// Ref 3: clear glass weather widget over a leafy green backdrop; thin white type.
 		"Glass Widget": function () {
-			var c = comp("Glass Widget", 1080, 1350);
+			var c = comp("04", "Glass Widget", 1080, 1350);
 			var f = solid(c, "foliage"), fn = f.property("ADBE Effect Parade").addProperty("ADBE Fractal Noise");
 			fn.property("Contrast").setValue(160); fn.property("Brightness").setValue(-10);
 			fn.property("Scale").setValue(260); fn.property("Complexity").setValue(5);
@@ -166,7 +236,7 @@
 		},
 		// Ref 5: frosted music player card over glossy blue and peach waves.
 		"Music Player": function () {
-			var c = comp("Music Player", 1920, 1080);
+			var c = comp("04", "Music Player", 1920, 1080);
 			four(c, "sky", [[[200, 100], [0.86, 0.9, 1], [320, 160]], [[1700, 120], [0.55, 0.72, 1]], [[200, 1000], [1, 0.82, 0.7]], [[1750, 980], [0.2, 0.42, 0.95], [1600, 900]]]);
 			var w1 = stroke(c, "wave blue", curve([[[-200, 700], [0, 0], [400, -260]], [[900, 520], [-300, 120], [320, -120]], [[2200, 300]]]), 260, [0.12, 0.36, 0.95], 60);
 			var w2 = stroke(c, "wave peach", curve([[[-200, 980], [0, 0], [500, -200]], [[1100, 780], [-380, 140], [380, -140]], [[2200, 620]]]), 180, [1, 0.72, 0.55], 50);
@@ -184,7 +254,7 @@
 		},
 		// Liquid merge: three drops meet, fuse, split.
 		"Liquid Merge": function () {
-			var c = comp("Liquid Merge", 1920, 1080);
+			var c = comp("02", "Liquid Merge", 1920, 1080);
 			four(c, "field", [[[200, 120], [1, 0.55, 0.7]], [[1750, 150], [0.45, 0.6, 1]], [[200, 980], [1, 0.8, 0.45]], [[1750, 1000], [0.6, 0.45, 1]]]);
 			stroke(c, "light", curve([[[-100, 900], [0, 0], [700, -500]], [[2050, 200]]]), 110, [1, 1, 1], 45);
 			var a = art(c, "drop a", 300, 300, -1, [600, 540]), b = art(c, "drop b", 220, 220, -1, [1320, 500]), d = art(c, "drop c", 170, 170, -1, [960, 220]);
@@ -198,7 +268,7 @@
 		},
 		// Ref 4: a glass bubble: a full dome lens with a thin-film rainbow, magnifying the meadow behind it.
 		"Glass Bubble": function () {
-			var c = comp("Glass Bubble", 1080, 1350);
+			var c = comp("01", "Glass Bubble", 1080, 1350);
 			four(c, "sky", [[[150, 120], [0.55, 0.75, 0.82]], [[950, 160], [0.36, 0.6, 0.72]], [[150, 1250], [0.2, 0.45, 0.4]], [[950, 1260], [0.3, 0.55, 0.62]]]);
 			var f = solid(c, "meadow"), fn = f.property("ADBE Effect Parade").addProperty("ADBE Fractal Noise");
 			fn.property("Contrast").setValue(220); fn.property("Scale").setValue(70); fn.property("Complexity").setValue(4);
@@ -215,7 +285,7 @@
 		},
 		// Overrides: a big clear bubble and a small, rounder, tinted one in ONE merged body (Override on Layer 2).
 		"Bubble Pair": function () {
-			var c = comp("Bubble Pair", 1920, 1080);
+			var c = comp("02", "Bubble Pair", 1920, 1080);
 			four(c, "field", [[[200, 120], [0.55, 0.78, 1]], [[1750, 150], [0.96, 0.7, 0.86]], [[200, 980], [0.98, 0.86, 0.6]], [[1750, 1000], [0.5, 0.48, 0.98]]]);
 			stroke(c, "light", curve([[[-100, 760], [0, 0], [800, -420]], [[2050, 260]]]), 90, [1, 1, 1], 40);
 			var big = art(c, "big bubble", 520, 520, -1, [820, 540]), small = art(c, "small bubble", 240, 240, -1, [1240, 470]);
@@ -231,7 +301,7 @@
 		},
 		// Ref 8: an original glass mark on black, lit from behind in orange and blue: it glows with nothing behind it.
 		"Glass Mark": function () {
-			var c = comp("Glass Mark", 1080, 1080);
+			var c = comp("03", "Glass Mark", 1080, 1080);
 			solid(c, "dark studio", [0.012, 0.012, 0.018]);
 			var bands = c.layers.addShape(); bands.name = "Amber and blue (hidden backdrop)";
 			bands.property("Position").setValue([0, 0]);
@@ -257,7 +327,7 @@
 		},
 		// Ref 7: fluted (reeded) glass slicing the coral vase as it passes behind the cabinet door.
 		"Fluted Glass": function () {
-			var c = comp("Fluted Glass", 1080, 1350);
+			var c = comp("05", "Fluted Glass", 1080, 1350);
 			four(c, "cream cabinet", [[[100, 100], [0.93, 0.86, 0.72]], [[980, 100], [0.81, 0.71, 0.56]], [[100, 1250], [0.87, 0.77, 0.62]], [[980, 1250], [0.72, 0.60, 0.45]]]);
 			for (var i = 0; i < 3; i++) {
 				var y = 385 + 430 * i;
@@ -288,7 +358,7 @@
 		},
 		// Ref 6: frosted blue glass slabs in 3D perspective, with visible thickness. 3D layers work as Liquid layers as they are.
 		"Glass Slabs 3D": function () {
-			var c = comp("Glass Slabs 3D", 1080, 1350);
+			var c = comp("05", "Glass Slabs 3D", 1080, 1350);
 			four(c, "pale", [[[150, 150], [0.93, 0.96, 1]], [[950, 150], [0.82, 0.9, 1]], [[150, 1250], [0.78, 0.86, 0.98]], [[950, 1250], [0.9, 0.94, 1]]]);
 			var floor = art(c, "soft floor shadow", 620, 800, -1, [540, 0], [0.20, 0.26, 0.36]);
 			floor.threeDLayer = true;
@@ -347,7 +417,7 @@
 		},
 		// Ref 1: thick glossy glass ribbons on soft green: stroked paths are glass too.
 		"Glass Ribbons": function () {
-			var c = comp("Glass Ribbons", 1080, 1350);
+			var c = comp("04", "Glass Ribbons", 1080, 1350);
 			four(c, "mint", [[[100, 100], [0.86, 0.92, 0.84]], [[980, 120], [0.72, 0.84, 0.7]], [[100, 1250], [0.42, 0.66, 0.4]], [[980, 1250], [0.2, 0.42, 0.22]]]);
 			stroke(c, "glow", curve([[[1150, 200], [0, 0], [-400, 300]], [[500, 800], [200, -300], [-200, 300]], [[-100, 1400]]]), 220, [0.35, 0.7, 0.3], 120);
 			var r1 = stroke(c, "ribbon a", curve([[[1200, 100], [0, 0], [-500, 380]], [[520, 760], [240, -330], [-240, 330]], [[-150, 1450]]]), 120, [1, 1, 1], 0);
@@ -360,13 +430,12 @@
 		},
 		// Ref 9: a prismatic mark inside a frosted disc. Soft pastel bands drift through the mark's hidden backdrop.
 		"Launch Mark": function () {
-			var c = comp("Launch Mark", 1080, 1080);
+			var c = comp("03", "Launch Mark", 1080, 1080);
 			four(c, "studio", [[[540, 100], [0.96, 0.96, 0.97]], [[1000, 540], [0.82, 0.82, 0.84]], [[80, 540], [0.86, 0.86, 0.88]], [[540, 1050], [0.55, 0.55, 0.58]]]);
 			var disc = art(c, "disc", 860, 860, -1, [540, 540]);
 			var discGlass = group(c, [disc], with_(FROST, { "Frost": 30, "Edge width": 50, "Iridescence": 0.55, "Iridescence size": 40, "Brightness": 0.1, "Edge glare": 0.6 }), "Liquid Glass disc");
-			var support = app.project.items.addFolder("Support Precomps"); support.parentFolder = folder;
-			var pc = app.project.items.addComp("Launch Mark \u2014 Stripe Backdrop", c.width, c.height, 1, c.duration, c.frameRate);
-			pc.parentFolder = support;
+			var pc = app.project.items.addComp("99 Launch Mark \u2014 Stripe Backdrop", c.width, c.height, 1, c.duration, c.frameRate);
+			pc.parentFolder = folders["99"];
 			solid(pc, "light grey stripe base", [0.88, 0.88, 0.90]);
 			var stripes = pc.layers.addShape(); stripes.name = "soft prismatic stripes";
 			var pastel = [[0.99, 0.99, 1], [0.76, 0.88, 0.99], [0.88, 0.81, 0.98], [0.99, 0.85, 0.78]];
@@ -398,7 +467,7 @@
 
 	for (var name in scenes) {
 		if (only && only !== name) continue;
-		try { scenes[name](); log += name + " ok; "; } catch (e) { log += name + " ERROR line " + e.line + ": " + e.toString() + "; "; }
+		try { scenes[name](); log += built[built.length - 1].name + " ok; "; } catch (e) { log += name + " ERROR line " + e.line + ": " + e.toString() + "; "; }
 	}
 
 	if (!test) { app.endUndoGroup(); if (built.length) built[0].openInViewer(); if (log.indexOf("ERROR") >= 0) alert(log); return; }
